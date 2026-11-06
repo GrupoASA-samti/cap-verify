@@ -1,0 +1,19 @@
+{
+  "name": "consulta-prefeituras",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Coleta de dados publicos de prefeituras brasileiras para exportacao. Etapa 2: conector IBGE (localidades + populacao estimada). Etapa 3: conector Siconfi (% DCL/RCL e % despesa com pessoal). Etapa 4: conector CAPAG (Tesouro Transparente/CKAN). Etapa 5: conector CAUC (Tesouro Transparente/CKAN).",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "consultar": "node exemplos/consultar-municipio.js",
+    "consultar:siconfi": "node exemplos/consultar-indicadores-fiscais.js",
+    "consultar:capag": "node exemplos/consultar-capag.js",
+    "consultar:cauc": "node exemplos/consultar-cauc.js"
+  },
+  "dependencies": {
+    "read-excel-file": "^9.0.0"
+  }
+}

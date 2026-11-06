@@ -1,0 +1,43 @@
+# Dependencias
+node_modules/
+
+# Backups locais (snapshots; nao versionar)
+backups/
+
+# Segredos e variaveis de ambiente
+.env
+.env.*
+# Excecao: modelo sem valores reais pode ser versionado
+!.env.example
+
+# Chaves, certificados e credenciais
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+*.crt
+*.cer
+*.der
+id_rsa*
+id_ed25519*
+.npmrc
+credentials*
+*secret*
+
+# Configuracao local do Claude Code
+.claude/settings.local.json
+
+# Arquivos locais do Windows
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Logs e temporarios
+*.log
+npm-debug.log*
+*.tmp
+*.bak
+tmp/

@@ -1,0 +1,108 @@
+# Consulta de dados de prefeituras brasileiras
+
+## Objetivo
+
+Aplicação em **Node.js (JavaScript, módulos ES, Node 18+)** que reúne dados
+públicos de prefeituras brasileiras, por município, e futuramente os exporta
+para **Excel**. Município de referência para validação: **Tauá-CE (código IBGE
+2313302)**.
+
+Campos desejados: município e UF; irregularidades/inadimplências (quantidade,
+situação, datas); população estimada (com ano); percentual de transferências
+correntes; nota CAPAG; % DCL/RCL; % despesa com pessoal; distância rodoviária
+(km e duração) até a capital estadual.
+
+Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
+`docs/regras-do-projeto.md` (regras trazidas da memória do claude.ai).
+
+## Regras de trabalho
+
+- **Código IBGE de 7 dígitos (texto) é o identificador municipal.**
+- Cada dado guarda **fonte, data de coleta e período/referência** (e a URL de
+  origem, quando houver).
+- **Não inventar, estimar nem substituir campo ausente por zero.** Sem valor
+  seguro: `indisponivel` com `motivo`, ou "pendente" com alternativa manual.
+- **Não escolher em silêncio entre candidatos ambíguos** (linha, coluna ou
+  bloco): retornar `indisponivel` com diagnóstico.
+- **Não misturar CAPAG, Siconfi, CAUC e Transferegov.** Cada conector fica
+  isolado em `src/connectors/<fonte>/`, sem importar os outros, e uma fonte
+  nunca preenche lacunas de outra.
+- **Uma etapa por vez.** Executar o exemplo correspondente e relatar
+  exatamente o que foi e o que não foi executado. Não afirmar validação sem
+  execução.
+- No PowerShell, usar **`npm.cmd`** (não `npm`).
+- Não suprimir alertas do npm, não usar `npm audit fix --force`, não usar
+  `xlsx` de CDN.
+- **Nunca versionar** `.env`, chaves, `node_modules/`, arquivos temporários nem
+  `backups/` (backups antigos).
+- **Backups:** ao concluir cada etapa, `backups/etapa-NN-nome/` (ou
+  `backups/estado-...`), sem segredos, sem `node_modules`, sem `.git` e sem
+  sobrescrever backups anteriores.
+
+## Estado atual (validado só para Tauá, em 06/11/2026)
+
+### IBGE — validado
+Localidades e população estimada. Tauá-CE, população 65.035 (2026, SIDRA
+6579, `variaveis/allxp`). **Pendente:** percentual de transferências
+correntes, até confirmar o rótulo, a definição e a fonte exatos no panorama do
+IBGE Cidades. Hoje o campo sai com status "aguardando confirmação da fonte e
+definição".
+
+### Siconfi — conferido para Tauá (2026, 2º quadrimestre)
+- Despesa com pessoal: **38,02%** (sobre a RCL ajustada).
+- `percentualDclSobreRcl` **calculado**: **cerca de -11,50%**. Fórmula:
+  `DCL (item III) ÷ RCL (item IV) × 100`, com as linhas brutas do RGF
+  Anexo 02, da **mesma coluna de período** ("Até o 2º Quadrimestre"). DCL
+  -55.932.863,00; RCL 486.548.617,17. O sinal é preservado.
+- `percentualDclSobreRclAjustada` **extraído** da linha oficial "% da DCL sobre
+  a RCL AJUSTADA (III/VI)": **-12,30%**.
+- **Os dois índices ficam sempre separados**, nunca se misturam nem se
+  substituem. O mapeamento de período semestral (`S`) nunca foi confirmado.
+
+### CAPAG — validado para Tauá
+Classificação **B**, referência do arquivo **01/09/2026**, ano-base **2025**
+(lido da descrição do recurso no CKAN). `npm audit` com 0 vulnerabilidades. O
+**bloco A–D é o bloco documentado** pelos metadados oficiais (rótulos
+conferidos um a um); o **bloco Y–AB aparece só no diagnóstico**, sem gerar
+ambiguidade. Aba usada: "Prévia da CAPAG". O conector CAPAG não deve ser
+alterado sem pedido.
+
+### CAUC — consulta validada para Tauá
+Dataset CKAN "CAUC", CSV dos municípios. Na fotografia testada (data da
+pesquisa **06/11/2026**) havia **28 itens** (1.1 a 5.7): 27 com data de
+validade e 1 "Desabilitado" (item 1.3). **Não foram exercitados** casos com
+`!` (sem comprovação) nem requisitos com validade vencida. O conector não
+conclui "regular/irregular". Os requisitos do CAUC **ficam separados das
+ocorrências do Transferegov**. Os itens 4.3 e 5.8 constam da legenda do CSV,
+mas não têm coluna.
+
+**Frequência do dataset CAUC — informação a tratar com cuidado.** Conferido em
+06/11/2026: a descrição do dataset no CKAN diz que os dados "são atualizados
+todos os dias úteis"; o campo "Frequência de atualização" do CKAN é "Diária";
+o PDF de metadados diz "Periodicidade: Diário". O campo "Data de início dos
+dados" do CKAN traz "Posição da semana" (significado não confirmado). Alguém
+relatou "semanal", mas isso **não foi encontrado nas fontes oficiais lidas**.
+Portanto: **registrar sempre a `dataDaPesquisa` contida no CSV e a data de
+atualização do recurso, e não prometer uma frequência sem qualificação.** Os
+dados abertos não substituem o extrato diário do CAUC.
+
+### Transferegov — sem conector
+Investigação das APIs abertas em `docs/etapa-06-transferegov.md`. Das 5 APIs
+(discricionárias e legais, parcerias, especiais, fundo a fundo, TED), nenhuma
+publica o histórico/ocorrências de irregularidade por município. Os campos de
+ocorrências (quantidade, situação, datas) ficam **pendentes, para conferência
+manual**. **O CAUC não preenche lacunas do Transferegov.**
+
+### Não implementado
+Rotas (OpenRouteService/OSRM a avaliar), banco de dados, agendador e
+exportação para Excel.
+
+## Como rodar
+
+```
+npm.cmd install
+node exemplos/consultar-municipio.js 2313302
+node exemplos/consultar-indicadores-fiscais.js 2313302
+node exemplos/consultar-capag.js 2313302
+node exemplos/consultar-cauc.js 2313302
+```
