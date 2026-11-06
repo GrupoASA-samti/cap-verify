@@ -6,7 +6,8 @@
  * - Rejeita requisicoes cujo cabecalho Host nao seja 127.0.0.1/localhost na
  *   porta do servidor (protecao contra DNS rebinding).
  * - So GET/HEAD. Arquivos estaticos por lista fixa (sem caminho livre).
- * - A entrada do usuario e apenas o codigo IBGE de 7 digitos; nunca URL.
+ * - Entradas do usuario: codigo IBGE de 7 digitos, texto de busca (ate 60
+ *   caracteres), sigla de UF e limite numerico; todas validadas. Nunca URL.
  *
  * Uso: npm.cmd run web   (ou: node src/app/server.js)
  */
@@ -16,6 +17,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { consultarTudo } from './consolidar.js';
+import { obterMunicipios, buscar, listarUfs, aquecerCache, LIMITE_MAXIMO } from './municipios.js';
 
 const HOST = '127.0.0.1';
 const PORTA = Number(process.env.PORT) || 3000;
@@ -66,6 +68,34 @@ const servidor = http.createServer(async (req, res) => {
 
     const url = new URL(req.url, `http://${HOST}:${PORTA}`);
 
+    if (url.pathname === '/api/municipios') {
+      const busca = url.searchParams.get('busca') ?? '';
+      const uf = url.searchParams.get('uf') ?? '';
+      const limiteTexto = url.searchParams.get('limite');
+      if (busca.length > 60) return responderJson(res, 400, { erro: 'Busca muito longa (máximo 60 caracteres).' });
+      if (uf && !/^[A-Za-z]{2}$/.test(uf)) return responderJson(res, 400, { erro: 'UF inválida: use a sigla com 2 letras.' });
+      if (limiteTexto !== null && !/^\d{1,3}$/.test(limiteTexto)) {
+        return responderJson(res, 400, { erro: `Limite inválido: use um número de 1 a ${LIMITE_MAXIMO}.` });
+      }
+      let lista;
+      try {
+        lista = await obterMunicipios();
+      } catch (erro) {
+        return responderJson(res, 503, { erro: erro.message });
+      }
+      const resultado = buscar(lista.itens, { busca, uf, limite: limiteTexto ?? undefined });
+      return responderJson(res, 200, { ...resultado, meta: lista.meta });
+    }
+
+    if (url.pathname === '/api/ufs') {
+      try {
+        const lista = await obterMunicipios();
+        return responderJson(res, 200, { ufs: listarUfs(lista.itens), meta: lista.meta });
+      } catch (erro) {
+        return responderJson(res, 503, { erro: erro.message });
+      }
+    }
+
     if (url.pathname === '/api/consulta') {
       const codigo = url.searchParams.get('codigo') ?? '';
       if (!/^\d{7}$/.test(codigo)) {
@@ -106,4 +136,5 @@ servidor.on('error', (erro) => {
 
 servidor.listen(PORTA, HOST, () => {
   console.log(`Aplicação local em http://${HOST}:${PORTA} (somente este computador). Ctrl+C para encerrar.`);
+  aquecerCache();
 });

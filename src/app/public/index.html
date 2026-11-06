@@ -13,14 +13,42 @@
   </header>
 
   <main>
+    <section class="painel" aria-labelledby="t-busca">
+      <h2 id="t-busca">Buscar municípios</h2>
+      <div class="linha" role="search">
+        <div class="grupo">
+          <label for="busca">Nome ou código IBGE</label>
+          <input id="busca" type="search" maxlength="60" placeholder="ex.: Tauá, São Paulo, 2313302" autocomplete="off">
+        </div>
+        <div class="grupo">
+          <label for="uf">UF</label>
+          <select id="uf"><option value="">Todas</option></select>
+        </div>
+      </div>
+      <p id="busca-estado" class="estado" role="status" aria-live="polite"></p>
+      <ul id="resultados" class="lista" aria-label="Resultados da busca"></ul>
+      <p id="busca-meta" class="dica"></p>
+    </section>
+
+    <section class="painel" aria-labelledby="t-sel">
+      <div class="painel-topo">
+        <h2 id="t-sel" tabindex="-1">Municípios selecionados <span id="contagem">(0)</span></h2>
+        <button type="button" id="limpar" class="secundario" hidden>Remover todos</button>
+      </div>
+      <p id="sel-estado" class="estado" role="status" aria-live="polite"></p>
+      <p id="sel-vazio" class="dica">Nenhum município selecionado. Busque acima e use “Adicionar”.</p>
+      <ul id="selecionados" class="lista" aria-label="Municípios selecionados"></ul>
+      <p class="dica">Nesta etapa só há seleção e visualização. A consulta das fontes em lote vem na etapa 3; por ora, consulte um município por vez pelo código abaixo.</p>
+    </section>
+
     <form id="form" class="busca" autocomplete="off">
-      <label for="codigo">Código IBGE do município (7 dígitos)</label>
+      <label for="codigo">Consulta por código IBGE (7 dígitos) — um município</label>
       <div class="linha">
         <input id="codigo" name="codigo" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" value="2313302" required>
         <button type="submit" id="consultar">Consultar</button>
         <button type="button" id="taua" class="secundario">Tauá-CE (2313302)</button>
       </div>
-      <p class="dica">Versão local: consulta um município por vez. A busca por nome e a seleção de vários municípios vêm nas próximas etapas.</p>
+      <p class="dica">Consulta um município por vez, sem depender da seleção acima.</p>
     </form>
 
     <p id="estado" class="estado" role="status" aria-live="polite"></p>

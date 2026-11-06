@@ -36,9 +36,16 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   em blocos separados, com status, referência e data de coleta. Executado para
   Tauá-CE em 06/11/2026. Veja [`docs/app-web-etapa-01.md`](docs/app-web-etapa-01.md).
 
+- **Aplicação web, etapa 2** — busca de municípios por nome, código ou UF (lista
+  do IBGE em cache: 5.571 registros, dos quais 5.569 municípios selecionáveis;
+  Brasília e Fernando de Noronha aparecem como "Sem prefeitura") e seleção de
+  vários, com UF e código visíveis. Só seleção e visualização; a consulta em lote é a etapa 3. Executada
+  e validada na interface em 06/11/2026. Veja
+  [`docs/app-web-etapa-02.md`](docs/app-web-etapa-02.md).
+
 Ainda não implementados: Transferegov (campo pendente), rotas, banco de dados,
-agendador e exportação para Excel. Na aplicação web faltam busca por nome,
-seleção de vários municípios, cache, exportação e campos manuais.
+agendador e exportação para Excel. Na aplicação web faltam a consulta em lote,
+cache dos arquivos de CAPAG/CAUC, exportação e campos manuais.
 
 ## Como rodar o que já existe
 

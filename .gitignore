@@ -4,6 +4,9 @@ node_modules/
 # Backups locais (snapshots; nao versionar)
 backups/
 
+# Cache gerado pela aplicacao (lista de municipios etc.)
+cache/
+
 # Segredos e variaveis de ambiente
 .env
 .env.*

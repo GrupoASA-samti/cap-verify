@@ -99,15 +99,27 @@ Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
 `src/app/public/`. `src/app/consolidar.js` chama os 4 conectores em paralelo e
 devolve **blocos separados** (IBGE, Siconfi, CAPAG, CAUC, pendências), cada um
 com status, fonte, referência e data de coleta. Detalhes: `docs/app-web-etapa-01.md`.
-Plano das próximas etapas: 2 busca e seleção de municípios; 3 lote com
+Plano das próximas etapas (a 2 já foi feita): 3 lote com
 progresso e cache dos arquivos nacionais de CAPAG/CAUC (**exige autorização
 explícita** para refatorar esses conectores); 4 exportação Excel; 5 campos
 manuais; 6 distância até a capital; 7 histórico e testes; 8 publicação
 (opcional, só com login e HTTPS).
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
-- Servidor sempre em 127.0.0.1; entrada do usuário só o código IBGE de 7 dígitos;
-  texto de fontes sempre com `textContent`; exportações do usuário ficam fora do
-  Git (ex.: `exportacoes/`).
+- Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
+  IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;
+  texto de fontes e do `localStorage` sempre com `textContent`; exportações do
+  usuário e o cache (`cache/`) ficam fora do Git.
+- **Etapa 2 (busca e seleção) implementada e validada na interface em
+  06/11/2026:** `src/app/municipios.js` guarda a lista do IBGE (5.571
+  registros, `listarMunicipios()` sem alteração) em cache de memória e arquivo
+  (`cache/municipios.json`, validade de 7 dias, cópia antiga marcada como
+  desatualizada se o IBGE falhar). A seleção (até 100) persiste no navegador e
+  **não dispara consultas**. Detalhes: `docs/app-web-etapa-02.md`.
+- **Unidades sem prefeitura** (decisão do usuário): **Brasília (5300108)** e
+  **Fernando de Noronha (2605459)** aparecem na busca com a etiqueta "Sem
+  prefeitura" e não podem ser selecionadas; ficam numa lista fixa
+  (`SEM_PREFEITURA`), nunca deduzida. São 5.569 municípios selecionáveis, inclusive
+  Boa Esperança do Norte (MT), mesmo que o CAPAG ainda não o tenha.
 
 ### Não implementado
 Rotas (OpenRouteService/OSRM a avaliar), banco de dados, agendador e

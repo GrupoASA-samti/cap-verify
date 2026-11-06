@@ -173,3 +173,275 @@ $('taua').addEventListener('click', () => {
   $('codigo').value = '2313302';
   consultar('2313302');
 });
+
+// ======================================================================
+// Etapa 2: busca de municipios e selecao de varios (so selecao/visualizacao;
+// nenhuma consulta das fontes e feita a partir da lista).
+// ======================================================================
+
+const CHAVE_SELECAO = 'municipiosSelecionados.v1';
+const MAXIMO_SELECIONADOS = 100;
+let selecionados = [];
+let ultimosResultados = [];
+let buscaAtual = 0;
+let temporizadorDaBusca = null;
+let temporizadorDoLimpar = null;
+
+function selecaoValida(m) {
+  return (
+    m &&
+    typeof m.codigoIbge === 'string' && /^\d{7}$/.test(m.codigoIbge) &&
+    typeof m.nome === 'string' && m.nome.length > 0 && m.nome.length <= 100 &&
+    typeof m.uf === 'string' && /^[A-Z]{2}$/.test(m.uf)
+  );
+}
+
+function carregarSelecao() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_SELECAO) ?? '[]');
+    if (!Array.isArray(salvo)) return [];
+    const vistos = new Set();
+    return salvo
+      .filter(selecaoValida)
+      .filter((m) => !vistos.has(m.codigoIbge) && vistos.add(m.codigoIbge))
+      .slice(0, MAXIMO_SELECIONADOS)
+      .map((m) => ({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf, ufNome: typeof m.ufNome === 'string' ? m.ufNome : '' }));
+  } catch {
+    return [];
+  }
+}
+
+function salvarSelecao() {
+  try {
+    localStorage.setItem(CHAVE_SELECAO, JSON.stringify(selecionados));
+  } catch {
+    // Sem armazenamento local: a selecao continua valendo ate recarregar a pagina.
+  }
+}
+
+const estaSelecionado = (codigo) => selecionados.some((m) => m.codigoIbge === codigo);
+
+function rotuloMunicipio(m) {
+  return `${m.nome} (${m.uf}), código ${m.codigoIbge}`;
+}
+
+function linhaDeMunicipio(m, botao) {
+  return el(
+    'li',
+    {},
+    el(
+      'div',
+      { class: 'info' },
+      el('span', { class: 'nome' }, m.nome),
+      el('span', { class: 'chip', title: m.ufNome || null }, m.uf),
+      el('span', { class: 'chip cod', title: 'Código IBGE' }, m.codigoIbge)
+    ),
+    botao
+  );
+}
+
+function renderResultados() {
+  const lista = $('resultados');
+  lista.replaceChildren(
+    ...ultimosResultados.map((m) => {
+      if (m.semPrefeitura) {
+        // Sem botao: a unidade aparece na busca, mas nao pode ser selecionada.
+        return el(
+          'li',
+          { class: 'sem-prefeitura' },
+          el(
+            'div',
+            { class: 'info' },
+            el('span', { class: 'nome' }, m.nome),
+            el('span', { class: 'chip', title: m.ufNome || null }, m.uf),
+            el('span', { class: 'chip cod', title: 'Código IBGE' }, m.codigoIbge),
+            el('span', { class: 'chip chip-aviso' }, 'Sem prefeitura'),
+            el('p', { class: 'explicacao' }, m.motivoSemPrefeitura ?? 'Esta unidade do IBGE não tem prefeitura e não pode ser selecionada.')
+          )
+        );
+      }
+      const marcado = estaSelecionado(m.codigoIbge);
+      const botao = el(
+        'button',
+        {
+          type: 'button',
+          class: 'secundario',
+          'aria-pressed': marcado ? 'true' : 'false',
+          'aria-label': `${marcado ? 'Remover da seleção' : 'Adicionar à seleção'}: ${rotuloMunicipio(m)}`,
+        },
+        marcado ? 'Selecionado ✓' : 'Adicionar'
+      );
+      botao.addEventListener('click', () => alternar(m));
+      return linhaDeMunicipio(m, botao);
+    })
+  );
+}
+
+function renderSelecionados() {
+  $('contagem').textContent = `(${selecionados.length})`;
+  $('sel-vazio').hidden = selecionados.length > 0;
+  $('limpar').hidden = selecionados.length === 0;
+  $('selecionados').replaceChildren(
+    ...selecionados.map((m) => {
+      const botao = el(
+        'button',
+        { type: 'button', class: 'secundario', 'aria-label': `Remover da seleção: ${rotuloMunicipio(m)}` },
+        'Remover'
+      );
+      botao.addEventListener('click', () => remover(m.codigoIbge, true));
+      return linhaDeMunicipio(m, botao);
+    })
+  );
+}
+
+function renderTudo() {
+  renderResultados();
+  renderSelecionados();
+}
+
+function alternar(m) {
+  if (m.semPrefeitura) return; // defesa: unidades sem prefeitura nunca entram na selecao
+  if (estaSelecionado(m.codigoIbge)) {
+    remover(m.codigoIbge, false);
+    return;
+  }
+  if (selecionados.length >= MAXIMO_SELECIONADOS) {
+    $('sel-estado').textContent = `Limite de ${MAXIMO_SELECIONADOS} municípios por seleção nesta versão. Remova algum para adicionar outro.`;
+    return;
+  }
+  $('sel-estado').textContent = '';
+  selecionados.push({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf, ufNome: m.ufNome ?? '' });
+  salvarSelecao();
+  renderTudo();
+  $('sel-estado').textContent = `${m.nome} (${m.uf}) adicionado. Total: ${selecionados.length}.`;
+}
+
+function remover(codigo, veioDaLista) {
+  const indice = selecionados.findIndex((m) => m.codigoIbge === codigo);
+  if (indice === -1) return;
+  const [removido] = selecionados.splice(indice, 1);
+  salvarSelecao();
+  renderTudo();
+  $('sel-estado').textContent = `${removido.nome} (${removido.uf}) removido. Total: ${selecionados.length}.`;
+  if (veioDaLista) {
+    // Mantem o foco no teclado: proximo "Remover", o anterior, ou o titulo.
+    const botoes = $('selecionados').querySelectorAll('button');
+    const alvo = botoes[Math.min(indice, botoes.length - 1)];
+    (alvo ?? $('t-sel')).focus();
+  }
+}
+
+function limparTudo() {
+  const botao = $('limpar');
+  if (!botao.dataset.confirmar) {
+    botao.dataset.confirmar = '1';
+    botao.textContent = `Confirmar: remover ${selecionados.length}?`;
+    botao.classList.add('perigo');
+    temporizadorDoLimpar = setTimeout(restaurarBotaoLimpar, 4000);
+    return;
+  }
+  clearTimeout(temporizadorDoLimpar);
+  const quantos = selecionados.length;
+  selecionados = [];
+  salvarSelecao();
+  restaurarBotaoLimpar();
+  renderTudo();
+  $('sel-estado').textContent = `${quantos} município(s) removido(s). Seleção vazia.`;
+  $('t-sel').focus();
+}
+
+function restaurarBotaoLimpar() {
+  const botao = $('limpar');
+  delete botao.dataset.confirmar;
+  botao.classList.remove('perigo');
+  botao.textContent = 'Remover todos';
+}
+
+/** Tira da selecao salva qualquer unidade sem prefeitura (ex.: selecao antiga). */
+function purgarSemPrefeitura(semPrefeitura) {
+  const codigos = new Set(semPrefeitura.map((u) => u.codigoIbge));
+  const antes = selecionados.length;
+  selecionados = selecionados.filter((m) => !codigos.has(m.codigoIbge));
+  if (selecionados.length !== antes) {
+    salvarSelecao();
+    renderTudo();
+    $('sel-estado').textContent = `${antes - selecionados.length} unidade(s) sem prefeitura foram retiradas da seleção salva.`;
+  }
+}
+
+function mostrarMeta(meta) {
+  if (!meta) return;
+  const coleta = formatarData(meta.dataColeta);
+  const origem = { api: 'IBGE (agora)', arquivo: 'cache em arquivo', memoria: 'cache em memória', 'cache-antigo': 'cache antigo' }[meta.origem] ?? meta.origem;
+  const semPrefeitura = meta.semPrefeitura?.length ?? 0;
+  let texto =
+    `Lista do IBGE (API de Localidades): ${meta.total.toLocaleString('pt-BR')} registros, dos quais ` +
+    `${(meta.totalComPrefeitura ?? meta.total).toLocaleString('pt-BR')} municípios com prefeitura selecionáveis` +
+    (semPrefeitura > 0 ? ` e ${semPrefeitura} sem prefeitura (${meta.semPrefeitura.map((u) => `${u.nome}-${u.uf}`).join(', ')})` : '') +
+    `. Coletada em ${coleta}; origem: ${origem}.`;
+  if (meta.desatualizado) texto += ` ATENÇÃO: lista desatualizada. ${meta.motivoDesatualizado ?? ''}`;
+  $('busca-meta').textContent = texto;
+}
+
+async function buscarMunicipios() {
+  const numero = ++buscaAtual;
+  const texto = $('busca').value.trim();
+  const uf = $('uf').value;
+  const estado = $('busca-estado');
+
+  if (!texto && !uf) {
+    ultimosResultados = [];
+    renderResultados();
+    estado.textContent = 'Digite um nome ou código, ou escolha uma UF.';
+    return;
+  }
+
+  estado.textContent = 'Buscando…';
+  try {
+    const parametros = new URLSearchParams({ busca: texto, uf });
+    const resposta = await fetch(`/api/municipios?${parametros}`);
+    const corpo = await resposta.json();
+    if (numero !== buscaAtual) return;
+    if (!resposta.ok) {
+      ultimosResultados = [];
+      renderResultados();
+      estado.textContent = corpo.erro ?? `Erro ${resposta.status}.`;
+      return;
+    }
+    ultimosResultados = corpo.itens;
+    renderResultados();
+    mostrarMeta(corpo.meta);
+    if (corpo.total === 0) estado.textContent = 'Nenhum município encontrado. Confira a grafia ou a UF.';
+    else if (corpo.total > corpo.itens.length) {
+      estado.textContent = `Mostrando ${corpo.itens.length} de ${corpo.total.toLocaleString('pt-BR')} resultados. Refine a busca (nome, código ou UF) para ver os demais.`;
+    } else estado.textContent = `${corpo.total} resultado(s).`;
+  } catch (erro) {
+    if (numero === buscaAtual) estado.textContent = `Não foi possível buscar: ${erro.message}`;
+  }
+}
+
+function agendarBusca() {
+  clearTimeout(temporizadorDaBusca);
+  temporizadorDaBusca = setTimeout(buscarMunicipios, 250);
+}
+
+async function carregarUfs() {
+  try {
+    const resposta = await fetch('/api/ufs');
+    const corpo = await resposta.json();
+    if (!resposta.ok) throw new Error(corpo.erro ?? `Erro ${resposta.status}`);
+    $('uf').append(...corpo.ufs.map((u) => el('option', { value: u.sigla }, `${u.sigla} — ${u.nome}`)));
+    mostrarMeta(corpo.meta);
+    purgarSemPrefeitura(corpo.meta.semPrefeitura ?? []);
+  } catch (erro) {
+    $('busca-estado').textContent = `Lista de municípios indisponível: ${erro.message}`;
+  }
+}
+
+$('busca').addEventListener('input', agendarBusca);
+$('uf').addEventListener('change', buscarMunicipios);
+$('limpar').addEventListener('click', limparTudo);
+
+selecionados = carregarSelecao();
+renderSelecionados();
+carregarUfs();
