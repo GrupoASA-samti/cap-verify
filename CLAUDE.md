@@ -93,6 +93,22 @@ publica o histórico/ocorrências de irregularidade por município. Os campos de
 ocorrências (quantidade, situação, datas) ficam **pendentes, para conferência
 manual**. **O CAUC não preenche lacunas do Transferegov.**
 
+### Aplicação web — v1 **local** (decisão do usuário em 06/11/2026)
+Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
+`src/app/` (`node:http`, sem dependências novas), só em **127.0.0.1**, página em
+`src/app/public/`. `src/app/consolidar.js` chama os 4 conectores em paralelo e
+devolve **blocos separados** (IBGE, Siconfi, CAPAG, CAUC, pendências), cada um
+com status, fonte, referência e data de coleta. Detalhes: `docs/app-web-etapa-01.md`.
+Plano das próximas etapas: 2 busca e seleção de municípios; 3 lote com
+progresso e cache dos arquivos nacionais de CAPAG/CAUC (**exige autorização
+explícita** para refatorar esses conectores); 4 exportação Excel; 5 campos
+manuais; 6 distância até a capital; 7 histórico e testes; 8 publicação
+(opcional, só com login e HTTPS).
+- `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
+- Servidor sempre em 127.0.0.1; entrada do usuário só o código IBGE de 7 dígitos;
+  texto de fontes sempre com `textContent`; exportações do usuário ficam fora do
+  Git (ex.: `exportacoes/`).
+
 ### Não implementado
 Rotas (OpenRouteService/OSRM a avaliar), banco de dados, agendador e
 exportação para Excel.

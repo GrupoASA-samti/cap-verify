@@ -31,8 +31,14 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   município; o campo fica pendente. Veja
   [`docs/etapa-06-transferegov.md`](docs/etapa-06-transferegov.md).
 
+- **Aplicação web, etapa 1** — esqueleto **local** (só em 127.0.0.1): uma página
+  que consulta um município por código IBGE e mostra IBGE, Siconfi, CAPAG e CAUC
+  em blocos separados, com status, referência e data de coleta. Executado para
+  Tauá-CE em 06/11/2026. Veja [`docs/app-web-etapa-01.md`](docs/app-web-etapa-01.md).
+
 Ainda não implementados: Transferegov (campo pendente), rotas, banco de dados,
-agendador e exportação para Excel.
+agendador e exportação para Excel. Na aplicação web faltam busca por nome,
+seleção de vários municípios, cache, exportação e campos manuais.
 
 ## Como rodar o que já existe
 
@@ -45,4 +51,10 @@ node exemplos/consultar-municipio.js 2313302
 node exemplos/consultar-indicadores-fiscais.js 2313302
 node exemplos/consultar-capag.js 2313302
 node exemplos/consultar-cauc.js 2313302
+```
+
+Aplicação web local (abra http://127.0.0.1:3000):
+
+```bash
+npm.cmd run web
 ```

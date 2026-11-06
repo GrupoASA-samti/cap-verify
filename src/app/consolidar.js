@@ -1,0 +1,284 @@
+/**
+ * Camada de aplicacao (web): consolida os quatro conectores em "blocos"
+ * independentes para a interface.
+ *
+ * REGRAS (ver CLAUDE.md):
+ *   - Esta camada so ORQUESTRA: chama os conectores sem altera-los e
+ *     traduz o resultado de cada um para um formato comum de bloco/campo.
+ *   - Os blocos IBGE, Siconfi, CAPAG e CAUC NUNCA se misturam: cada um sai
+ *     como bloco proprio, com seu proprio status, fonte e referencia, e
+ *     uma falha em um nao afeta os outros.
+ *   - Nada e inventado nem estimado: campo sem valor seguro fica com
+ *     valor null e status "indisponivel" (com motivo) ou "pendente".
+ *
+ * Formato de um CAMPO:
+ *   { chave, rotulo, valor, unidade, status: 'ok'|'indisponivel'|'pendente',
+ *     motivo, fonte, referencia, dataColeta, urlOrigem }
+ * Formato de um BLOCO:
+ *   { id, titulo, status: 'ok'|'parcial'|'indisponivel'|'pendente',
+ *     campos[], detalhes[], tabela?, aviso?, motivo?, bruto? }
+ */
+
+import { consultarMunicipio } from '../connectors/ibge/index.js';
+import { consultarIndicadoresFiscais } from '../connectors/siconfi/index.js';
+import { buscarClassificacaoCapag } from '../connectors/capag/index.js';
+import { buscarSituacaoCauc } from '../connectors/cauc/index.js';
+
+const TEMPO_LIMITE_POR_FONTE_MS = 120_000;
+
+function campo({ chave, rotulo, valor = null, unidade = '', status, motivo = null, origem = {}, referencia = null }) {
+  return {
+    chave,
+    rotulo,
+    valor: status === 'ok' ? valor : null,
+    unidade,
+    status,
+    motivo: status === 'ok' ? null : motivo,
+    fonte: origem.fonte ?? null,
+    referencia,
+    dataColeta: origem.dataColeta ?? null,
+    urlOrigem: origem.urlOrigem ?? origem.urlRecurso ?? null,
+  };
+}
+
+function statusDoBloco(campos) {
+  const avaliaveis = campos.filter((c) => c.status !== 'pendente');
+  if (avaliaveis.length === 0) return 'pendente';
+  const ok = avaliaveis.filter((c) => c.status === 'ok').length;
+  if (ok === avaliaveis.length) return 'ok';
+  return ok === 0 ? 'indisponivel' : 'parcial';
+}
+
+function dataBr(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
+}
+
+function nomeDoPeriodo(item) {
+  if (!item?.exercicio) return null;
+  const tipo = item.periodicidade === 'Q' ? 'quadrimestre' : item.periodicidade === 'S' ? 'semestre' : 'periodo';
+  return `${item.exercicio}, ${item.periodo}º ${tipo}`;
+}
+
+/** Executa um conector com limite de tempo; qualquer erro vira bloco indisponivel. */
+async function executar(id, titulo, funcao, adaptar) {
+  let temporizador;
+  try {
+    const limite = new Promise((_, rejeitar) => {
+      temporizador = setTimeout(
+        () => rejeitar(new Error(`tempo limite de ${TEMPO_LIMITE_POR_FONTE_MS / 1000}s excedido`)),
+        TEMPO_LIMITE_POR_FONTE_MS
+      );
+    });
+    const resultado = await Promise.race([funcao(), limite]);
+    return adaptar(resultado);
+  } catch (erro) {
+    return {
+      id,
+      titulo,
+      status: 'indisponivel',
+      motivo: `Falha ao consultar esta fonte: ${erro?.message ?? erro}`,
+      campos: [],
+      detalhes: [],
+    };
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
+// ---------------------------------------------------------------- IBGE
+function adaptarIbge(r) {
+  const campos = [
+    campo({
+      chave: 'ibge.populacao',
+      rotulo: 'População estimada',
+      valor: r.populacao?.valor ?? null,
+      unidade: 'habitantes',
+      status: r.populacao?.valor != null ? 'ok' : 'indisponivel',
+      motivo: 'A fonte não devolveu a população estimada.',
+      origem: r.populacao,
+      referencia: r.populacao ? `${r.populacao.ano} (data de referência ${r.populacao.dataReferencia})` : null,
+    }),
+    campo({
+      chave: 'ibge.transferenciasCorrentes',
+      rotulo: '% de transferências correntes',
+      status: 'pendente',
+      motivo:
+        r.indicadores?.percentualTransferenciasCorrentes?.status ??
+        'aguardando confirmação da fonte e definição',
+    }),
+  ];
+  return {
+    id: 'ibge',
+    titulo: 'IBGE',
+    status: statusDoBloco(campos),
+    campos,
+    detalhes: [
+      { rotulo: 'Município', valor: r.municipio?.nome ?? null },
+      { rotulo: 'UF', valor: r.municipio?.uf ? `${r.municipio.uf.sigla} (${r.municipio.uf.nome})` : null },
+      { rotulo: 'Fonte do cadastro', valor: r.municipio?.fonte ?? null },
+      { rotulo: 'Coleta do cadastro', valor: r.municipio?.dataColeta ?? null },
+    ],
+    municipio: r.municipio ? { codigoIbge: r.municipio.codigoIbge, nome: r.municipio.nome, uf: r.municipio.uf?.sigla } : null,
+    bruto: r,
+  };
+}
+
+// ------------------------------------------------------------- Siconfi
+function adaptarSiconfi(r) {
+  const montar = (chave, rotulo, item) =>
+    campo({
+      chave,
+      rotulo,
+      valor: item?.valor ?? null,
+      unidade: '%',
+      status: item?.status === 'ok' ? 'ok' : 'indisponivel',
+      motivo: item?.motivo ?? 'Indicador não disponível.',
+      origem: item ?? {},
+      referencia: nomeDoPeriodo(item),
+    });
+  const campos = [
+    montar('siconfi.despesaPessoal', 'Despesa com pessoal (% sobre a RCL ajustada)', r.percentualDespesaComPessoal),
+    montar('siconfi.dclRcl', 'DCL/RCL — calculado (DCL ÷ RCL × 100)', r.percentualDclSobreRcl),
+    montar('siconfi.dclRclAjustada', 'DCL/RCL ajustada — extraído da linha oficial', r.percentualDclSobreRclAjustada),
+  ];
+  return {
+    id: 'siconfi',
+    titulo: 'Siconfi (RGF)',
+    status: statusDoBloco(campos),
+    campos,
+    aviso: 'Os dois índices de DCL/RCL são distintos e nunca se substituem: um é calculado aqui, o outro é a linha oficial ajustada.',
+    detalhes:
+      r.percentualDclSobreRcl?.status === 'ok'
+        ? [
+            { rotulo: 'DCL (item III)', valor: r.percentualDclSobreRcl.dcl },
+            { rotulo: 'RCL (item IV)', valor: r.percentualDclSobreRcl.rcl },
+            { rotulo: 'Coluna usada', valor: r.percentualDclSobreRcl.colunaDcl },
+          ]
+        : [],
+    bruto: r,
+  };
+}
+
+// --------------------------------------------------------------- CAPAG
+function adaptarCapag(r) {
+  const ok = r.status === 'ok';
+  const campos = [
+    campo({
+      chave: 'capag.classificacao',
+      rotulo: 'Classificação CAPAG',
+      valor: r.classificacaoCapag ?? null,
+      status: ok ? 'ok' : 'indisponivel',
+      motivo: r.motivo ?? 'Classificação não disponível.',
+      origem: r,
+      referencia: ok ? `arquivo de ${r.referenciaArquivo}; ano-base ${r.exercicioOuAnoBase ?? 'não identificado'}` : null,
+    }),
+  ];
+  return {
+    id: 'capag',
+    titulo: 'CAPAG (Tesouro Nacional)',
+    status: statusDoBloco(campos),
+    campos,
+    detalhes: ok
+      ? [
+          { rotulo: 'Recurso', valor: r.nomeDoRecurso },
+          { rotulo: 'Referência do arquivo', valor: r.referenciaArquivo },
+          { rotulo: 'Ano-base', valor: r.exercicioOuAnoBase },
+          { rotulo: 'Atualização exposta pelo CKAN', valor: r.dataArquivo },
+        ]
+      : [],
+    aviso: 'CAPAG é a capacidade de pagamento. Não indica irregularidade nem inadimplência.',
+    bruto: r,
+  };
+}
+
+// ---------------------------------------------------------------- CAUC
+function adaptarCauc(r) {
+  const ok = r.status === 'ok';
+  const resumo = r.resumo;
+  const campos = [
+    campo({
+      chave: 'cauc.itens',
+      rotulo: 'Itens do extrato do CAUC',
+      valor: ok
+        ? `${resumo.totalDeItens} itens: ${resumo.comDataDeValidade} com data de validade, ` +
+          `${resumo.semComprovacao} sem comprovação (!), ${resumo.desabilitados} desabilitado(s)`
+        : null,
+      status: ok ? 'ok' : 'indisponivel',
+      motivo: r.motivo ?? 'Situação do CAUC não disponível.',
+      origem: r,
+      referencia: ok ? `data da pesquisa ${dataBr(r.dataDaPesquisa)}; arquivo atualizado em ${dataBr(r.dataArquivo)}` : null,
+    }),
+  ];
+  return {
+    id: 'cauc',
+    titulo: 'CAUC (Tesouro Nacional)',
+    status: statusDoBloco(campos),
+    campos,
+    aviso:
+      'Dados abertos do CAUC não substituem o extrato diário do sistema. O valor de cada item é a data de ' +
+      'validade da informação; "!" significa que o CAUC não obteve a comprovação; "Desabilitado", que o item ' +
+      'não está disponível na data da consulta. Esta tela não conclui "regular" ou "irregular".',
+    tabela: ok
+      ? {
+          colunas: ['Item', 'Requisito', 'Valor no CAUC', 'Tipo de valor', 'Validade (ISO)'],
+          linhas: r.itens.map((i) => [i.item, i.descricao, i.valorOriginal, i.situacao, i.dataDeValidade ?? '']),
+        }
+      : undefined,
+    detalhes: ok
+      ? [
+          { rotulo: 'População informada pelo CAUC (só informativa)', valor: r.populacaoCauc },
+          { rotulo: 'Código SIAFI', valor: r.codigoSiafi },
+          { rotulo: 'Abrangência', valor: r.abrangencia },
+        ]
+      : [],
+    bruto: r,
+  };
+}
+
+// ----------------------------------------------------------- Pendências
+function blocoPendencias() {
+  const campos = [
+    campo({
+      chave: 'transferegov.irregularidades',
+      rotulo: 'Irregularidades / inadimplências (Transferegov)',
+      status: 'pendente',
+      motivo:
+        'Nenhuma API ou arquivo aberto do Transferegov publica isso por município (verificado em 06/11/2026). ' +
+        'Conferência manual: consulta autenticada no Transferegov ou extrato diário do CAUC. O CAUC não preenche esta lacuna.',
+    }),
+    campo({
+      chave: 'rotas.distanciaCapital',
+      rotulo: 'Distância e duração até a capital',
+      status: 'pendente',
+      motivo: 'Ainda não implementado (etapa futura; provedor de rotas a definir).',
+    }),
+  ];
+  return { id: 'pendencias', titulo: 'Pendências (sem fonte automatizada)', status: 'pendente', campos, detalhes: [] };
+}
+
+/**
+ * Consulta as quatro fontes em paralelo para um municipio.
+ * @param {string} codigoIbge codigo IBGE de 7 digitos
+ */
+export async function consultarTudo(codigoIbge) {
+  const inicio = Date.now();
+
+  const [ibge, siconfi, capag, cauc] = await Promise.all([
+    executar('ibge', 'IBGE', () => consultarMunicipio(codigoIbge), adaptarIbge),
+    executar('siconfi', 'Siconfi (RGF)', () => consultarIndicadoresFiscais(codigoIbge), adaptarSiconfi),
+    executar('capag', 'CAPAG (Tesouro Nacional)', () => buscarClassificacaoCapag(codigoIbge), adaptarCapag),
+    executar('cauc', 'CAUC (Tesouro Nacional)', () => buscarSituacaoCauc(codigoIbge), adaptarCauc),
+  ]);
+
+  const municipio = ibge.municipio ?? null;
+  delete ibge.municipio;
+
+  return {
+    codigoIbge,
+    municipio,
+    geradoEm: new Date().toISOString(),
+    duracaoMs: Date.now() - inicio,
+    blocos: [ibge, siconfi, capag, cauc, blocoPendencias()],
+  };
+}

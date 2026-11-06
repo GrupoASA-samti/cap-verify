@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consulta de Prefeituras</title>
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Consulta de prefeituras</h1>
+    <p class="sub">Dados públicos por município. Cada fonte aparece separada, com status, referência e data de coleta.</p>
+  </header>
+
+  <main>
+    <form id="form" class="busca" autocomplete="off">
+      <label for="codigo">Código IBGE do município (7 dígitos)</label>
+      <div class="linha">
+        <input id="codigo" name="codigo" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" value="2313302" required>
+        <button type="submit" id="consultar">Consultar</button>
+        <button type="button" id="taua" class="secundario">Tauá-CE (2313302)</button>
+      </div>
+      <p class="dica">Versão local: consulta um município por vez. A busca por nome e a seleção de vários municípios vêm nas próximas etapas.</p>
+    </form>
+
+    <p id="estado" class="estado" role="status" aria-live="polite"></p>
+    <section id="resultado" aria-live="polite"></section>
+  </main>
+
+  <footer class="rodape">
+    Aplicação local (127.0.0.1). Os dados abertos podem não substituir consultas oficiais; confira a fonte de cada campo.
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
