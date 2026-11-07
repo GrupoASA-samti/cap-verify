@@ -38,7 +38,28 @@
       <p id="sel-estado" class="estado" role="status" aria-live="polite"></p>
       <p id="sel-vazio" class="dica">Nenhum município selecionado. Busque acima e use “Adicionar”.</p>
       <ul id="selecionados" class="lista" aria-label="Municípios selecionados"></ul>
-      <p class="dica">Nesta etapa só há seleção e visualização. A consulta das fontes em lote vem na etapa 3; por ora, consulte um município por vez pelo código abaixo.</p>
+      <p class="dica">A seleção não consulta nada sozinha: use o painel "Consulta em lote" abaixo, só quando quiser. Para um único município, também dá para consultar pelo código.</p>
+    </section>
+
+    <section class="painel" aria-labelledby="t-lote">
+      <div class="painel-topo">
+        <h2 id="t-lote" tabindex="-1">Consulta em lote dos selecionados</h2>
+        <div class="acoes">
+          <button type="button" id="lote-iniciar" disabled>Consultar selecionados (0)</button>
+          <button type="button" id="lote-cancelar" class="secundario" hidden>Cancelar lote</button>
+        </div>
+      </div>
+      <p id="lote-aviso" class="dica">Consulta IBGE, Siconfi, CAPAG e CAUC só dos municípios selecionados, só quando você clicar. Poucos municípios por vez, para não sobrecarregar as fontes; os arquivos nacionais de CAPAG e CAUC são baixados uma vez e reaproveitados.</p>
+      <p id="lote-estado" class="estado" role="status" aria-live="polite"></p>
+      <progress id="lote-progresso" hidden max="1" value="0" aria-label="Progresso do lote"></progress>
+      <div class="rolagem">
+        <table id="lote-tabela" hidden>
+          <thead><tr><th>Município</th><th>IBGE</th><th>Siconfi</th><th>CAPAG</th><th>CAUC</th><th><span class="so-leitor">Detalhes</span></th></tr></thead>
+          <tbody id="lote-corpo"></tbody>
+        </table>
+      </div>
+      <p id="lote-arquivos" class="dica"></p>
+      <div id="lote-detalhe"></div>
     </section>
 
     <form id="form" class="busca" autocomplete="off">

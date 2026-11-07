@@ -68,46 +68,27 @@ export function interpretarValorDoItem(valorOriginal, dataDaPesquisaIso) {
 }
 
 /**
- * Consulta a situacao de um municipio no CAUC (Servico Auxiliar de
- * Informacoes para Transferencias Voluntarias), a partir do conjunto de
- * dados abertos oficial do Tesouro Transparente (CKAN).
+ * Faz a parte pesada UMA vez: descobre o recurso CAUC dos municipios no CKAN,
+ * baixa o CSV nacional e o le (localiza o cabecalho, separa os dados da
+ * legenda). O resultado serve de `opcoes.contexto` em buscarSituacaoCauc e NAO
+ * deve ser alterado (e compartilhado entre consultas).
  *
- * Mantido ISOLADO de CAPAG, Siconfi, IBGE e Transferegov - nenhum desses
- * conectores e importado aqui, e nada daqui preenche lacunas deles (nem o
- * contrario). A populacao que aparece no CSV do CAUC e devolvida como
- * `populacaoCauc`, so informativa: NAO substitui a populacao do conector
- * IBGE.
- *
- * Cada item do extrato (1.1 ... 5.7) e devolvido com o valor ORIGINAL do CSV
- * e a classificacao do tipo de valor segundo os metadados oficiais. O
- * conector nao calcula "regular/irregular", nao agrega nota nem mistura os
- * itens com outras fontes.
- *
- * @param {string|number} codigoIbge
- * @param {{ nomeEsperado?: string|null, ufEsperada?: string|null }} [opcoes]
+ * Nunca lanca: devolve
+ *   - `{ ok: true, coletadoEm, recurso, origem, preambulo, colunas, iso, dados,
+ *       diagnosticoBase }`, ou
+ *   - `{ ok: false, coletadoEm, motivo, extra, falhaDeRede }`, onde
+ *     `falhaDeRede` e true quando o problema foi de rede/HTTP (vale tentar de
+ *     novo) e false quando o arquivo veio mas nao tem a estrutura esperada.
  */
-export async function buscarSituacaoCauc(codigoIbge, opcoes = {}) {
-  const dataColeta = new Date().toISOString();
-  const codigo = codigoComSeteDigitos(codigoIbge);
-
-  const indisponivel = (motivo, extra = {}) => ({
-    status: 'indisponivel',
-    codigoIbge: codigo || null,
-    motivo,
-    fonte: FONTE,
-    dataColeta,
-    ...extra,
-  });
-
-  if (codigo.length !== 7) {
-    return indisponivel(`Codigo IBGE invalido: "${codigoIbge}" (esperado: 7 digitos).`);
-  }
+export async function carregarContextoCauc() {
+  const coletadoEm = new Date().toISOString();
+  const falha = (motivo, extra = {}, falhaDeRede = false) => ({ ok: false, coletadoEm, motivo, extra, falhaDeRede });
 
   let descoberta;
   try {
     descoberta = await buscarRecursosCaucMunicipios();
   } catch (erro) {
-    return indisponivel(`Nao foi possivel descobrir o recurso CAUC no CKAN: ${erro.message}`);
+    return falha(`Nao foi possivel descobrir o recurso CAUC no CKAN: ${erro.message}`, {}, true);
   }
 
   const { recursoDados, recursoMetadados } = descoberta;
@@ -123,14 +104,15 @@ export async function buscarSituacaoCauc(codigoIbge, opcoes = {}) {
   try {
     const resposta = await fetch(recursoDados.url);
     if (!resposta.ok) {
-      return indisponivel(
+      return falha(
         `Falha ao baixar o CSV do CAUC (HTTP ${resposta.status}). URL: ${recursoDados.url}`,
-        origem
+        origem,
+        true
       );
     }
     buffer = Buffer.from(await resposta.arrayBuffer());
   } catch (erro) {
-    return indisponivel(`Erro de rede ao baixar o CSV do CAUC: ${erro.message}`, origem);
+    return falha(`Erro de rede ao baixar o CSV do CAUC: ${erro.message}`, origem, true);
   }
 
   const { texto, codificacao } = decodificarTexto(buffer);
@@ -138,7 +120,7 @@ export async function buscarSituacaoCauc(codigoIbge, opcoes = {}) {
   const tabela = localizarTabela(linhas);
 
   if (!tabela.ok) {
-    return indisponivel(tabela.motivo, {
+    return falha(tabela.motivo, {
       ...origem,
       diagnostico: { codificacao, primeirasLinhas: tabela.primeirasLinhas },
     });
@@ -175,6 +157,58 @@ export async function buscarSituacaoCauc(codigoIbge, opcoes = {}) {
         !codigosDeItemNaLegenda.some((outro) => outro.startsWith(`${c}.`))
     ),
   };
+
+  return { ok: true, coletadoEm, recurso: recursoDados, origem, preambulo, colunas, iso, dados, diagnosticoBase };
+}
+
+/**
+ * Consulta a situacao de um municipio no CAUC (Servico Auxiliar de
+ * Informacoes para Transferencias Voluntarias), a partir do conjunto de
+ * dados abertos oficial do Tesouro Transparente (CKAN).
+ *
+ * Mantido ISOLADO de CAPAG, Siconfi, IBGE e Transferegov - nenhum desses
+ * conectores e importado aqui, e nada daqui preenche lacunas deles (nem o
+ * contrario). A populacao que aparece no CSV do CAUC e devolvida como
+ * `populacaoCauc`, so informativa: NAO substitui a populacao do conector
+ * IBGE.
+ *
+ * Cada item do extrato (1.1 ... 5.7) e devolvido com o valor ORIGINAL do CSV
+ * e a classificacao do tipo de valor segundo os metadados oficiais. O
+ * conector nao calcula "regular/irregular", nao agrega nota nem mistura os
+ * itens com outras fontes.
+ *
+ * CONTEXTO COMPARTILHADO (etapa 3 da aplicacao web): o CSV nacional e igual
+ * para todos os municipios. `carregarContextoCauc()` faz a parte pesada
+ * (descobrir o recurso no CKAN, baixar e ler o CSV) UMA vez; passando o
+ * resultado em `opcoes.contexto`, varias consultas reaproveitam o mesmo
+ * arquivo. Nesse caso `dataColeta` e a data em que o ARQUIVO foi coletado
+ * (nao a da consulta). Sem contexto, o comportamento e o de sempre.
+ *
+ * @param {string|number} codigoIbge
+ * @param {{ nomeEsperado?: string|null, ufEsperada?: string|null, contexto?: object }} [opcoes]
+ */
+export async function buscarSituacaoCauc(codigoIbge, opcoes = {}) {
+  const dataColeta = opcoes?.contexto ? opcoes.contexto.coletadoEm : new Date().toISOString();
+  const codigo = codigoComSeteDigitos(codigoIbge);
+
+  const indisponivel = (motivo, extra = {}) => ({
+    status: 'indisponivel',
+    codigoIbge: codigo || null,
+    motivo,
+    fonte: FONTE,
+    dataColeta,
+    ...extra,
+  });
+
+  if (codigo.length !== 7) {
+    return indisponivel(`Codigo IBGE invalido: "${codigoIbge}" (esperado: 7 digitos).`);
+  }
+
+  const contexto = opcoes?.contexto ?? (await carregarContextoCauc());
+  if (!contexto.ok) {
+    return indisponivel(contexto.motivo, contexto.extra);
+  }
+  const { origem, preambulo, colunas, iso, dados, diagnosticoBase } = contexto;
 
   const candidatas = dados.filter(
     (l) => codigoComSeteDigitos(l[colunas.codigoIbge]) === codigo

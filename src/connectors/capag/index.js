@@ -1,5 +1,5 @@
 import { buscarRecursoCapagMaisRecente } from './ckan.js';
-import { extrairClassificacaoCapag } from './planilha.js';
+import { extrairClassificacaoCapag, lerPlanilhaCapag } from './planilha.js';
 
 const TAMANHO_MAXIMO_DA_DESCRICAO_NO_RESULTADO = 800;
 
@@ -25,16 +25,26 @@ const TAMANHO_MAXIMO_DA_DESCRICAO_NO_RESULTADO = 800;
  *     nunca de rotulos de coluna. Se a descricao nao trouxer um unico
  *     ano-base, fica null com a explicacao.
  *
+ * CONTEXTO COMPARTILHADO (etapa 3 da aplicacao web): o arquivo nacional e
+ * grande e igual para todos os municipios. `carregarContextoCapag()` faz a
+ * parte pesada (descobrir o recurso no CKAN, baixar e ler a planilha) UMA
+ * vez; passando o resultado em `opcoes.contexto`, varias consultas
+ * reaproveitam o mesmo arquivo. Nesse caso `dataColeta` e a data em que o
+ * ARQUIVO foi coletado (nao a da consulta). Sem contexto, o comportamento e o
+ * de sempre: cada chamada descobre e baixa o arquivo.
+ *
  * @param {string|number} codigoIbge
- * @param {{ nomeEsperado?: string|null, ufEsperada?: string|null }} [opcoes]
- *   Conferencias opcionais da linha do municipio na planilha.
+ * @param {{ nomeEsperado?: string|null, ufEsperada?: string|null, contexto?: object }} [opcoes]
+ *   Conferencias opcionais da linha do municipio na planilha e, opcionalmente,
+ *   o contexto ja carregado.
  */
 export async function buscarClassificacaoCapag(codigoIbge, opcoes = {}) {
-  const dataColeta = new Date().toISOString();
+  const contexto = opcoes?.contexto ?? null;
+  const dataColeta = contexto ? contexto.coletadoEm : new Date().toISOString();
 
   let descoberta;
   try {
-    descoberta = await buscarRecursoCapagMaisRecente();
+    descoberta = contexto ? { recurso: contexto.recurso } : await buscarRecursoCapagMaisRecente();
   } catch (erro) {
     return {
       status: 'indisponivel',
@@ -96,7 +106,11 @@ export async function buscarClassificacaoCapag(codigoIbge, opcoes = {}) {
 
   let extraido;
   try {
-    extraido = await extrairClassificacaoCapag(recurso.url, codigoIbge, opcoes);
+    extraido = await extrairClassificacaoCapag(recurso.url, codigoIbge, {
+      nomeEsperado: opcoes?.nomeEsperado ?? null,
+      ufEsperada: opcoes?.ufEsperada ?? null,
+      planilha: contexto?.planilha,
+    });
   } catch (erro) {
     return {
       ...base,
@@ -122,6 +136,21 @@ export async function buscarClassificacaoCapag(codigoIbge, opcoes = {}) {
     classificacaoCapag: extraido.classificacaoCapag,
     diagnostico: extraido.diagnostico,
   };
+}
+
+/**
+ * Faz a parte pesada UMA vez: descobre o recurso CAPAG mais recente no CKAN,
+ * baixa a planilha e a le. O resultado serve de `opcoes.contexto` em
+ * buscarClassificacaoCapag e NAO deve ser alterado (e compartilhado).
+ * Lanca erro se a descoberta ou o download falharem.
+ *
+ * @returns {Promise<{ coletadoEm: string, recurso: object, planilha: object }>}
+ */
+export async function carregarContextoCapag() {
+  const coletadoEm = new Date().toISOString();
+  const { recurso } = await buscarRecursoCapagMaisRecente();
+  const planilha = await lerPlanilhaCapag(recurso.url);
+  return { coletadoEm, recurso, planilha };
 }
 
 /** Remove tags HTML e espacos repetidos de um texto de metadado do CKAN. */
@@ -209,4 +238,4 @@ export function extrairDataDeReferencia(fontes) {
   return null;
 }
 
-export { buscarRecursoCapagMaisRecente, extrairClassificacaoCapag };
+export { buscarRecursoCapagMaisRecente, extrairClassificacaoCapag, lerPlanilhaCapag };

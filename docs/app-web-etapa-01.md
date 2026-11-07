@@ -85,7 +85,9 @@ Tempo da consulta: cerca de 12 a 13 s. `npm audit`: 0 vulnerabilidades.
 - Só Tauá e o código inexistente 9999999 foram testados. Não testei o
   comportamento com a fonte realmente fora do ar, nem o limite de 120 s.
 - Cada consulta baixa de novo o arquivo nacional do CAPAG e do CAUC (sem cache).
-  Isso será tratado na etapa 3.
+  *(Resolvido na etapa 3: ver `docs/app-web-etapa-03.md`.)*
+- *(Correção posterior)* A lista "Detalhes" de cada bloco saía como texto
+  "[object HTMLElement]"; corrigido na etapa 3.
 - Só um município por vez; sem busca por nome (etapa 2).
 - Não há testes automatizados (etapa 7).
 - A interface foi vista pela leitura do texto da página e uma captura reduzida;

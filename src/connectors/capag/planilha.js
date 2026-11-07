@@ -352,24 +352,20 @@ function motivoDeErroDeLeitura(erro) {
 }
 
 /**
- * Baixa a planilha CAPAG de uma URL de recurso CKAN e extrai a
- * classificacao do municipio pedido, na aba "Previa da CAPAG".
+ * Baixa a planilha CAPAG de uma URL de recurso CKAN e a le com a biblioteca
+ * (todas as abas). E a parte PESADA (download do arquivo nacional + leitura
+ * do XLSX), separada para poder ser feita UMA vez e reaproveitada por varios
+ * municipios (ver `opcoes.planilha` em extrairClassificacaoCapag).
  *
- * Retorna sempre `{ status, classificacaoCapag?, motivo?, diagnostico }`.
- * Nunca escolhe aba, linha de cabecalho, bloco ou linha de municipio por
- * suposicao: se o bloco documentado (A-D) nao corresponder aos metadados,
- * ou qualquer conferencia falhar, o status e "indisponivel" com o motivo
- * e o diagnostico - e nenhum outro bloco e usado no lugar.
+ * Devolve `{ ok: true, abas }` ou `{ ok: false, motivo }` (arquivo que a
+ * biblioteca nao le). So LANCA erro se o download falhar (rede ou HTTP).
+ * O resultado nao deve ser alterado por quem o recebe: ele pode ser
+ * compartilhado entre consultas.
  *
  * @param {string} urlRecurso
- * @param {string|number} codigoIbge
- * @param {{ nomeEsperado?: string|null, ufEsperada?: string|null }} [opcoes]
- *   Conferencias opcionais da linha do municipio (nome e UF esperados).
+ * @returns {Promise<{ ok: true, abas: Array<{ sheet: string, data: any[][] }> } | { ok: false, motivo: string }>}
  */
-export async function extrairClassificacaoCapag(urlRecurso, codigoIbge, opcoes = {}) {
-  const nomeEsperado = opcoes?.nomeEsperado ?? null;
-  const ufEsperada = opcoes?.ufEsperada ?? null;
-
+export async function lerPlanilhaCapag(urlRecurso) {
   const resposta = await fetch(urlRecurso);
 
   if (!resposta.ok) {
@@ -379,6 +375,39 @@ export async function extrairClassificacaoCapag(urlRecurso, codigoIbge, opcoes =
   }
 
   const arquivo = Buffer.from(await resposta.arrayBuffer());
+
+  try {
+    return { ok: true, abas: await readExcelFile(arquivo) };
+  } catch (erro) {
+    return { ok: false, motivo: motivoDeErroDeLeitura(erro) };
+  }
+}
+
+/**
+ * Baixa a planilha CAPAG de uma URL de recurso CKAN e extrai a
+ * classificacao do municipio pedido, na aba "Previa da CAPAG".
+ *
+ * Retorna sempre `{ status, classificacaoCapag?, motivo?, diagnostico }`.
+ * Nunca escolhe aba, linha de cabecalho, bloco ou linha de municipio por
+ * suposicao: se o bloco documentado (A-D) nao corresponder aos metadados,
+ * ou qualquer conferencia falhar, o status e "indisponivel" com o motivo
+ * e o diagnostico - e nenhum outro bloco e usado no lugar.
+ *
+ * Se `opcoes.planilha` (resultado de lerPlanilhaCapag) for informado, o
+ * arquivo NAO e baixado nem lido de novo; o restante do processamento e
+ * identico. Sem ele, o comportamento e o de sempre.
+ *
+ * @param {string} urlRecurso
+ * @param {string|number} codigoIbge
+ * @param {{ nomeEsperado?: string|null, ufEsperada?: string|null, planilha?: object }} [opcoes]
+ *   Conferencias opcionais da linha do municipio (nome e UF esperados) e,
+ *   opcionalmente, a planilha ja lida.
+ */
+export async function extrairClassificacaoCapag(urlRecurso, codigoIbge, opcoes = {}) {
+  const nomeEsperado = opcoes?.nomeEsperado ?? null;
+  const ufEsperada = opcoes?.ufEsperada ?? null;
+
+  const planilha = opcoes?.planilha ?? (await lerPlanilhaCapag(urlRecurso));
 
   const diagnostico = {
     abasNoArquivo: [],
@@ -404,12 +433,10 @@ export async function extrairClassificacaoCapag(urlRecurso, codigoIbge, opcoes =
       : diagnostico,
   });
 
-  let abas;
-  try {
-    abas = await readExcelFile(arquivo);
-  } catch (erro) {
-    return indisponivel(motivoDeErroDeLeitura(erro), null);
+  if (!planilha.ok) {
+    return indisponivel(planilha.motivo, null);
   }
+  const abas = planilha.abas;
 
   diagnostico.abasNoArquivo = abas.map((aba) => aba.sheet);
 

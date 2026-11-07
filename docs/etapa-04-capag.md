@@ -134,6 +134,16 @@ atualização mais recente segundo o CKAN, nunca escolhido pelo ano no nome.
 Aba usada: "Prévia da CAPAG" (interpretação minha do pedido; me avise se
 quiser a aba "Capag Ano Base").
 
+## Alteração na etapa 3 da aplicação web (contexto compartilhado)
+
+Autorizada pelo usuário em 07/11/2026, só para permitir reaproveitar o arquivo
+nacional entre vários municípios. Novos: `lerPlanilhaCapag(url)` (planilha.js) e
+`carregarContextoCapag()` (index.js); `extrairClassificacaoCapag(..., { planilha })`
+e `buscarClassificacaoCapag(codigo, { contexto })` aceitam o arquivo já lido.
+**Sem contexto, nada mudou.** A saída de Tauá, sem e com contexto, ficou idêntica à
+anterior (exceto `dataColeta`, que com contexto é a coleta do arquivo). Detalhes em
+`docs/app-web-etapa-03.md`.
+
 ## O que não foi confirmado por execução
 
 - Tudo desta revisão: nada foi executado por mim.

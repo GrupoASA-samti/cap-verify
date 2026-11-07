@@ -23,8 +23,28 @@ import { consultarMunicipio } from '../connectors/ibge/index.js';
 import { consultarIndicadoresFiscais } from '../connectors/siconfi/index.js';
 import { buscarClassificacaoCapag } from '../connectors/capag/index.js';
 import { buscarSituacaoCauc } from '../connectors/cauc/index.js';
+import { obterContextoCapag, obterContextoCauc } from './cache-fontes.js';
 
 const TEMPO_LIMITE_POR_FONTE_MS = 120_000;
+
+const ORIGEM_DO_CACHE = {
+  rede: 'baixado agora',
+  cache: 'reaproveitado do cache',
+  'cache-revalidado': 'reaproveitado do cache (metadados revalidados no CKAN)',
+  'cache-sem-revalidar': 'reaproveitado do cache (sem conseguir revalidar)',
+  'falha-recente': 'falha recente guardada',
+};
+
+/** Linhas de "Detalhes" sobre o arquivo nacional usado (cache da etapa 3). */
+function detalhesDoCache(cache) {
+  if (!cache) return [];
+  const idade = Number.isFinite(cache.idadeMs) ? ` (idade: ${Math.round(cache.idadeMs / 60000)} min)` : '';
+  return [
+    { rotulo: 'Arquivo nacional', valor: `${ORIGEM_DO_CACHE[cache.origem] ?? cache.origem}${cache.origem === 'rede' ? '' : idade}` },
+    { rotulo: 'Arquivo coletado em', valor: cache.coletadoEm ?? null },
+    ...(cache.aviso ? [{ rotulo: 'Aviso do cache', valor: cache.aviso }] : []),
+  ];
+}
 
 function campo({ chave, rotulo, valor = null, unidade = '', status, motivo = null, origem = {}, referencia = null }) {
   return {
@@ -161,7 +181,7 @@ function adaptarSiconfi(r) {
 }
 
 // --------------------------------------------------------------- CAPAG
-function adaptarCapag(r) {
+function adaptarCapag(r, cache) {
   const ok = r.status === 'ok';
   const campos = [
     campo({
@@ -179,21 +199,24 @@ function adaptarCapag(r) {
     titulo: 'CAPAG (Tesouro Nacional)',
     status: statusDoBloco(campos),
     campos,
-    detalhes: ok
-      ? [
-          { rotulo: 'Recurso', valor: r.nomeDoRecurso },
-          { rotulo: 'Referência do arquivo', valor: r.referenciaArquivo },
-          { rotulo: 'Ano-base', valor: r.exercicioOuAnoBase },
-          { rotulo: 'Atualização exposta pelo CKAN', valor: r.dataArquivo },
-        ]
-      : [],
+    detalhes: [
+      ...(ok
+        ? [
+            { rotulo: 'Recurso', valor: r.nomeDoRecurso },
+            { rotulo: 'Referência do arquivo', valor: r.referenciaArquivo },
+            { rotulo: 'Ano-base', valor: r.exercicioOuAnoBase },
+            { rotulo: 'Atualização exposta pelo CKAN', valor: r.dataArquivo },
+          ]
+        : []),
+      ...detalhesDoCache(cache),
+    ],
     aviso: 'CAPAG é a capacidade de pagamento. Não indica irregularidade nem inadimplência.',
     bruto: r,
   };
 }
 
 // ---------------------------------------------------------------- CAUC
-function adaptarCauc(r) {
+function adaptarCauc(r, cache) {
   const ok = r.status === 'ok';
   const resumo = r.resumo;
   const campos = [
@@ -225,13 +248,16 @@ function adaptarCauc(r) {
           linhas: r.itens.map((i) => [i.item, i.descricao, i.valorOriginal, i.situacao, i.dataDeValidade ?? '']),
         }
       : undefined,
-    detalhes: ok
-      ? [
-          { rotulo: 'População informada pelo CAUC (só informativa)', valor: r.populacaoCauc },
-          { rotulo: 'Código SIAFI', valor: r.codigoSiafi },
-          { rotulo: 'Abrangência', valor: r.abrangencia },
-        ]
-      : [],
+    detalhes: [
+      ...(ok
+        ? [
+            { rotulo: 'População informada pelo CAUC (só informativa)', valor: r.populacaoCauc },
+            { rotulo: 'Código SIAFI', valor: r.codigoSiafi },
+            { rotulo: 'Abrangência', valor: r.abrangencia },
+          ]
+        : []),
+      ...detalhesDoCache(cache),
+    ],
     bruto: r,
   };
 }
@@ -257,28 +283,65 @@ function blocoPendencias() {
   return { id: 'pendencias', titulo: 'Pendências (sem fonte automatizada)', status: 'pendente', campos, detalhes: [] };
 }
 
+const DEPENDENCIAS_PADRAO = {
+  consultarMunicipio,
+  consultarIndicadoresFiscais,
+  buscarClassificacaoCapag,
+  buscarSituacaoCauc,
+  obterContextoCapag,
+  obterContextoCauc,
+};
+
+/**
+ * Cria a funcao que consulta as quatro fontes em paralelo para um municipio.
+ * As dependencias podem ser trocadas (testes sem rede). Na versao real, CAPAG
+ * e CAUC usam o arquivo nacional em cache (cache-fontes.js): o arquivo e
+ * baixado uma vez e reaproveitado por todos os municipios.
+ */
+export function criarConsultor(dependencias = {}) {
+  const d = { ...DEPENDENCIAS_PADRAO, ...dependencias };
+
+  return async function consultarTudo(codigoIbge) {
+    const inicio = Date.now();
+
+    const [ibge, siconfi, capag, cauc] = await Promise.all([
+      executar('ibge', 'IBGE', () => d.consultarMunicipio(codigoIbge), adaptarIbge),
+      executar('siconfi', 'Siconfi (RGF)', () => d.consultarIndicadoresFiscais(codigoIbge), adaptarSiconfi),
+      executar(
+        'capag',
+        'CAPAG (Tesouro Nacional)',
+        async () => {
+          const { contexto, cache } = await d.obterContextoCapag();
+          return { r: await d.buscarClassificacaoCapag(codigoIbge, { contexto }), cache };
+        },
+        ({ r, cache }) => adaptarCapag(r, cache)
+      ),
+      executar(
+        'cauc',
+        'CAUC (Tesouro Nacional)',
+        async () => {
+          const { contexto, cache } = await d.obterContextoCauc();
+          return { r: await d.buscarSituacaoCauc(codigoIbge, { contexto }), cache };
+        },
+        ({ r, cache }) => adaptarCauc(r, cache)
+      ),
+    ]);
+
+    const municipio = ibge.municipio ?? null;
+    delete ibge.municipio;
+
+    return {
+      codigoIbge,
+      municipio,
+      geradoEm: new Date().toISOString(),
+      duracaoMs: Date.now() - inicio,
+      blocos: [ibge, siconfi, capag, cauc, blocoPendencias()],
+    };
+  };
+}
+
 /**
  * Consulta as quatro fontes em paralelo para um municipio.
  * @param {string} codigoIbge codigo IBGE de 7 digitos
  */
-export async function consultarTudo(codigoIbge) {
-  const inicio = Date.now();
-
-  const [ibge, siconfi, capag, cauc] = await Promise.all([
-    executar('ibge', 'IBGE', () => consultarMunicipio(codigoIbge), adaptarIbge),
-    executar('siconfi', 'Siconfi (RGF)', () => consultarIndicadoresFiscais(codigoIbge), adaptarSiconfi),
-    executar('capag', 'CAPAG (Tesouro Nacional)', () => buscarClassificacaoCapag(codigoIbge), adaptarCapag),
-    executar('cauc', 'CAUC (Tesouro Nacional)', () => buscarSituacaoCauc(codigoIbge), adaptarCauc),
-  ]);
-
-  const municipio = ibge.municipio ?? null;
-  delete ibge.municipio;
-
-  return {
-    codigoIbge,
-    municipio,
-    geradoEm: new Date().toISOString(),
-    duracaoMs: Date.now() - inicio,
-    blocos: [ibge, siconfi, capag, cauc, blocoPendencias()],
-  };
-}
+export const consultarTudo = criarConsultor();

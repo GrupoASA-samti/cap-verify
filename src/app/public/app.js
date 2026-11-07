@@ -10,7 +10,7 @@ function el(tag, atributos = {}, ...filhos) {
     if (k === 'class') no.className = v;
     else no.setAttribute(k, v);
   }
-  for (const f of filhos.flat()) {
+  for (const f of filhos.flat(Infinity)) {
     if (f === null || f === undefined || f === false) continue;
     no.append(f instanceof Node ? f : document.createTextNode(String(f)));
   }
@@ -112,10 +112,9 @@ function renderBloco(b) {
   );
 }
 
-function renderResultado(r) {
+function renderResultado(r, secao = $('resultado')) {
   const m = r.municipio;
   const titulo = m ? `${m.nome} — ${m.uf}` : `Município ${r.codigoIbge}`;
-  const secao = $('resultado');
   secao.replaceChildren(
     el(
       'div',
@@ -278,6 +277,7 @@ function renderResultados() {
 }
 
 function renderSelecionados() {
+  atualizarBotaoDoLote();
   $('contagem').textContent = `(${selecionados.length})`;
   $('sel-vazio').hidden = selecionados.length > 0;
   $('limpar').hidden = selecionados.length === 0;
@@ -438,6 +438,203 @@ async function carregarUfs() {
   }
 }
 
+// ======================================================================
+// Etapa 3: consulta em lote dos selecionados, com progresso. So roda quando o
+// usuario clica, e so para os municipios selecionados (limite do servidor).
+// ======================================================================
+
+let limitesDoLote = { maximo: 30, concorrencia: 2 };
+let loteAtualId = null;
+let loteEmAndamento = false;
+let temporizadorDoLote = null;
+let ultimaImpressaoDoLote = '';
+
+const FONTES_DO_LOTE = [
+  ['ibge', 'IBGE'],
+  ['siconfi', 'Siconfi'],
+  ['capag', 'CAPAG'],
+  ['cauc', 'CAUC'],
+];
+
+function atualizarBotaoDoLote() {
+  const n = selecionados.length;
+  const botao = $('lote-iniciar');
+  botao.textContent = `Consultar selecionados (${n})`;
+  botao.disabled = loteEmAndamento || n === 0 || n > limitesDoLote.maximo;
+  if (!loteEmAndamento && n > limitesDoLote.maximo) {
+    $('lote-estado').textContent = `Selecione no máximo ${limitesDoLote.maximo} municípios por lote (você tem ${n}). Remova alguns ou consulte em duas vezes.`;
+  } else if (!loteEmAndamento && $('lote-estado').textContent.startsWith('Selecione no máximo')) {
+    $('lote-estado').textContent = '';
+  }
+}
+
+function celulaDaFonte(item, idDaFonte) {
+  if (item.estado === 'aguardando') return el('td', {}, el('span', { class: 'badge badge-pendente' }, 'aguardando'));
+  if (item.estado === 'consultando') return el('td', {}, el('span', { class: 'badge badge-parcial' }, 'consultando…'));
+  if (item.estado === 'cancelado') return el('td', {}, el('span', { class: 'badge badge-pendente' }, 'cancelado'));
+  if (item.estado === 'erro') return el('td', { title: item.erro ?? null }, el('span', { class: 'badge badge-indisponivel' }, 'erro'));
+  const fonte = item.fontes?.[idDaFonte];
+  if (!fonte) return el('td', {}, '—');
+  return el('td', { title: fonte.motivo ?? null }, badge(fonte.status));
+}
+
+function renderLote(lote) {
+  const impressao = JSON.stringify([lote.estado, lote.itens.map((i) => [i.estado, JSON.stringify(i.fontes)]), lote.arquivosNacionais]);
+  const progresso = $('lote-progresso');
+  progresso.hidden = false;
+  progresso.max = lote.total;
+  progresso.value = lote.concluidos;
+
+  const rotulos = { 'em-andamento': 'em andamento', concluido: 'concluído', cancelado: 'cancelado' };
+  let texto = `Lote ${rotulos[lote.estado] ?? lote.estado}: ${lote.concluidos} de ${lote.total} municípios`;
+  if (lote.estado === 'em-andamento') texto += ` (${lote.emAndamento} sendo consultado(s) agora)`;
+  if (lote.estado !== 'em-andamento') {
+    texto += `; ${lote.comAlgumaFonteIndisponivel} com alguma fonte indisponível`;
+    const comErro = lote.itens.filter((i) => i.estado === 'erro').length;
+    if (comErro) texto += `; ${comErro} com erro`;
+    if (lote.concluidoEm) texto += `. Terminou em ${formatarData(lote.concluidoEm)}.`;
+  }
+  $('lote-estado').textContent = texto;
+
+  $('lote-cancelar').hidden = lote.estado !== 'em-andamento';
+
+  if (impressao === ultimaImpressaoDoLote) return; // nada mudou: nao refaz a tabela (preserva o foco)
+  ultimaImpressaoDoLote = impressao;
+
+  $('lote-tabela').hidden = false;
+  $('lote-corpo').replaceChildren(
+    ...lote.itens.map((item) => {
+      const detalhes =
+        item.estado === 'concluido'
+          ? el('button', { type: 'button', class: 'secundario', 'aria-label': `Ver detalhes de ${item.nome} (${item.uf})` }, 'Ver detalhes')
+          : null;
+      if (detalhes) detalhes.addEventListener('click', () => abrirDetalheDoLote(lote.id, item));
+      return el(
+        'tr',
+        {},
+        el('td', {}, el('strong', {}, item.nome), ' ', el('span', { class: 'chip' }, item.uf), ' ', el('span', { class: 'chip cod' }, item.codigoIbge)),
+        ...FONTES_DO_LOTE.map(([id]) => celulaDaFonte(item, id)),
+        el('td', {}, detalhes)
+      );
+    })
+  );
+
+  const a = lote.arquivosNacionais;
+  const partes = [];
+  for (const [chave, nome] of [['capag', 'CAPAG'], ['cauc', 'CAUC']]) {
+    const c = a?.[chave];
+    if (c?.emCache) partes.push(`${nome}: arquivo coletado em ${formatarData(c.coletadoEm)} (baixado ${c.cargasDeRede} vez(es), reaproveitado ${c.usosDoCache} vez(es))`);
+    else if (c?.falhaRecente) partes.push(`${nome}: sem arquivo (${c.falhaRecente})`);
+  }
+  $('lote-arquivos').textContent = partes.length ? `Arquivos nacionais em cache — ${partes.join(' · ')}.` : '';
+}
+
+async function abrirDetalheDoLote(idDoLote, item) {
+  const alvo = $('lote-detalhe');
+  alvo.textContent = `Carregando detalhes de ${item.nome}…`;
+  try {
+    const resposta = await fetch(`/api/lotes/${encodeURIComponent(idDoLote)}/municipios/${encodeURIComponent(item.codigoIbge)}`);
+    const corpo = await resposta.json();
+    if (!resposta.ok) {
+      alvo.textContent = corpo.erro ?? `Erro ${resposta.status}.`;
+      return;
+    }
+    renderResultado(corpo, alvo);
+    alvo.scrollIntoView({ block: 'start' });
+  } catch (erro) {
+    alvo.textContent = `Não foi possível abrir os detalhes: ${erro.message}`;
+  }
+}
+
+async function acompanharLote() {
+  clearTimeout(temporizadorDoLote);
+  if (!loteAtualId) return;
+  try {
+    const resposta = await fetch(`/api/lotes/${encodeURIComponent(loteAtualId)}`);
+    const lote = await resposta.json();
+    if (!resposta.ok) {
+      loteEmAndamento = false;
+      $('lote-estado').textContent = lote.erro ?? `Erro ${resposta.status}.`;
+      atualizarBotaoDoLote();
+      return;
+    }
+    loteEmAndamento = lote.estado === 'em-andamento';
+    renderLote(lote);
+    atualizarBotaoDoLote();
+    if (loteEmAndamento) temporizadorDoLote = setTimeout(acompanharLote, 1000);
+  } catch (erro) {
+    $('lote-estado').textContent = `Sem resposta do servidor (${erro.message}). Tentando de novo…`;
+    temporizadorDoLote = setTimeout(acompanharLote, 3000);
+  }
+}
+
+async function iniciarLote() {
+  const codigos = selecionados.map((m) => m.codigoIbge);
+  $('lote-iniciar').disabled = true;
+  $('lote-estado').textContent = 'Iniciando o lote…';
+  try {
+    const resposta = await fetch('/api/lotes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codigos }),
+    });
+    const corpo = await resposta.json();
+    if (!resposta.ok) {
+      $('lote-estado').textContent = corpo.erro ?? `Erro ${resposta.status}.`;
+      atualizarBotaoDoLote();
+      return;
+    }
+    loteAtualId = corpo.id;
+    loteEmAndamento = true;
+    ultimaImpressaoDoLote = '';
+    $('lote-detalhe').replaceChildren();
+    renderLote(corpo);
+    atualizarBotaoDoLote();
+    temporizadorDoLote = setTimeout(acompanharLote, 1000);
+  } catch (erro) {
+    $('lote-estado').textContent = `Não foi possível iniciar o lote: ${erro.message}`;
+    atualizarBotaoDoLote();
+  }
+}
+
+async function cancelarLote() {
+  if (!loteAtualId) return;
+  $('lote-cancelar').disabled = true;
+  try {
+    await fetch(`/api/lotes/${encodeURIComponent(loteAtualId)}/cancelar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    $('lote-estado').textContent = 'Cancelando: os municípios já em andamento terminam; os demais não serão consultados.';
+  } finally {
+    $('lote-cancelar').disabled = false;
+    acompanharLote();
+  }
+}
+
+async function carregarLoteInicial() {
+  try {
+    const resposta = await fetch('/api/lotes');
+    const corpo = await resposta.json();
+    if (!resposta.ok) return;
+    limitesDoLote = corpo.limites ?? limitesDoLote;
+    if (corpo.atual) {
+      // Retoma o acompanhamento de um lote em andamento (ou mostra o ultimo concluido).
+      loteAtualId = corpo.atual.id;
+      loteEmAndamento = corpo.atual.estado === 'em-andamento';
+      renderLote(corpo.atual);
+      if (loteEmAndamento) temporizadorDoLote = setTimeout(acompanharLote, 1000);
+    }
+  } catch {
+    // Sem lotes anteriores ou servidor indisponivel: a tela segue sem lote.
+  }
+  atualizarBotaoDoLote();
+}
+
+$('lote-iniciar').addEventListener('click', iniciarLote);
+$('lote-cancelar').addEventListener('click', cancelarLote);
+
 $('busca').addEventListener('input', agendarBusca);
 $('uf').addEventListener('change', buscarMunicipios);
 $('limpar').addEventListener('click', limparTudo);
@@ -445,3 +642,4 @@ $('limpar').addEventListener('click', limparTudo);
 selecionados = carregarSelecao();
 renderSelecionados();
 carregarUfs();
+carregarLoteInicial();

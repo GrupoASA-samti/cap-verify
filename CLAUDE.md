@@ -99,10 +99,9 @@ Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
 `src/app/public/`. `src/app/consolidar.js` chama os 4 conectores em paralelo e
 devolve **blocos separados** (IBGE, Siconfi, CAPAG, CAUC, pendências), cada um
 com status, fonte, referência e data de coleta. Detalhes: `docs/app-web-etapa-01.md`.
-Plano das próximas etapas (a 2 já foi feita): 3 lote com
-progresso e cache dos arquivos nacionais de CAPAG/CAUC (**exige autorização
-explícita** para refatorar esses conectores); 4 exportação Excel; 5 campos
-manuais; 6 distância até a capital; 7 histórico e testes; 8 publicação
+Plano das próximas etapas (as 2 e 3 já foram feitas): 4 exportação Excel
+(biblioteca de escrita = dependência nova, **pede aprovação**); 5 campos
+manuais; 6 distância até a capital; 7 histórico e mais testes; 8 publicação
 (opcional, só com login e HTTPS).
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
@@ -121,6 +120,23 @@ manuais; 6 distância até a capital; 7 histórico e testes; 8 publicação
   (`SEM_PREFEITURA`), nunca deduzida. São 5.569 municípios selecionáveis, inclusive
   Boa Esperança do Norte (MT), mesmo que o CAPAG ainda não o tenha.
 
+- **Etapa 3 (lote com progresso e cache) implementada e validada em 07/11/2026**
+  (`docs/app-web-etapa-03.md`). A refatoração dos conectores CAPAG e CAUC foi
+  **autorizada explicitamente**: ganharam `carregarContextoCapag()` /
+  `carregarContextoCauc()` e aceitam `{ contexto }`; **sem contexto o comportamento
+  é idêntico** (saída de Tauá comparada antes/depois). Cache **só em memória**
+  (`src/app/cache-fontes.js`): revalida os metadados no CKAN a cada 15 min,
+  reaproveita enquanto id e data do recurso não mudam, teto de 24 h, 3 tentativas
+  (1 s e 3 s) e falha guardada por 30 s; contexto congelado. Lote
+  (`src/app/lote.js`): máx. 30 municípios, 2 por vez, 300 ms entre inícios, um lote
+  por vez, cancelável, fonte e município isolados; só roda quando o usuário clica.
+  POST só em `/api/lotes` com `Content-Type: application/json` e `Origin` local.
+  **Não gravar nem consultar dados de todos os municípios automaticamente.**
+- A referência do dado **varia por município** (ex.: o período do Siconfi); cada
+  campo mostra a sua, nunca uma data única para o lote.
+- Testes: `npm.cmd test` (unitários, sem rede, `node:test`) e `npm.cmd run
+  test:rede` (**com rede**, poucos municípios; rodar só quando necessário).
+
 ### Não implementado
 Rotas (OpenRouteService/OSRM a avaliar), banco de dados, agendador e
 exportação para Excel.
@@ -133,4 +149,6 @@ node exemplos/consultar-municipio.js 2313302
 node exemplos/consultar-indicadores-fiscais.js 2313302
 node exemplos/consultar-capag.js 2313302
 node exemplos/consultar-cauc.js 2313302
+npm.cmd run web         # aplicação local em http://127.0.0.1:3000
+npm.cmd test            # testes unitários (sem rede)
 ```

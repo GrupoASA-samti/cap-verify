@@ -95,6 +95,11 @@ button[hidden] { display: none; }
   background: var(--pend-fundo); color: var(--pend-texto); white-space: nowrap;
 }
 .chip.cod { font-variant-numeric: tabular-nums; }
+.acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+progress { width: 100%; height: 14px; margin: 6px 0 10px; accent-color: var(--acento); }
+.so-leitor { position: absolute; left: -9999px; }
+#lote-tabela td { vertical-align: middle; }
+#lote-detalhe { margin-top: 14px; }
 .lista li.sem-prefeitura { opacity: 0.95; }
 .chip.chip-aviso { background: var(--parcial-fundo); color: var(--parcial-texto); font-weight: 600; }
 .explicacao { flex-basis: 100%; margin: 2px 0 0; font-size: 0.85rem; color: var(--texto-suave); }

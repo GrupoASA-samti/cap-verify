@@ -43,9 +43,16 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   e validada na interface em 06/11/2026. Veja
   [`docs/app-web-etapa-02.md`](docs/app-web-etapa-02.md).
 
+- **Aplicação web, etapa 3** — consulta em **lote** dos municípios selecionados
+  (máx. 30, 2 por vez), com progresso, cancelamento e **cache em memória dos
+  arquivos nacionais de CAPAG e CAUC** (baixados uma vez e reaproveitados). Os
+  conectores CAPAG e CAUC foram refatorados com autorização, sem mudar a saída.
+  Testes unitários (`npm.cmd test`) e com rede (`npm.cmd run test:rede`),
+  executados em 07/11/2026. Veja [`docs/app-web-etapa-03.md`](docs/app-web-etapa-03.md).
+
 Ainda não implementados: Transferegov (campo pendente), rotas, banco de dados,
-agendador e exportação para Excel. Na aplicação web faltam a consulta em lote,
-cache dos arquivos de CAPAG/CAUC, exportação e campos manuais.
+agendador e exportação para Excel. Na aplicação web faltam a exportação, os
+campos manuais e o histórico.
 
 ## Como rodar o que já existe
 
@@ -64,4 +71,5 @@ Aplicação web local (abra http://127.0.0.1:3000):
 
 ```bash
 npm.cmd run web
+npm.cmd test
 ```

@@ -12,7 +12,9 @@
     "consultar:siconfi": "node exemplos/consultar-indicadores-fiscais.js",
     "consultar:capag": "node exemplos/consultar-capag.js",
     "consultar:cauc": "node exemplos/consultar-cauc.js",
-    "web": "node src/app/server.js"
+    "web": "node src/app/server.js",
+    "test": "node --test \"tests/unitarios/*.test.js\"",
+    "test:rede": "node --test --test-concurrency=1 \"tests/rede/*.test.js\""
   },
   "dependencies": {
     "read-excel-file": "^9.0.0"

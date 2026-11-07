@@ -96,6 +96,16 @@ esperado errado e código inválido: os três devolvem `indisponivel` com motivo
   não substitui nem corrige a do IBGE.
 - Sem dependências novas (`fetch` nativo, Node 18+).
 
+## Alteração na etapa 3 da aplicação web (contexto compartilhado)
+
+Autorizada pelo usuário em 07/11/2026. Novo: `carregarContextoCauc()` (descobre o
+recurso, baixa e lê o CSV nacional; nunca lança) e `buscarSituacaoCauc(codigo,
+{ contexto })`. **Sem contexto, nada mudou**; a saída de Tauá, sem e com contexto,
+ficou idêntica à anterior (exceto `dataColeta`). Com 7 testes offline em
+`tests/unitarios/cauc-contexto.test.js` (CSV sintético). Detalhes em
+`docs/app-web-etapa-03.md`. Em 07/11/2026 apareceu o **primeiro caso real de `!`**:
+Boa Esperança do Norte tem 6 itens sem comprovação; validade vencida ainda não.
+
 ## O que não foi confirmado
 
 - Só Tauá foi executado. Outros municípios, em especial com `!` ou com datas
