@@ -50,9 +50,22 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   Testes unitários (`npm.cmd test`) e com rede (`npm.cmd run test:rede`),
   executados em 07/11/2026. Veja [`docs/app-web-etapa-03.md`](docs/app-web-etapa-03.md).
 
-Ainda não implementados: Transferegov (campo pendente), rotas, banco de dados,
-agendador e exportação para Excel. Na aplicação web faltam a exportação, os
-campos manuais e o histórico.
+- **Aplicação web, etapa 4** — **exportação para Excel** de um lote terminado
+  (`.xlsx` com 6 abas: Resumo, Detalhes, CAUC itens, Transferegov (manual), Rotas
+  (pendente) e Fontes e notas). Fontes e status separados, valor ausente = célula
+  vazia (nunca zero), texto protegido contra fórmulas, arquivos em `exportacoes/`
+  (fora do Git, nunca sobrescreve). Dependência nova, fixa e auditada:
+  `write-excel-file` 4.1.1. Veja [`docs/app-web-etapa-04.md`](docs/app-web-etapa-04.md).
+
+Ainda não implementados: Transferegov (campo pendente), rotas, banco de dados e
+agendador. Na aplicação web faltam os campos manuais, o histórico e a distância até
+a capital.
+
+**Pendências registradas (nada implementado):** dois indicadores financeiros do IBGE,
+**distintos e não equivalentes até confirmação da definição, do período e da fonte de
+cada um**: (A) "Transferências correntes (Percentual em relação às receitas correntes
+brutas realizadas)" e (B) "Percentual das receitas oriundas de fontes externas". Veja
+[`docs/pendencias-indicadores-ibge.md`](docs/pendencias-indicadores-ibge.md).
 
 ## Como rodar o que já existe
 

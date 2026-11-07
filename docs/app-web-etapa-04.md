@@ -1,0 +1,162 @@
+# Aplicação web — Etapa 4: exportação para Excel
+
+## Status: implementado e validado em 07/11/2026 (testes unitários, testes com rede e interface)
+
+Escopo, conforme aprovado: exportar os resultados de um **lote terminado** para um
+arquivo `.xlsx`, com as fontes e os status separados, sem inventar valores
+ausentes, com o `exportacoes/` fora do Git. Não há exportação de consulta única:
+um município sozinho se exporta como um lote de 1.
+
+## Dependência nova (aprovada pelo usuário)
+
+- **`write-excel-file` 4.1.1**, instalada com **versão fixa** (`--save-exact`).
+- **1 pacote adicionado** (o que se previa). A única dependência dela, `fflate`, já
+  existia (vem da `read-excel-file`) e foi reaproveitada (0.8.3, "deduped").
+- `npm audit`: **0 vulnerabilidades**. Licença MIT; mesmo mantenedor da
+  `read-excel-file` (já usada). Sem scripts de instalação. Exige Node 18 ou mais.
+- Alternativa descartada: `exceljs` (193 pacotes, 2 alertas moderados no `uuid`).
+- Como a API da biblioteca mudou entre versões maiores, **não atualizar sem testar**.
+
+## O que foi feito
+
+### Arquivos novos (`src/app/`)
+- `exportar-excel.js` — `montarPlanilhas(lote, resultados)`: **pura** (sem rede,
+  sem disco, sem a biblioteca); monta as abas como dados de células. `gerarBuffer`
+  entrega as abas à biblioteca. `neutralizarTexto` protege contra fórmulas.
+- `exportacoes.js` — grava sem sobrescrever e valida nomes de arquivo.
+- `lote.js`: novo `obterResultados(id)`.
+- `server.js`: `POST /api/lotes/:id/exportar` e `GET /api/exportacoes/:nome`.
+- Interface: botão **"Exportar para Excel"** no painel do lote (visível depois do
+  primeiro lote; ativo só com o lote terminado e ao menos um município consultado),
+  com a mensagem "Arquivo salvo em exportacoes\… (N KB)" e o link "Baixar de novo".
+
+### O arquivo (6 abas)
+| Aba | Conteúdo |
+|---|---|
+| **Resumo** | Uma linha por município (inclui os com erro e os cancelados). Colunas agrupadas por fonte, cada uma com o **seu status**: IBGE (população, referência, `% transferências correntes` sempre vazia, pendente de definição); Siconfi (despesa com pessoal, DCL/RCL calculado, DCL/RCL ajustada, e o período de cada um); CAPAG (classificação, referência do arquivo, ano-base); CAUC (data da pesquisa e contagens: com validade, `!`, desabilitados, validade já passada); Transferegov e Rotas: só o status "pendente"; e a lista de fontes indisponíveis. |
+| **Detalhes** | Formato longo, uma linha por campo e por município: fonte, campo, valor, unidade, **status**, **motivo**, **referência**, descrição da fonte, **coleta (UTC, ISO 8601)** e **URL de origem** (só `https`). Uma fonte que falhou inteira vira a linha "(fonte inteira)" com o motivo. |
+| **CAUC itens** | Um município × um item (28 por município): grupo, requisito, **valor original**, tipo de valor, data de validade (data de verdade), validade já passada, data da pesquisa, atualização do arquivo, coleta e URL. Sem dados do CAUC: uma linha com o motivo, sem itens inventados. **Não conclui "regular/irregular".** |
+| **Transferegov (manual)** | 3 linhas por município (quantidade, situação, datas). Status **"pendente — conferência manual"**, motivo e como conferir. As colunas "valor informado", "fonte do dado manual", "data da conferência", "responsável" e "observações" saem **vazias e destacadas em amarelo**. **O CAUC não preenche nada aqui.** |
+| **Rotas (pendente)** | 2 linhas por município (km e minutos). Status "pendente", todas as células de valor vazias, motivo "ainda não implementado (etapa 6)". Nada é estimado. |
+| **Fontes e notas** | Data/hora da exportação (UTC e local), lote (id, estado, contagens, municípios com estado, duração e erro), recursos usados (CAPAG: nome, referência, ano-base, coleta; CAUC: data da pesquisa, atualização, coleta; IBGE e Siconfi), "dados enviados a serviços externos: nenhum" e os avisos (CAUC não substitui o extrato diário, CAPAG não é irregularidade, DCL/RCL são índices distintos, referência varia por município, vazio = sem valor, Brasília e Noronha não são consultadas). |
+
+Cabeçalho em negrito e congelado nas 5 abas de dados, larguras definidas, duas
+primeiras colunas congeladas. Números com formato (`0.00` para %, `#,##0` para
+população); o valor **não é arredondado** no arquivo, só exibido.
+
+### Valores ausentes
+- Fonte indisponível, pendente, cancelada ou com erro: a célula do valor fica
+  **vazia** (nunca 0, nunca "N/A"). O status é uma coluna de **texto** (a cor de
+  fundo só reforça) e o motivo vem ao lado.
+
+### Fórmulas (defesa em profundidade)
+- Todo texto é gravado com **tipo texto explícito e formato `@`**. Nenhuma célula
+  usa o tipo `'Formula'`. Conferido no XML: **nenhum elemento `<f>`** em nenhuma
+  aba, nem com texto como `=HYPERLINK(...)`.
+- Texto que comece com `=`, `+`, `-`, `@`, TAB ou CR (também depois de espaços) ganha
+  um **apóstrofo visível** na frente, só nesses casos. O valor original continua
+  intacto no JSON.
+- Removo caracteres de controle e corto texto acima de 32.767 caracteres, com a
+  marca "[texto truncado]". URLs só entram se começarem com `https://`, como
+  texto (a biblioteca não tem links; não uso `HYPERLINK`).
+
+### Onde salva, nunca sobrescrever e Git
+- Pasta `exportacoes/` na raiz do projeto (ou `EXPORT_DIR`, caminho absoluto, usado
+  nos testes). Nome: `consulta-prefeituras_AAAA-MM-DD_HHMMSS_lote-<id>.xlsx`
+  (hora local).
+- Arquivo criado em modo exclusivo (`wx`): se o nome existir, usa `_2`, `_3`…
+  **Nunca sobrescreve nem apaga** exportações anteriores (testado, inclusive com
+  8 exportações simultâneas no mesmo segundo e com um arquivo antigo já existente).
+- `.gitignore`: `exportacoes/` **e** `*.xlsx`; testado com `git check-ignore`.
+- Download: só por nome, com padrão estrito (`^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}\.xlsx$`),
+  dentro da pasta; `../`, caminho absoluto, `%2e%2e`, outra extensão ou pasta dão
+  400/404.
+- `POST /exportar`: exige `Content-Type: application/json` (415), `Origin` local
+  (403); lote inexistente (404); lote em andamento (409) ou sem nenhum município
+  consultado (409).
+
+## Resultados executados (07/11/2026)
+
+- **`npm.cmd test`: 86 de 86** (49 anteriores + 37 novos), sem rede, **5 rodadas
+  seguidas sem falha**.
+  - `exportar-excel.test.js` (19): abas e colunas, valores por fonte, vazios (nunca
+    zero), erro e cancelado, "(fonte inteira)", 28 itens do CAUC, `!`, desabilitado,
+    validade vencida, pendências vazias, nada do CAUC no Transferegov, nenhuma
+    fórmula, texto malicioso (`=HYPERLINK`, `+cmd`, `@SUM`, `-2+3`, TAB, CR, espaços
+    antes do sinal), truncamento, entradas não alteradas.
+  - `exportacoes.test.js` (9): nome, nunca sobrescrever, simultâneas, pasta
+    inexistente, nomes de download recusados, `EXPORT_DIR`, e Git ignorando.
+  - `exportar-arquivo.test.js` (9): arquivo `.xlsx` real **lido de volta** com a
+    `read-excel-file`, XML inspecionado (sem `<f>`, painel congelado, células manuais
+    vazias e destacadas), **nenhuma chamada de rede** na geração (fetch, sockets e
+    http/https bloqueados), tamanho (lote de 30: menos de 1 MB).
+- **`npm.cmd run test:rede`: 5 de 5** (3 da etapa 3 + 2 novos): servidor real em
+  porta temporária e pasta temporária, lote real de Tauá e Boa Esperança do Norte,
+  exportar durante o lote (409), exportar depois (201), segunda exportação sem
+  sobrescrever, download com os mesmos bytes do arquivo, leitura do arquivo, e as
+  proteções (415, 403, 404, nomes de arquivo).
+- **Interface:** lote de Tauá, Boa Esperança do Norte e Sobral; clique em "Exportar
+  para Excel" gerou `exportacoes\consulta-prefeituras_2026-11-07_094233_lote-….xlsx`
+  (20 KB) com o link de download; um segundo clique gerou outro arquivo sem
+  sobrescrever o primeiro. Sem erros no console.
+- **Arquivo gerado pela tela, lido de volta:** 6 abas, Resumo com 3 linhas, Detalhes
+  com 27, CAUC itens com 84 (3 × 28), Transferegov com 9 e Rotas com 6. Tauá:
+  população 65.035, despesa com pessoal 38,02, DCL/RCL -11,4958 e -12,3, CAPAG B,
+  CAUC 27 com validade e 1 desabilitado. Boa Esperança do Norte: CAPAG
+  **indisponível, sem classificação nem ano-base, com o motivo** (código ausente da
+  planilha), e CAUC com 21 itens com validade, **6 com `!`** (3.2.3, 3.3, 5.1, 5.5,
+  5.6 e 5.7) e 1 desabilitado. Células manuais do Transferegov e valores de rota:
+  todos vazios. Nenhuma fórmula no arquivo.
+- `npm audit`: 0 vulnerabilidades.
+
+## Achados durante a validação
+
+- **O Siconfi de Boa Esperança do Norte é do 3º quadrimestre de 2025**
+  (despesa com pessoal 22,53; DCL/RCL -36,50), enquanto Tauá e Sobral estão no 2º
+  quadrimestre de 2026. É a referência de cada município, e as colunas "Período"
+  existem justamente por isso. (Na doc da etapa 3 eu tinha escrito só "3º
+  quadrimestre", sem o ano.)
+- **Defeito de espaçamento do lote (etapa 3) corrigido:** um teste de tempo real
+  falhou uma vez (dois inícios com 45 ms em vez de 60 ms). A causa era real: o
+  intervalo era calculado sobre horários agendados, e um temporizador atrasado (carga
+  alta) aproximava dois inícios. Agora o intervalo vale entre os inícios **reais**, e a
+  checagem e o registro acontecem sem `await` no meio. Estável: 15 de 15 no arquivo
+  de lote e 5 de 5 na suíte inteira.
+
+## O que não foi confirmado
+
+- **Não abri o arquivo no Microsoft Excel** (nem no LibreOffice). Validei lendo de
+  volta com a `read-excel-file` e inspecionando o ZIP/XML. Peço que **você abra um
+  arquivo de `exportacoes\`** e confirme que está legível, com cores, larguras,
+  cabeçalho congelado e a aba "Transferegov (manual)" com as células amarelas
+  vazias.
+- O apóstrofo de neutralização aparece de verdade na célula (só nos textos que
+  começam com `=`, `+`, `-` ou `@`); nos dados reais de hoje isso não ocorreu.
+- Horários de coleta vão como texto UTC (ISO 8601), não como data/hora do Excel.
+- Exportação só de lotes: não há botão para a consulta por código (um município
+  sozinho = lote de 1).
+- Exportações antigas nunca são apagadas pelo programa; limpar a pasta é manual.
+- A pasta `exportacoes/` guarda a lista de municípios consultados (pode revelar
+  interesse comercial). O projeto não está dentro do OneDrive (o Desktop não é
+  redirecionado), mas se isso mudar, os arquivos poderiam ser sincronizados.
+- Não testei a tela em celular nem com leitor de tela.
+
+## Segurança desta etapa
+
+- Nada é enviado a serviços externos pela exportação: geração 100% local (testada
+  com a rede bloqueada). A instalação da biblioteca contatou o registro do npm uma vez.
+- `exportacoes/` e `*.xlsx` fora do Git; download só por nome estrito; `POST` só
+  com JSON e origem local; sem URLs fornecidas pelo usuário.
+- Texto de fonte externa nunca vira fórmula (tipo texto, formato `@`, apóstrofo,
+  sem `<f>` no XML).
+
+## Próxima etapa
+
+Etapa 5: campos manuais (irregularidades do Transferegov) dentro da aplicação, com
+origem, data e responsável; reaproveita o formato da aba "Transferegov (manual)".
+
+**Trilha à parte (pendente, sem ordem de início):** os dois indicadores financeiros
+do IBGE, distintos, registrados em `docs/pendencias-indicadores-ibge.md`. A coluna
+"IBGE — % transferências correntes (pendente de definição)" do Resumo corresponde só
+ao **item A**; quando o **item B** ("Percentual das receitas oriundas de fontes
+externas") for confirmado, ele terá **coluna própria** no Excel, sem reaproveitar essa.

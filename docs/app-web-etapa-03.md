@@ -139,7 +139,11 @@ seleção no navegador e recarregando).
   `!`** (sem comprovação), 21 com data de validade e 1 "Desabilitado". Validade já
   vencida ainda **não** apareceu em dado real (só no teste sintético).
 - **A referência do Siconfi varia por município:** no mesmo lote, Tauá aparece com
-  o 2º quadrimestre de 2026 e Boa Esperança do Norte com "Até o 3º Quadrimestre".
+  o 2º quadrimestre de 2026 e Boa Esperança do Norte com "Até o 3º Quadrimestre"
+  (**de 2025**, esclarecido na etapa 4).
+- *(Correção posterior, etapa 4)* O espaçamento entre inícios passou a valer sobre o
+  início **real** (antes era sobre horários agendados e podia encurtar com
+  temporizadores atrasados).
   Cada campo mostra a sua referência; não existe uma data única para o lote.
 - **Defeito de tela corrigido (vinha da etapa 1):** a lista "Detalhes" de cada bloco
   saía como texto "[object HTMLElement]" porque a função que monta os elementos só

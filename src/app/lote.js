@@ -120,7 +120,7 @@ export function criarGerenciadorDeLotes({
   async function executar(lote) {
     const d = lote.dados;
     let proximoIndice = 0;
-    let proximoInicioPermitido = 0;
+    let ultimoInicioReal = -Infinity;
 
     async function trabalhador() {
       for (;;) {
@@ -133,14 +133,21 @@ export function criarGerenciadorDeLotes({
           continue;
         }
 
-        // Espaca o inicio dos municipios (um relogio compartilhado entre os trabalhadores).
-        const espera = Math.max(0, proximoInicioPermitido - agora());
-        proximoInicioPermitido = agora() + espera + cfg.intervaloEntreIniciosMs;
-        if (espera > 0) await esperar(espera);
+        // Espaca o inicio dos municipios: entre o inicio REAL de um e o do seguinte passa, no
+        // minimo, o intervalo configurado, mesmo que um temporizador atrase. A conferencia e o
+        // registro do inicio acontecem sem nenhum "await" no meio, entao dois trabalhadores nunca
+        // passam juntos.
+        for (;;) {
+          const falta = ultimoInicioReal + cfg.intervaloEntreIniciosMs - agora();
+          if (falta <= 0) break;
+          await esperar(falta);
+          if (lote.cancelar) break;
+        }
         if (lote.cancelar) {
           item.estado = 'cancelado';
           continue;
         }
+        ultimoInicioReal = agora();
 
         item.estado = 'consultando';
         item.iniciadoEm = iso(agora());
@@ -205,6 +212,11 @@ export function criarGerenciadorDeLotes({
     /** Resultado completo de um municipio do lote (ou null). */
     obterResultado(id, codigo) {
       return lotes.get(id)?.resultados.get(codigo) ?? null;
+    },
+    /** Todos os resultados completos do lote, por codigo IBGE (ou null se o lote nao existe). */
+    obterResultados(id) {
+      const lote = lotes.get(id);
+      return lote ? Object.fromEntries(lote.resultados) : null;
     },
     cancelar(id) {
       const lote = lotes.get(id);

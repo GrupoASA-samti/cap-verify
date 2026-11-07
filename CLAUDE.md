@@ -3,14 +3,16 @@
 ## Objetivo
 
 Aplicação em **Node.js (JavaScript, módulos ES, Node 18+)** que reúne dados
-públicos de prefeituras brasileiras, por município, e futuramente os exporta
-para **Excel**. Município de referência para validação: **Tauá-CE (código IBGE
+públicos de prefeituras brasileiras, por município, e os exporta para **Excel**
+(etapa 4 da aplicação web). Município de referência para validação: **Tauá-CE (código IBGE
 2313302)**.
 
 Campos desejados: município e UF; irregularidades/inadimplências (quantidade,
-situação, datas); população estimada (com ano); percentual de transferências
-correntes; nota CAPAG; % DCL/RCL; % despesa com pessoal; distância rodoviária
-(km e duração) até a capital estadual.
+situação, datas); população estimada (com ano); **dois indicadores financeiros do
+IBGE, distintos**: (A) "Transferências correntes (Percentual em relação às receitas
+correntes brutas realizadas)" e (B) "Percentual das receitas oriundas de fontes
+externas" (ambos **pendentes**, ver abaixo); nota CAPAG; % DCL/RCL; % despesa com
+pessoal; distância rodoviária (km e duração) até a capital estadual.
 
 Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
 `docs/regras-do-projeto.md` (regras trazidas da memória do claude.ai).
@@ -43,10 +45,22 @@ Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
 
 ### IBGE — validado
 Localidades e população estimada. Tauá-CE, população 65.035 (2026, SIDRA
-6579, `variaveis/allxp`). **Pendente:** percentual de transferências
-correntes, até confirmar o rótulo, a definição e a fonte exatos no panorama do
-IBGE Cidades. Hoje o campo sai com status "aguardando confirmação da fonte e
-definição".
+6579, `variaveis/allxp`).
+
+**Pendências do IBGE — DOIS indicadores distintos** (registrados em 07/11/2026 a
+pedido do usuário; **nada implementado**; detalhes e checklist em
+`docs/pendencias-indicadores-ibge.md`):
+- **A.** "Transferências correntes (Percentual em relação às receitas correntes
+  brutas realizadas)", que o usuário diz aparecer hoje no IBGE Cidades. É o campo
+  reservado `percentualTransferenciasCorrentes` (status "aguardando confirmação da
+  fonte e definição").
+- **B.** "Percentual das receitas oriundas de fontes externas", que aparece em
+  "referências anteriores" (a localizar). **Ainda sem campo nem coluna.**
+- **Não tratar A e B como equivalentes** (nem calcular um do outro, nem preencher um
+  com o outro) sem confirmar, para **cada um**, o rótulo exato, a definição, o
+  período de referência e a fonte. Cada um terá campo, coluna, status, fonte e
+  referência próprios. Os rótulos acima são os informados pelo usuário e não foram
+  verificados.
 
 ### Siconfi — conferido para Tauá (2026, 2º quadrimestre)
 - Despesa com pessoal: **38,02%** (sobre a RCL ajustada).
@@ -99,10 +113,11 @@ Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
 `src/app/public/`. `src/app/consolidar.js` chama os 4 conectores em paralelo e
 devolve **blocos separados** (IBGE, Siconfi, CAPAG, CAUC, pendências), cada um
 com status, fonte, referência e data de coleta. Detalhes: `docs/app-web-etapa-01.md`.
-Plano das próximas etapas (as 2 e 3 já foram feitas): 4 exportação Excel
-(biblioteca de escrita = dependência nova, **pede aprovação**); 5 campos
-manuais; 6 distância até a capital; 7 histórico e mais testes; 8 publicação
-(opcional, só com login e HTTPS).
+Plano das próximas etapas (as 2, 3 e 4 já foram feitas): 5 campos manuais; 6
+distância até a capital; 7 histórico e mais testes; 8 publicação (opcional, só com
+login e HTTPS). **Trilha própria, fora dessa numeração: os 2 indicadores
+financeiros do IBGE (A e B)**, pendentes, sem ordem de início; só começam por
+ordem do usuário e a refatoração de conector exige autorização expressa.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;
@@ -132,14 +147,29 @@ manuais; 6 distância até a capital; 7 histórico e mais testes; 8 publicação
   por vez, cancelável, fonte e município isolados; só roda quando o usuário clica.
   POST só em `/api/lotes` com `Content-Type: application/json` e `Origin` local.
   **Não gravar nem consultar dados de todos os municípios automaticamente.**
-- A referência do dado **varia por município** (ex.: o período do Siconfi); cada
+- **Etapa 4 (exportação para Excel) implementada e validada em 07/11/2026**
+  (`docs/app-web-etapa-04.md`). Dependência **aprovada e fixa**: `write-excel-file`
+  4.1.1 (1 pacote novo, `npm audit` 0; não atualizar sem testar). `src/app/exportar-excel.js`
+  monta 6 abas (Resumo, Detalhes, CAUC itens, Transferegov (manual), Rotas (pendente),
+  Fontes e notas) **sem misturar fontes**: cada fonte com seu status, referência,
+  coleta, URL e motivo; valor ausente = **célula vazia** (nunca 0); campos manuais do
+  Transferegov e rotas saem **pendentes e vazios** (o CAUC não preenche o Transferegov).
+  Todo texto é gravado como **texto** (nunca `Formula`) e texto de fonte externa que
+  comece com `= + - @` TAB ou CR ganha apóstrofo. Arquivos em **`exportacoes/`**
+  (`*.xlsx` também ignorado pelo Git), criados em modo exclusivo: **nunca
+  sobrescrever nem apagar**. Exporta só de lote terminado. Não foi aberto no Excel
+  de verdade: o usuário deve conferir.
+- A referência do dado **varia por município** (ex.: o período do Siconfi; um
+  município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.
-- Testes: `npm.cmd test` (unitários, sem rede, `node:test`) e `npm.cmd run
-  test:rede` (**com rede**, poucos municípios; rodar só quando necessário).
+- Testes: `npm.cmd test` (unitários, sem rede, `node:test`; 86 em 07/11/2026) e
+  `npm.cmd run test:rede` (**com rede**, poucos municípios; 5 em 07/11/2026; rodar só
+  quando necessário). Importar `src/app/server.js` num teste **inicia o servidor**:
+  não faça isso.
 
 ### Não implementado
-Rotas (OpenRouteService/OSRM a avaliar), banco de dados, agendador e
-exportação para Excel.
+Rotas (OpenRouteService/OSRM a avaliar), banco de dados, agendador, campos
+manuais dentro da aplicação e histórico.
 
 ## Como rodar
 

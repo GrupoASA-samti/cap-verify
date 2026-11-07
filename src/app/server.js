@@ -23,6 +23,9 @@ import { consultarTudo } from './consolidar.js';
 import { obterMunicipios, buscar, listarUfs, aquecerCache, LIMITE_MAXIMO, SEM_PREFEITURA } from './municipios.js';
 import { criarGerenciadorDeLotes, ErroDeLote } from './lote.js';
 import { estadoDosCaches } from './cache-fontes.js';
+import { montarPlanilhas, gerarBuffer } from './exportar-excel.js';
+import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, pastaDasExportacoes, TIPO_XLSX } from './exportacoes.js';
+import { readFileSync } from 'node:fs';
 
 const HOST = '127.0.0.1';
 const PORTA = Number(process.env.PORT) || 3000;
@@ -71,6 +74,13 @@ const gerenciadorDeLotes = criarGerenciadorDeLotes({
 
 const TAMANHO_MAXIMO_DO_CORPO = 20_000;
 
+let versaoDoApp = '';
+try {
+  versaoDoApp = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version ?? '';
+} catch {
+  // Sem versao: a aba de notas simplesmente nao a cita.
+}
+
 /** Origem do navegador (quando enviada) precisa ser esta mesma aplicacao local. */
 function origemPermitida(cabecalhoOrigin) {
   if (cabecalhoOrigin === undefined) return true; // chamadas sem navegador (curl, testes)
@@ -118,6 +128,26 @@ const servidor = http.createServer(async (req, res) => {
           listaParaResolver = (await obterMunicipios()).itens;
           return responderJson(res, 202, gerenciadorDeLotes.criar(corpo?.codigos));
         }
+        const exportacao = /^\/api\/lotes\/([0-9a-f]{6,20})\/exportar$/.exec(url.pathname);
+        if (exportacao) {
+          await lerCorpoJson(req); // exige Content-Type JSON, como os demais POST
+          const lote = gerenciadorDeLotes.obter(exportacao[1]);
+          if (!lote) return responderJson(res, 404, { erro: 'Lote não encontrado.' });
+          if (lote.estado === 'em-andamento') throw new ErroDeLote('Aguarde o lote terminar antes de exportar.', 409);
+          if (!lote.itens.some((i) => i.estado === 'concluido')) {
+            throw new ErroDeLote('Nenhum município deste lote foi consultado; não há o que exportar.', 409);
+          }
+          const { abas, contagens } = montarPlanilhas(lote, gerenciadorDeLotes.obterResultados(lote.id), { versaoDoApp });
+          const buffer = await gerarBuffer(abas);
+          const salvo = await salvarSemSobrescrever(buffer, nomeBaseDoArquivo(lote.id));
+          return responderJson(res, 201, {
+            arquivo: salvo.nome,
+            bytes: salvo.bytes,
+            pasta: path.basename(pastaDasExportacoes()),
+            linhasPorAba: contagens,
+            download: `/api/exportacoes/${salvo.nome}`,
+          });
+        }
         const cancelamento = /^\/api\/lotes\/([0-9a-f]{6,20})\/cancelar$/.exec(url.pathname);
         if (cancelamento) {
           const lote = gerenciadorDeLotes.cancelar(cancelamento[1]);
@@ -136,6 +166,26 @@ const servidor = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/lotes') {
       return responderJson(res, 200, { limites: gerenciadorDeLotes.limites(), atual: gerenciadorDeLotes.atual() });
+    }
+
+    // Download de uma exportacao ja gravada: so por nome, validado de forma estrita.
+    const download = /^\/api\/exportacoes\/([^/]+)$/.exec(url.pathname);
+    if (download) {
+      let nome;
+      try {
+        nome = decodeURIComponent(download[1]);
+      } catch {
+        return responderJson(res, 400, { erro: 'Nome de arquivo inválido.' });
+      }
+      const conteudo = await lerExportacao(nome);
+      if (!conteudo) return responderJson(res, 404, { erro: 'Arquivo de exportação não encontrado.' });
+      res.writeHead(200, {
+        'Content-Type': TIPO_XLSX,
+        'Content-Disposition': `attachment; filename="${nome}"`,
+        'Content-Length': conteudo.length,
+        ...CABECALHOS_DE_SEGURANCA,
+      });
+      return res.end(req.method === 'HEAD' ? undefined : conteudo);
     }
     const consultaDeLote = /^\/api\/lotes\/([0-9a-f]{6,20})(?:\/municipios\/(\d{7}))?$/.exec(url.pathname);
     if (consultaDeLote) {

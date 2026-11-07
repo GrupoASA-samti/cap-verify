@@ -7,6 +7,10 @@ backups/
 # Cache gerado pela aplicacao (lista de municipios etc.)
 cache/
 
+# Exportacoes para Excel geradas pela aplicacao (dados consultados; nunca versionar)
+exportacoes/
+*.xlsx
+
 # Segredos e variaveis de ambiente
 .env
 .env.*

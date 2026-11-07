@@ -478,7 +478,53 @@ function celulaDaFonte(item, idDaFonte) {
   return el('td', { title: fonte.motivo ?? null }, badge(fonte.status));
 }
 
+let ultimoLote = null;
+let exportando = false;
+
+function atualizarBotaoExportar() {
+  const botao = $('lote-exportar');
+  botao.hidden = !ultimoLote;
+  botao.disabled =
+    exportando ||
+    !ultimoLote ||
+    ultimoLote.estado === 'em-andamento' ||
+    !ultimoLote.itens.some((i) => i.estado === 'concluido');
+}
+
+async function exportarLote() {
+  if (!ultimoLote || exportando) return;
+  exportando = true;
+  atualizarBotaoExportar();
+  const aviso = $('lote-exportacao');
+  aviso.textContent = 'Gerando o arquivo do Excel…';
+  try {
+    const resposta = await fetch(`/api/lotes/${encodeURIComponent(ultimoLote.id)}/exportar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    const corpo = await resposta.json();
+    if (!resposta.ok) {
+      aviso.textContent = corpo.erro ?? `Erro ${resposta.status}.`;
+      return;
+    }
+    const kb = Math.max(1, Math.round(corpo.bytes / 1024));
+    const partes = [`Arquivo salvo em ${corpo.pasta}\\${corpo.arquivo} (${kb} KB). `];
+    if (typeof corpo.download === 'string' && corpo.download.startsWith('/api/exportacoes/')) {
+      partes.push(el('a', { href: corpo.download, download: corpo.arquivo }, 'Baixar de novo'));
+    }
+    aviso.replaceChildren(...partes);
+  } catch (erro) {
+    aviso.textContent = `Não foi possível exportar: ${erro.message}`;
+  } finally {
+    exportando = false;
+    atualizarBotaoExportar();
+  }
+}
+
 function renderLote(lote) {
+  ultimoLote = lote;
+  atualizarBotaoExportar();
   const impressao = JSON.stringify([lote.estado, lote.itens.map((i) => [i.estado, JSON.stringify(i.fontes)]), lote.arquivosNacionais]);
   const progresso = $('lote-progresso');
   progresso.hidden = false;
@@ -588,6 +634,7 @@ async function iniciarLote() {
     loteEmAndamento = true;
     ultimaImpressaoDoLote = '';
     $('lote-detalhe').replaceChildren();
+    $('lote-exportacao').textContent = '';
     renderLote(corpo);
     atualizarBotaoDoLote();
     temporizadorDoLote = setTimeout(acompanharLote, 1000);
@@ -634,6 +681,7 @@ async function carregarLoteInicial() {
 
 $('lote-iniciar').addEventListener('click', iniciarLote);
 $('lote-cancelar').addEventListener('click', cancelarLote);
+$('lote-exportar').addEventListener('click', exportarLote);
 
 $('busca').addEventListener('input', agendarBusca);
 $('uf').addEventListener('change', buscarMunicipios);

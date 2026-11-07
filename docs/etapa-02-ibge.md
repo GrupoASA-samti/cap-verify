@@ -19,7 +19,10 @@ rastreabilidade.
   agendador e exportação para Excel — ficam para as próprias etapas.
 - **Percentual de transferências correntes (IBGE Cidades, Panorama)** —
   continua **pendente**. Não foi inspecionado, não foi automatizado, e
-  nenhuma fórmula foi presumida em seu lugar. O registro consolidado
+  nenhuma fórmula foi presumida em seu lugar. *(Atualização de 07/11/2026: este é o
+  **item A** de **duas** pendências distintas do IBGE; o **item B**, "Percentual das
+  receitas oriundas de fontes externas", foi registrado à parte e não é tratado como
+  equivalente. Ver `docs/pendencias-indicadores-ibge.md`.)* O registro consolidado
   (`consultarMunicipio`) inclui esse campo apenas com:
   ```json
   {

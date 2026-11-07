@@ -30,6 +30,12 @@ exportar para Excel.
 - Irregularidades/inadimplências (quantidade, situação, datas)
 - População estimada (com ano)
 - Percentual de transferências correntes (com definição exata do indicador)
+- *(Acrescentado em 07/11/2026, a pedido do usuário)* Dois indicadores financeiros do
+  IBGE, **distintos até confirmação**: (A) "Transferências correntes (Percentual em
+  relação às receitas correntes brutas realizadas)", que aparece hoje no IBGE
+  Cidades, e (B) "Percentual das receitas oriundas de fontes externas", de
+  referências anteriores. Não tratar como equivalentes sem confirmar definição,
+  período e fonte de cada um. Ver `docs/pendencias-indicadores-ibge.md`.
 - Nota CAPAG
 - Percentual de DCL/RCL
 - Percentual de despesa com pessoal
