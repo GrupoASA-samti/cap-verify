@@ -26,6 +26,8 @@ import { estadoDosCaches } from './cache-fontes.js';
 import { montarPlanilhas, gerarBuffer } from './exportar-excel.js';
 import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, pastaDasExportacoes, TIPO_XLSX } from './exportacoes.js';
 import { readFileSync } from 'node:fs';
+import { criarArmazenamento } from './manual-armazenamento.js';
+import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
 
 const HOST = '127.0.0.1';
 const PORTA = Number(process.env.PORT) || 3000;
@@ -34,6 +36,7 @@ const PASTA_PUBLICA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'p
 const ARQUIVOS_ESTATICOS = {
   '/': { arquivo: 'index.html', tipo: 'text/html; charset=utf-8' },
   '/app.js': { arquivo: 'app.js', tipo: 'text/javascript; charset=utf-8' },
+  '/manual.js': { arquivo: 'manual.js', tipo: 'text/javascript; charset=utf-8' },
   '/estilo.css': { arquivo: 'estilo.css', tipo: 'text/css; charset=utf-8' },
 };
 
@@ -73,6 +76,12 @@ const gerenciadorDeLotes = criarGerenciadorDeLotes({
 });
 
 const TAMANHO_MAXIMO_DO_CORPO = 20_000;
+// Uma conferencia com 50 ocorrencias de 1.000 caracteres chega a ~57 KB; 128 KB da folga e continua pequeno.
+const TAMANHO_MAXIMO_DO_CORPO_MANUAL = 128 * 1024;
+
+// ---- Conferencia manual do Transferegov (etapa 5): dados locais, nada e consultado no Transferegov ----
+const armazenamentoManual = criarArmazenamento({ pasta: pastaDosDadosManuais() });
+const servicoManual = criarServicoManual({ armazenamento: armazenamentoManual, obterMunicipios, semPrefeitura: SEM_PREFEITURA });
 
 let versaoDoApp = '';
 try {
@@ -87,7 +96,7 @@ function origemPermitida(cabecalhoOrigin) {
   return [`http://${HOST}:${PORTA}`, `http://localhost:${PORTA}`].includes(String(cabecalhoOrigin).toLowerCase());
 }
 
-async function lerCorpoJson(req) {
+async function lerCorpoJson(req, limite = TAMANHO_MAXIMO_DO_CORPO) {
   if (!String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
     throw new ErroDeLote('Content-Type deve ser application/json.', 415);
   }
@@ -95,7 +104,7 @@ async function lerCorpoJson(req) {
   let total = 0;
   for await (const parte of req) {
     total += parte.length;
-    if (total > TAMANHO_MAXIMO_DO_CORPO) throw new ErroDeLote('Corpo da requisicao grande demais.', 413);
+    if (total > limite) throw new ErroDeLote('Corpo da requisicao grande demais.', 413);
     partes.push(parte);
   }
   try {
@@ -109,6 +118,42 @@ function hostPermitido(cabecalhoHost) {
   return [`${HOST}:${PORTA}`, `localhost:${PORTA}`].includes(String(cabecalhoHost ?? '').toLowerCase());
 }
 
+/**
+ * Rotas /api/transferegov-manual (conferencia manual). Devolve true se tratou a requisicao.
+ *   GET  /estado               situacao do armazenamento (pronto/bloqueado, avisos)
+ *   GET  ?codigos=a,b,c        selos (ate 100 codigos)
+ *   GET  /:codigo              registro e historico
+ *   PUT  /:codigo              grava uma revisao (JSON, origem local, versaoEsperada)
+ */
+async function tratarRotaManual(req, res, url) {
+  if (url.pathname !== '/api/transferegov-manual' && !url.pathname.startsWith('/api/transferegov-manual/')) return false;
+  try {
+    const alvo = /^\/api\/transferegov-manual(?:\/([^/]*))?$/.exec(url.pathname)?.[1];
+    if (req.method === 'PUT') {
+      if (!alvo) return responderJson(res, 405, { erro: 'Método não permitido.' }), true;
+      if (!origemPermitida(req.headers.origin)) return responderJson(res, 403, { erro: 'Origem não permitida.' }), true;
+      const corpo = await lerCorpoJson(req, TAMANHO_MAXIMO_DO_CORPO_MANUAL);
+      responderJson(res, 200, await servicoManual.salvar(decodeURIComponent(alvo), corpo));
+      return true;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return responderJson(res, 405, { erro: 'Método não permitido.' }), true;
+    if (alvo === 'estado') {
+      responderJson(res, 200, await servicoManual.estado());
+    } else if (alvo === undefined) {
+      const codigos = (url.searchParams.get('codigos') ?? '').split(',').map((c) => c.trim()).filter(Boolean);
+      responderJson(res, 200, await servicoManual.resumos(codigos));
+    } else {
+      responderJson(res, 200, await servicoManual.obter(decodeURIComponent(alvo)));
+    }
+    return true;
+  } catch (erro) {
+    if (erro instanceof ErroManual) return responderJson(res, erro.status, { erro: erro.message, ...erro.extra }), true;
+    if (erro instanceof ErroDeLote) return responderJson(res, erro.status, { erro: erro.message }), true;
+    if (erro instanceof URIError) return responderJson(res, 400, { erro: 'Endereço inválido.' }), true;
+    throw erro;
+  }
+}
+
 const servidor = http.createServer(async (req, res) => {
   try {
     if (!hostPermitido(req.headers.host)) {
@@ -116,7 +161,9 @@ const servidor = http.createServer(async (req, res) => {
     }
     const url = new URL(req.url, `http://${HOST}:${PORTA}`);
 
-    // Unico uso de POST: criar e cancelar lotes (com Content-Type JSON e origem local).
+    if (await tratarRotaManual(req, res, url)) return;
+
+    // POST: criar, cancelar e exportar lotes (com Content-Type JSON e origem local).
     if (req.method === 'POST' && url.pathname.startsWith('/api/lotes')) {
       if (!origemPermitida(req.headers.origin)) {
         return responderJson(res, 403, { erro: 'Origem não permitida.' });
@@ -137,7 +184,9 @@ const servidor = http.createServer(async (req, res) => {
           if (!lote.itens.some((i) => i.estado === 'concluido')) {
             throw new ErroDeLote('Nenhum município deste lote foi consultado; não há o que exportar.', 409);
           }
-          const { abas, contagens } = montarPlanilhas(lote, gerenciadorDeLotes.obterResultados(lote.id), { versaoDoApp });
+          // Conferencias manuais vigentes (se o armazenamento estiver bloqueado, falha: 503).
+          const manuais = await servicoManual.atuaisParaExportacao(lote.itens.map((i) => i.codigoIbge));
+          const { abas, contagens } = montarPlanilhas(lote, gerenciadorDeLotes.obterResultados(lote.id), { versaoDoApp, manuais });
           const buffer = await gerarBuffer(abas);
           const salvo = await salvarSemSobrescrever(buffer, nomeBaseDoArquivo(lote.id));
           return responderJson(res, 201, {
@@ -156,6 +205,7 @@ const servidor = http.createServer(async (req, res) => {
         return responderJson(res, 404, { erro: 'Não encontrado.' });
       } catch (erro) {
         if (erro instanceof ErroDeLote) return responderJson(res, erro.status, { erro: erro.message });
+        if (erro instanceof ErroManual) return responderJson(res, erro.status, { erro: erro.message });
         throw erro;
       }
     }
@@ -267,4 +317,15 @@ servidor.on('error', (erro) => {
 servidor.listen(PORTA, HOST, () => {
   console.log(`Aplicação local em http://${HOST}:${PORTA} (somente este computador). Ctrl+C para encerrar.`);
   aquecerCache();
+  // Prepara os dados manuais (cria a pasta, confere o arquivo). Se estiver corrompido, o servidor continua de pe,
+  // mas a conferencia manual fica bloqueada e a interface mostra o motivo (nada e sobrescrito).
+  armazenamentoManual.iniciar().then(
+    () => {
+      armazenamentoManual.estado().then((e) => {
+        if (e.aviso) console.warn(`[dados manuais] ${e.aviso}`);
+        if (e.estado === 'bloqueado') console.error(`[dados manuais] BLOQUEADO: ${e.motivo}`);
+      }).catch(() => {});
+    },
+    (erro) => console.error('[dados manuais] falha ao iniciar:', erro?.message ?? erro),
+  );
 });

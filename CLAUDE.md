@@ -36,10 +36,12 @@ Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
 - Não suprimir alertas do npm, não usar `npm audit fix --force`, não usar
   `xlsx` de CDN.
 - **Nunca versionar** `.env`, chaves, `node_modules/`, arquivos temporários nem
-  `backups/` (backups antigos).
+  `backups/` (backups antigos), nem **`dados/`** (conferências manuais do
+  Transferegov e cópias de recuperação: podem conter informação comercial).
 - **Backups:** ao concluir cada etapa, `backups/etapa-NN-nome/` (ou
-  `backups/estado-...`), sem segredos, sem `node_modules`, sem `.git` e sem
-  sobrescrever backups anteriores.
+  `backups/estado-...`), sem segredos, sem `node_modules`, sem `.git`, **sem `dados/`**
+  (nunca copiar registros manuais para backups do projeto) e sem sobrescrever
+  backups anteriores.
 
 ## Estado atual (validado só para Tauá, em 06/11/2026)
 
@@ -104,8 +106,10 @@ dados abertos não substituem o extrato diário do CAUC.
 Investigação das APIs abertas em `docs/etapa-06-transferegov.md`. Das 5 APIs
 (discricionárias e legais, parcerias, especiais, fundo a fundo, TED), nenhuma
 publica o histórico/ocorrências de irregularidade por município. Os campos de
-ocorrências (quantidade, situação, datas) ficam **pendentes, para conferência
-manual**. **O CAUC não preenche lacunas do Transferegov.**
+ocorrências (quantidade, situação, datas) são **conferência manual**: desde a
+etapa 5 da aplicação web uma pessoa registra o que conferiu (ver abaixo). **O
+aplicativo não consulta o Transferegov. O CAUC não preenche lacunas do
+Transferegov.**
 
 ### Aplicação web — v1 **local** (decisão do usuário em 06/11/2026)
 Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
@@ -113,7 +117,7 @@ Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
 `src/app/public/`. `src/app/consolidar.js` chama os 4 conectores em paralelo e
 devolve **blocos separados** (IBGE, Siconfi, CAPAG, CAUC, pendências), cada um
 com status, fonte, referência e data de coleta. Detalhes: `docs/app-web-etapa-01.md`.
-Plano das próximas etapas (as 2, 3 e 4 já foram feitas): 5 campos manuais; 6
+Plano das próximas etapas (as 2, 3, 4 e 5 já foram feitas): 6
 distância até a capital; 7 histórico e mais testes; 8 publicação (opcional, só com
 login e HTTPS). **Trilha própria, fora dessa numeração: os 2 indicadores
 financeiros do IBGE (A e B)**, pendentes, sem ordem de início; só começam por
@@ -150,26 +154,50 @@ ordem do usuário e a refatoração de conector exige autorização expressa.
 - **Etapa 4 (exportação para Excel) implementada e validada em 07/11/2026**
   (`docs/app-web-etapa-04.md`). Dependência **aprovada e fixa**: `write-excel-file`
   4.1.1 (1 pacote novo, `npm audit` 0; não atualizar sem testar). `src/app/exportar-excel.js`
-  monta 6 abas (Resumo, Detalhes, CAUC itens, Transferegov (manual), Rotas (pendente),
-  Fontes e notas) **sem misturar fontes**: cada fonte com seu status, referência,
-  coleta, URL e motivo; valor ausente = **célula vazia** (nunca 0); campos manuais do
-  Transferegov e rotas saem **pendentes e vazios** (o CAUC não preenche o Transferegov).
+  monta as abas (6 na etapa 4; **7 desde a etapa 5**: Resumo, Detalhes, CAUC itens,
+  Transferegov (manual), Transferegov ocorrências, Rotas (pendente), Fontes e notas)
+  **sem misturar fontes**: cada fonte com seu status, referência,
+  coleta, URL e motivo; valor ausente = **célula vazia** (nunca 0); o Transferegov sai
+  com a conferência manual registrada (ou "não conferido" e vazio) e as rotas saem
+  **pendentes e vazias** (o CAUC não preenche o Transferegov).
   Todo texto é gravado como **texto** (nunca `Formula`) e texto de fonte externa que
   comece com `= + - @` TAB ou CR ganha apóstrofo. Arquivos em **`exportacoes/`**
   (`*.xlsx` também ignorado pelo Git), criados em modo exclusivo: **nunca
   sobrescrever nem apagar**. Exporta só de lote terminado. Não foi aberto no Excel
   de verdade: o usuário deve conferir.
+- **Etapa 5 (conferência manual do Transferegov) implementada e validada em 07/11/2026**
+  (`docs/app-web-etapa-05.md`); **commit só após aprovação do usuário**. Código em
+  `src/app/manual-modelo.js` (validação, pura), `manual-armazenamento.js` (arquivo local,
+  atômico, versões, cópias), `manual-servico.js` (regras da API) e
+  `src/app/public/manual.js`. Quatro estados: **não conferido** (padrão = ausência de
+  registro; **nunca** vira "sem irregularidade"), conferido sem ocorrência (quantidade 0
+  só por confirmação explícita; exige fonte, data e responsável), conferido com ocorrência
+  e não foi possível confirmar (sem quantidade). "Retirar" volta a não conferido e
+  preserva o histórico. Registros com **mais de 30 dias** só ganham **aviso visual**: não
+  altera o estado nem presume regularidade/irregularidade. Responsável **autodeclarado**
+  (sem login). Dados em **`dados/transferegov-manual.json`** (`DADOS_DIR` nos testes) e
+  cópias em `dados/copias/`: **fora do Git e dos backups de código; o usuário deve guardar
+  uma cópia separada em local seguro da empresa**. O hash SHA-256 do arquivo é só
+  **verificação de corrupção acidental, não proteção contra adulteração**. Arquivo
+  inválido nunca é sobrescrito (quarentena, restauração da cópia válida ou bloqueio 503;
+  a exportação falha em vez de mostrar "não conferido" por engano). Conflito de versão =
+  409. `PUT` só em `/api/transferegov-manual/:codigo`. Excel agora com **7 abas** ("Transferegov
+  (manual)" 1 linha por município + "Transferegov ocorrências"). **Não consulta o
+  Transferegov; o CAUC não preenche esses dados; nenhum conector foi alterado e nenhuma
+  dependência foi instalada.** Não foi aberto no Excel real: o usuário deve conferir.
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.
-- Testes: `npm.cmd test` (unitários, sem rede, `node:test`; 86 em 07/11/2026) e
-  `npm.cmd run test:rede` (**com rede**, poucos municípios; 5 em 07/11/2026; rodar só
-  quando necessário). Importar `src/app/server.js` num teste **inicia o servidor**:
+- Testes: `npm.cmd test` (unitários, sem rede, `node:test`; 185 em 07/11/2026) e
+  `npm.cmd run test:rede` (**com rede**, poucos municípios; 13 em 07/11/2026; rodar só
+  quando necessário). Testes que gravam conferências usam `DADOS_DIR` temporário: nunca
+  a `dados/` real. Importar `src/app/server.js` num teste **inicia o servidor**:
   não faça isso.
 
 ### Não implementado
-Rotas (OpenRouteService/OSRM a avaliar), banco de dados, agendador, campos
-manuais dentro da aplicação e histórico.
+Conector automático do Transferegov (não há fonte aberta), rotas (OpenRouteService/OSRM
+a avaliar), banco de dados, agendador, edição em massa/importação de conferências
+manuais e login (o responsável é autodeclarado).
 
 ## Como rodar
 

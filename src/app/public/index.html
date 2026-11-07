@@ -56,12 +56,24 @@
       <progress id="lote-progresso" hidden max="1" value="0" aria-label="Progresso do lote"></progress>
       <div class="rolagem">
         <table id="lote-tabela" hidden>
-          <thead><tr><th>Município</th><th>IBGE</th><th>Siconfi</th><th>CAPAG</th><th>CAUC</th><th><span class="so-leitor">Detalhes</span></th></tr></thead>
+          <thead><tr><th>Município</th><th>IBGE</th><th>Siconfi</th><th>CAPAG</th><th>CAUC</th><th>Transferegov (manual)</th><th><span class="so-leitor">Detalhes</span></th></tr></thead>
           <tbody id="lote-corpo"></tbody>
         </table>
       </div>
       <p id="lote-arquivos" class="dica"></p>
       <div id="lote-detalhe"></div>
+    </section>
+
+    <section class="painel" id="manual-painel" aria-labelledby="t-manual">
+      <div class="painel-topo">
+        <h2 id="t-manual" tabindex="-1">Transferegov — conferência manual <span id="manual-municipio"></span></h2>
+        <button type="button" id="manual-fechar" class="secundario" hidden>Fechar</button>
+      </div>
+      <p class="dica">O aplicativo <strong>não consulta o Transferegov</strong>. Aqui você registra o que conferiu à mão no portal. Sem registro, o município fica como <strong>“não conferido”</strong> (isso não significa que não há irregularidade). Os requisitos do CAUC são outra fonte e não preenchem esta conferência.</p>
+      <p id="manual-aviso-geral" class="aviso-guarda">Os registros ficam só neste computador, na pasta <code>dados/</code>, fora do Git, e podem conter informação comercial. Guarde uma cópia separada dessa pasta em local seguro da empresa: as cópias de recuperação ficam no mesmo disco.</p>
+      <p id="manual-armazenamento" class="estado" role="status" aria-live="polite"></p>
+      <p id="manual-vazio" class="dica">Escolha um município selecionado (botão “Conferência”) para registrar ou ver a conferência.</p>
+      <div id="manual-editor" hidden></div>
     </section>
 
     <form id="form" class="busca" autocomplete="off">
@@ -82,6 +94,7 @@
     Aplicação local (127.0.0.1). Os dados abertos podem não substituir consultas oficiais; confira a fonte de cada campo.
   </footer>
 
+  <script src="/manual.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

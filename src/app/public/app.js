@@ -122,7 +122,9 @@ function renderResultado(r, secao = $('resultado')) {
       el('h2', {}, titulo),
       el('p', { class: 'sub' }, `Código IBGE ${r.codigoIbge} · consulta feita em ${formatarData(r.geradoEm)} (${(r.duracaoMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s)`)
     ),
-    el('div', { class: 'grade' }, r.blocos.map(renderBloco))
+    el('div', { class: 'grade' }, r.blocos.map(renderBloco)),
+    // Bloco separado e local: a conferencia manual do Transferegov nao vem de nenhum conector.
+    manualBlocoNoResultado({ codigoIbge: r.codigoIbge, nome: m?.nome ?? `Município ${r.codigoIbge}`, uf: m?.uf ?? '' })
   );
 }
 
@@ -289,7 +291,9 @@ function renderSelecionados() {
         'Remover'
       );
       botao.addEventListener('click', () => remover(m.codigoIbge, true));
-      return linhaDeMunicipio(m, botao);
+      const conferencia = el('button', { type: 'button', class: 'secundario', 'aria-label': `Conferência manual do Transferegov: ${rotuloMunicipio(m)}` }, 'Conferência');
+      conferencia.addEventListener('click', () => manualAbrir(m));
+      return linhaDeMunicipio(m, el('div', { class: 'acoes' }, manualSelo(m.codigoIbge), conferencia, botao));
     })
   );
 }
@@ -311,6 +315,7 @@ function alternar(m) {
   }
   $('sel-estado').textContent = '';
   selecionados.push({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf, ufNome: m.ufNome ?? '' });
+  manualGarantirResumos([m.codigoIbge]);
   salvarSelecao();
   renderTudo();
   $('sel-estado').textContent = `${m.nome} (${m.uf}) adicionado. Total: ${selecionados.length}.`;
@@ -525,7 +530,9 @@ async function exportarLote() {
 function renderLote(lote) {
   ultimoLote = lote;
   atualizarBotaoExportar();
-  const impressao = JSON.stringify([lote.estado, lote.itens.map((i) => [i.estado, JSON.stringify(i.fontes)]), lote.arquivosNacionais]);
+  const codigosDoLote = lote.itens.map((i) => i.codigoIbge);
+  manualGarantirResumos(codigosDoLote);
+  const impressao = JSON.stringify([lote.estado, lote.itens.map((i) => [i.estado, JSON.stringify(i.fontes)]), lote.arquivosNacionais, manualAssinatura(codigosDoLote)]);
   const progresso = $('lote-progresso');
   progresso.hidden = false;
   progresso.max = lote.total;
@@ -560,6 +567,7 @@ function renderLote(lote) {
         {},
         el('td', {}, el('strong', {}, item.nome), ' ', el('span', { class: 'chip' }, item.uf), ' ', el('span', { class: 'chip cod' }, item.codigoIbge)),
         ...FONTES_DO_LOTE.map(([id]) => celulaDaFonte(item, id)),
+        el('td', {}, manualSelo(item.codigoIbge)),
         el('td', {}, detalhes)
       );
     })
@@ -691,3 +699,10 @@ selecionados = carregarSelecao();
 renderSelecionados();
 carregarUfs();
 carregarLoteInicial();
+
+$('manual-fechar').addEventListener('click', manualFechar);
+// Quando os selos mudam (carregaram ou foram salvos), redesenha a selecao e a tabela do lote.
+manualIniciar(() => selecionados.map((m) => m.codigoIbge), () => {
+  renderSelecionados();
+  if (ultimoLote) renderLote(ultimoLote);
+});

@@ -12,8 +12,8 @@ import { cenarioBase, cenarioMalicioso } from './cenarios-de-exportacao.js';
 
 const AGORA = new Date('2026-11-07T15:00:00Z');
 
-async function gerar(cenario) {
-  const { abas, contagens } = montarPlanilhas(cenario.lote, cenario.resultados, { agora: AGORA, versaoDoApp: '0.1.0' });
+async function gerar(cenario, manuais) {
+  const { abas, contagens } = montarPlanilhas(cenario.lote, cenario.resultados, { agora: AGORA, versaoDoApp: '0.1.0', manuais });
   return { abas, contagens, buffer: Buffer.from(await gerarBuffer(abas)) };
 }
 const folhas = (buffer) => {
@@ -22,13 +22,70 @@ const folhas = (buffer) => {
   return { arquivos, xml, textos: arquivos['xl/sharedStrings.xml'] ? strFromU8(arquivos['xl/sharedStrings.xml']) : '' };
 };
 
-test('o arquivo e um .xlsx valido: ZIP com as 6 abas, na ordem', async () => {
+// Conferencias manuais de exemplo (Taua com 2 ocorrencias; Sobral sem ocorrencia; Boa Esperanca nao confirmada).
+const registroManual = (situacao, extra = {}) => ({
+  situacao, versao: 2, registradoEm: '2026-11-06T13:00:00.000Z',
+  dados: {
+    situacao, quantidadeOcorrencias: null, ocorrencias: [], fonteConsultada: 'Portal Transferegov', urlDaFonte: 'https://www.transferegov.gestao.gov.br/consulta',
+    dataConferencia: '2026-11-06', responsavel: 'Ana Souza', motivoNaoConfirmado: null, observacoes: null, ...extra,
+  },
+});
+const MANUAIS = () => ({
+  2313302: registroManual('conferido_com_ocorrencia', {
+    quantidadeOcorrencias: 2, observacoes: '=HYPERLINK("http://evil.example","x")',
+    ocorrencias: [
+      { tipo: 'Prestação de contas', descricao: '@SUM(1,2) pendente', dataInicio: '2025-03-10', dataFim: null, situacaoDaOcorrencia: 'vigente' },
+      { tipo: '+cmd|calc', descricao: 'Encerrada', dataInicio: '2024-01-05', dataFim: '2024-06-30', situacaoDaOcorrencia: 'encerrada' },
+    ],
+  }),
+  2312908: registroManual('conferido_sem_ocorrencia', { quantidadeOcorrencias: 0 }),
+  5101837: registroManual('nao_foi_possivel_confirmar', { motivoNaoConfirmado: 'Portal fora do ar', fonteConsultada: null, urlDaFonte: null }),
+});
+
+test('com conferências manuais, o arquivo real lido de volta traz os dados nas abas certas, sem fórmulas', async () => {
+  const { buffer, contagens } = await gerar(await cenarioBase(), MANUAIS());
+  const lido = Object.fromEntries((await readExcelFile(buffer)).map((a) => [a.sheet, a.data]));
+  assert.equal(lido['Transferegov (manual)'].length, contagens['Transferegov (manual)'] + 1);
+  assert.equal(lido['Transferegov ocorrências'].length, 1 + 2);
+
+  const t = lido['Transferegov (manual)'];
+  const col = (titulo) => t[0].indexOf(titulo);
+  const taua = t.find((l) => l[0] === '2313302');
+  assert.equal(taua[col('Situação da conferência')], 'conferido com ocorrência');
+  assert.equal(taua[col('Ocorrências informadas (qtd.)')], 2);
+  assert.equal(taua[col('Ocorrências listadas (aba ao lado)')], 2);
+  assert.equal(taua[col('Observações')], `'=HYPERLINK("http://evil.example","x")`, 'texto perigoso volta como texto, com apostrofo');
+  assert.ok(taua[col('Data da conferência')] instanceof Date);
+  const sobral = t.find((l) => l[0] === '2312908');
+  assert.equal(sobral[col('Ocorrências informadas (qtd.)')], 0, 'zero explicito so para "sem ocorrencia"');
+  const boa = t.find((l) => l[0] === '5101837');
+  assert.equal(boa[col('Ocorrências informadas (qtd.)')], null);
+  assert.equal(boa[col('Situação da conferência')], 'não foi possível confirmar');
+  for (const codigo of ['3550308', '2304400']) {
+    const l = t.find((x) => x[0] === codigo);
+    assert.equal(l[col('Situação da conferência')], 'não conferido');
+    assert.equal(l[col('Ocorrências informadas (qtd.)')], null);
+  }
+
+  const o = lido['Transferegov ocorrências'];
+  assert.equal(o[1][o[0].indexOf('Tipo')], 'Prestação de contas');
+  assert.equal(o[1][o[0].indexOf('Descrição')], "'@SUM(1,2) pendente");
+  assert.equal(o[2][o[0].indexOf('Tipo')], "'+cmd|calc");
+  assert.equal(o[2][o[0].indexOf('Data de fim')].toISOString(), '2024-06-30T00:00:00.000Z');
+  assert.equal(o[1][o[0].indexOf('Data de fim')], null);
+
+  const { xml } = folhas(buffer);
+  assert.equal(Object.keys(xml).length, 7);
+  for (const [nome, conteudo] of Object.entries(xml)) assert.ok(!/<f[ >\/]/.test(conteudo), `${nome} contem formula`);
+});
+
+test('o arquivo e um .xlsx valido: ZIP com as 7 abas, na ordem', async () => {
   const { buffer } = await gerar(await cenarioBase());
   assert.equal(buffer.subarray(0, 2).toString('latin1'), 'PK', 'assinatura de arquivo ZIP');
   const { arquivos } = folhas(buffer);
   assert.ok(arquivos['[Content_Types].xml'] && arquivos['xl/workbook.xml'] && arquivos['xl/styles.xml']);
   const abas = await readExcelFile(buffer);
-  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Rotas (pendente)', 'Fontes e notas']);
+  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Transferegov ocorrências', 'Rotas (pendente)', 'Fontes e notas']);
 });
 
 test('lido de volta, o conteudo bate com o que foi montado (linhas e valores)', async () => {
@@ -43,7 +100,8 @@ test('lido de volta, o conteudo bate com o que foi montado (linhas e valores)', 
   }
   assert.equal(por.Resumo.length, 1 + 5);
   assert.equal(por['CAUC itens'].length, 1 + 28 * 3 + 2);
-  assert.equal(por['Transferegov (manual)'].length, 1 + 15);
+  assert.equal(por['Transferegov (manual)'].length, 1 + 5, 'uma linha por municipio');
+  assert.equal(por['Transferegov ocorrências'].length, 1, 'sem conferencias registradas: so o cabecalho');
   assert.equal(por['Rotas (pendente)'].length, 1 + 10);
 
   const cab = por.Resumo[0];
@@ -78,13 +136,17 @@ test('lido de volta, o conteudo bate com o que foi montado (linhas e valores)', 
   assert.equal(exclamacao[iData], null);
 });
 
-test('os campos manuais do Transferegov voltam vazios e as rotas voltam sem valor', async () => {
+test('sem conferencias registradas, o Transferegov volta "não conferido" e vazio, e as rotas voltam sem valor', async () => {
   const { buffer } = await gerar(await cenarioBase());
   const abas = Object.fromEntries((await readExcelFile(buffer)).map((a) => [a.sheet, a.data]));
   const t = abas['Transferegov (manual)'];
-  const manuais = ['Valor informado manualmente', 'Fonte do dado manual (obrigatória se preencher)', 'Data da conferência', 'Responsável', 'Observações'].map((x) => t[0].indexOf(x));
-  assert.ok(manuais.every((i) => i >= 0));
-  for (const linha of t.slice(1)) for (const i of manuais) assert.equal(linha[i], null);
+  const vazias = ['Ocorrências informadas (qtd.)', 'Ocorrências listadas (aba ao lado)', 'Fonte ou página consultada', 'Data da conferência', 'Responsável (autodeclarado)', 'Observações'].map((x) => t[0].indexOf(x));
+  assert.ok(vazias.every((i) => i >= 0));
+  const iSituacao = t[0].indexOf('Situação da conferência');
+  for (const linha of t.slice(1)) {
+    assert.equal(linha[iSituacao], 'não conferido');
+    for (const i of vazias) assert.equal(linha[i], null);
+  }
   const r = abas['Rotas (pendente)'];
   const iValor = r[0].indexOf('Valor');
   for (const linha of r.slice(1)) assert.equal(linha[iValor], null);
@@ -94,7 +156,7 @@ test('XML: nao existe NENHUMA formula em nenhuma aba, nem quando o texto parece 
   const cenario = await cenarioMalicioso();
   const { buffer } = await gerar(cenario);
   const { xml, textos } = folhas(buffer);
-  assert.equal(Object.keys(xml).length, 6);
+  assert.equal(Object.keys(xml).length, 7);
   for (const [nome, conteudo] of Object.entries(xml)) {
     assert.ok(!/<f[ >\/]/.test(conteudo), `${nome} contem elemento de formula`);
     assert.ok(!/t="str"/.test(conteudo), `${nome} contem celula de resultado de formula`);
@@ -119,20 +181,16 @@ test('lido de volta, o texto malicioso e so texto, com apostrofo', async () => {
   }
 });
 
-test('XML: cabecalho congelado, larguras definidas, celulas manuais destacadas e vazias', async () => {
-  const { buffer } = await gerar(await cenarioBase());
-  const { xml, arquivos } = folhas(buffer);
+test('XML: cabecalho congelado e larguras definidas em todas as abas de dados', async () => {
+  const { buffer } = await gerar(await cenarioBase(), MANUAIS());
+  const { xml } = folhas(buffer);
+  assert.equal(Object.keys(xml).length, 7);
   for (const [nome, conteudo] of Object.entries(xml)) {
     assert.ok(/<cols>/.test(conteudo), `${nome}: larguras de coluna`);
-    // As 5 abas de dados congelam o cabecalho; "Fontes e notas" (sheet6) nao tem cabecalho unico e nao congela.
-    if (nome !== 'xl/worksheets/sheet6.xml') assert.ok(/<pane [^>]*state="frozen"/.test(conteudo), `${nome}: painel congelado`);
+    // As 6 abas de dados congelam o cabecalho; "Fontes e notas" (sheet7) nao tem cabecalho unico e nao congela.
+    if (nome !== 'xl/worksheets/sheet7.xml') assert.ok(/<pane [^>]*state="frozen"/.test(conteudo), `${nome}: painel congelado`);
     else assert.ok(!/<pane /.test(conteudo), 'a aba de notas nao congela painel');
   }
-  // Aba de Transferegov (4a): celulas manuais tem estilo e nao tem valor.
-  const folha = xml['xl/worksheets/sheet4.xml'];
-  const celulaVaziaComEstilo = /<c r="F2" s="\d+"\s*\/>|<c r="F2" s="\d+">\s*<\/c>/.test(folha);
-  assert.ok(celulaVaziaComEstilo, 'a celula F2 (valor manual) existe, estilizada e sem valor');
-  assert.ok(/fgColor rgb="FFFFF6BF"|FFF6BF/i.test(strFromU8(arquivos['xl/styles.xml'])), 'cor de destaque das celulas manuais');
 });
 
 test('a geracao do arquivo nao faz NENHUMA chamada de rede', async () => {

@@ -13,18 +13,26 @@
  *     nada de uma fonte preenche campo de outra. O CAUC so aparece como
  *     requisitos (aba "CAUC itens") e contagens; nao se conclui regular/irregular.
  *   - Valor ausente = celula VAZIA (nunca 0, nunca "N/A"). O motivo vai ao lado.
- *   - Campos manuais do Transferegov e dados de rota saem como PENDENTES e vazios.
+ *   - Transferegov: so existe o que uma pessoa registrou a mao (etapa 5), vindo de
+ *     `opcoes.manuais` (conferencia vigente por municipio). Sem registro = "nao
+ *     conferido" e celulas vazias (isso NAO significa "sem irregularidade"). O CAUC
+ *     nunca preenche essas abas. Dados de rota saem como PENDENTES e vazios.
+ *   - Conferencia manual com mais de 30 dias ganha so um aviso de texto; o aviso nao
+ *     altera o estado nem presume regularidade ou irregularidade.
  *   - Todo texto e gravado com tipo texto explicito (nunca "Formula") e formato
  *     "@". Texto vindo de fora que comece com = + - @ TAB ou CR ganha um apostrofo
  *     na frente (defesa em profundidade contra injecao de formulas).
  *   - Nenhuma chamada de rede acontece aqui.
  */
 
+import { ROTULOS_DOS_ESTADOS, LIMITES, dataLocalIso, diasEntre } from './manual-modelo.js';
+
 export const NOMES_DAS_ABAS = {
   resumo: 'Resumo',
   detalhes: 'Detalhes',
   caucItens: 'CAUC itens',
   transferegov: 'Transferegov (manual)',
+  transferegovOcorrencias: 'Transferegov ocorrências',
   rotas: 'Rotas (pendente)',
   notas: 'Fontes e notas',
 };
@@ -55,7 +63,6 @@ const COR = {
   parcial: '#fdf1d6',
   indisponivel: '#fbe3e1',
   pendente: '#e8ecf2',
-  entrada: '#fff6bf', // celula para preenchimento manual
 };
 
 const TEXTO_DO_STATUS = {
@@ -106,11 +113,6 @@ function celulaDeStatus(status, textoPersonalizado) {
   return txt(texto, { backgroundColor: FUNDO_DO_STATUS[status] ?? COR.pendente, fontWeight: 'bold' });
 }
 
-/** Celula vazia destacada para preenchimento manual (nunca recebe valor daqui). */
-function celulaManual() {
-  return { value: null, type: String, format: '@', backgroundColor: COR.entrada };
-}
-
 const linhaDeCabecalho = (titulos) =>
   titulos.map((t) => ({
     value: t,
@@ -137,11 +139,44 @@ function aba(sheet, colunas, linhas, opcoes = {}) {
 }
 
 // ------------------------------------------------------------ acesso ao dado
-function contextoDoMunicipio(item, resultado) {
+function contextoDoMunicipio(item, resultado, opcoes = {}) {
   const bloco = (id) => resultado?.blocos?.find((b) => b.id === id) ?? null;
   const campo = (id, chave) => bloco(id)?.campos?.find((c) => c.chave === chave) ?? null;
-  return { item, resultado, bloco, campo, bruto: (id) => bloco(id)?.bruto ?? null };
+  return { item, resultado, bloco, campo, bruto: (id) => bloco(id)?.bruto ?? null, manual: conferenciaManual(opcoes, item.codigoIbge) };
 }
+
+/**
+ * Conferencia manual VIGENTE do Transferegov para um municipio (ou "nao conferido" se nao ha).
+ * `opcoes.manuais` = { [codigo]: { situacao, versao, registradoEm, dados } } (so as vigentes).
+ */
+function conferenciaManual(opcoes, codigo) {
+  const m = opcoes.manuais?.[codigo] ?? null;
+  if (!m?.dados) {
+    return { situacao: 'nao_conferido', rotulo: ROTULOS_DOS_ESTADOS.nao_conferido, dados: null, antiga: false, dias: null, registradoEm: null, versao: null };
+  }
+  const d = m.dados;
+  const dias = d.dataConferencia ? diasEntre(d.dataConferencia, dataLocalIso(opcoes.agora ?? new Date())) : null;
+  return {
+    situacao: d.situacao,
+    rotulo: ROTULOS_DOS_ESTADOS[d.situacao] ?? ROTULOS_DOS_ESTADOS.nao_conferido,
+    dados: d,
+    antiga: dias !== null && dias > LIMITES.diasParaConferenciaAntiga,
+    dias,
+    registradoEm: m.registradoEm ?? null,
+    versao: m.versao ?? null,
+  };
+}
+
+// So a cor de fundo; o sentido esta no TEXTO da celula (a cor nao presume regularidade).
+const FUNDO_DA_CONFERENCIA = {
+  nao_conferido: 'pendente',
+  conferido_sem_ocorrencia: 'ok',
+  conferido_com_ocorrencia: 'indisponivel',
+  nao_foi_possivel_confirmar: 'parcial',
+};
+const celulaDaConferencia = (m) => celulaDeStatus(FUNDO_DA_CONFERENCIA[m.situacao] ?? 'pendente', m.rotulo);
+const avisoDeConferenciaAntiga = (m) =>
+  m.antiga ? `Conferência feita há ${m.dias} dias (mais de ${LIMITES.diasParaConferenciaAntiga}). Aviso visual: não altera o estado nem indica regularidade ou irregularidade.` : null;
 
 const concluido = (c) => c.item.estado === 'concluido' && Boolean(c.resultado);
 
@@ -237,14 +272,19 @@ const COLUNAS_DO_RESUMO = [
         : null,
   },
 
-  { titulo: 'Transferegov — Status', largura: 22, celula: () => celulaDeStatus('pendente', 'pendente — conferência manual') },
+  // Conferencia MANUAL (etapa 5): sem registro = "nao conferido" (nunca "sem irregularidade").
+  { titulo: 'Transferegov (manual) — Situação', largura: 26, celula: (c) => celulaDaConferencia(c.manual) },
+  { titulo: 'Transferegov (manual) — Ocorrências informadas (qtd.)', largura: 18, celula: (c) => num(c.manual.dados?.quantidadeOcorrencias, '0') },
+  { titulo: 'Transferegov (manual) — Data da conferência', largura: 16, celula: (c) => dataUtc(c.manual.dados?.dataConferencia) },
+  { titulo: 'Transferegov (manual) — Responsável', largura: 22, celula: (c) => txt(c.manual.dados?.responsavel) },
+  { titulo: 'Transferegov (manual) — Aviso', largura: 40, celula: (c) => txt(avisoDeConferenciaAntiga(c.manual), { wrap: true }) },
   { titulo: 'Rotas — Status', largura: 14, celula: () => celulaDeStatus('pendente') },
   { titulo: 'Fontes indisponíveis ou parciais', largura: 26, celula: (c) => txt(nomesDasFontesComProblema(c), { wrap: true }) },
 ];
 
-function abaResumo(lote, resultados) {
+function abaResumo(lote, resultados, opcoes) {
   const linhas = lote.itens.map((item) => {
-    const c = contextoDoMunicipio(item, resultados[item.codigoIbge]);
+    const c = contextoDoMunicipio(item, resultados[item.codigoIbge], opcoes);
     return COLUNAS_DO_RESUMO.map((coluna) => coluna.celula(c));
   });
   return aba(NOMES_DAS_ABAS.resumo, COLUNAS_DO_RESUMO, linhas, { stickyColumnsCount: 2 });
@@ -291,13 +331,36 @@ function linhaDoDetalhe(item, fonte, campo, valor, unidade, status, motivo, refe
   ];
 }
 
-function abaDetalhes(lote, resultados) {
+/** Linhas da conferencia manual do Transferegov na aba Detalhes (independem de o municipio ter sido consultado). */
+function linhasManuaisDoDetalhe(item, opcoes) {
+  const m = conferenciaManual(opcoes, item.codigoIbge);
+  const fonte = 'Transferegov (conferência manual)';
+  const descricao = m.dados?.fonteConsultada ?? 'Registrada à mão neste aplicativo; o aplicativo não consulta o Transferegov.';
+  const referencia = m.dados?.dataConferencia ? `Conferido em ${m.dados.dataConferencia} por ${m.dados.responsavel}` : null;
+  const motivoSemRegistro = 'Sem conferência registrada. Isso não significa ausência de irregularidade.';
+  const conferido = m.situacao !== 'nao_conferido';
+  const motivoDaSituacao = !conferido
+    ? motivoSemRegistro
+    : m.situacao === 'nao_foi_possivel_confirmar'
+      ? `Motivo informado: ${m.dados.motivoNaoConfirmado}`
+      : avisoDeConferenciaAntiga(m);
+  const quantidade = m.dados?.quantidadeOcorrencias ?? null;
+  const url = m.dados?.urlDaFonte;
+  return [
+    // Sem registro, o valor fica VAZIO (nao se escreve "nao conferido" como se fosse um dado coletado).
+    linhaDoDetalhe(item, fonte, 'Situação da conferência', conferido ? m.rotulo : null, null, conferido ? 'ok' : 'pendente', motivoDaSituacao, referencia, descricao, m.registradoEm, url),
+    linhaDoDetalhe(item, fonte, 'Quantidade de ocorrências informada', quantidade, null, quantidade === null ? 'pendente' : 'ok', quantidade === null ? (conferido ? 'Nenhuma quantidade informada.' : motivoSemRegistro) : null, referencia, descricao, m.registradoEm, url),
+  ];
+}
+
+function abaDetalhes(lote, resultados, opcoes) {
   const linhas = [];
   for (const item of lote.itens) {
     const resultado = resultados[item.codigoIbge];
     if (item.estado !== 'concluido' || !resultado) {
       linhas.push(
-        linhaDoDetalhe(item, '(município inteiro)', '(não consultado)', null, null, item.estado === 'erro' ? 'erro' : 'cancelado', observacaoDoLote(item), null, null, null, null)
+        linhaDoDetalhe(item, '(município inteiro)', '(não consultado)', null, null, item.estado === 'erro' ? 'erro' : 'cancelado', observacaoDoLote(item), null, null, null, null),
+        ...linhasManuaisDoDetalhe(item, opcoes)
       );
       continue;
     }
@@ -327,6 +390,7 @@ function abaDetalhes(lote, resultados) {
         );
       }
     }
+    linhas.push(...linhasManuaisDoDetalhe(item, opcoes));
   }
   return aba(NOMES_DAS_ABAS.detalhes, COLUNAS_DOS_DETALHES, linhas, { stickyColumnsCount: 2 });
 }
@@ -394,56 +458,100 @@ function abaCaucItens(lote, resultados) {
 }
 
 // ------------------------------------------- Transferegov (manual) e Rotas
-const MOTIVO_TRANSFEREGOV =
-  'Nenhuma API ou arquivo aberto do Transferegov publica isso por município (verificado em 06/11/2026).';
-const COMO_CONFERIR_TRANSFEREGOV =
-  'Consulta autenticada no Transferegov (registro de inadimplências) ou extrato diário do CAUC em cauc.tesouro.gov.br. O CAUC não preenche esta lacuna.';
-
-const CAMPOS_MANUAIS_DO_TRANSFEREGOV = [
-  'Irregularidades/inadimplências — quantidade de ocorrências',
-  'Irregularidades/inadimplências — situação',
-  'Irregularidades/inadimplências — datas (início e fim)',
-];
+// Estas abas mostram SO o que uma pessoa registrou a mao no aplicativo (etapa 5). O aplicativo
+// nao consulta o Transferegov e o CAUC nao preenche nada aqui. Sem registro = "nao conferido".
+const NOTA_SEM_CONFERENCIA =
+  'Sem conferência registrada. Isso não significa ausência de irregularidade. O aplicativo não consulta o Transferegov e o CAUC não preenche esta lacuna.';
+const NOTA_COM_CONFERENCIA =
+  'Informado manualmente por uma pessoa; o aplicativo não consultou o Transferegov. O CAUC não preenche esta aba.';
 
 const COLUNAS_DO_TRANSFEREGOV = [
   { titulo: 'Código IBGE', largura: 12 },
   { titulo: 'Município', largura: 26 },
   { titulo: 'UF', largura: 6 },
-  { titulo: 'Campo', largura: 52 },
-  { titulo: 'Status', largura: 28 },
-  { titulo: 'Valor informado manualmente', largura: 28 },
-  { titulo: 'Fonte do dado manual (obrigatória se preencher)', largura: 34 },
-  { titulo: 'Data da conferência', largura: 18 },
-  { titulo: 'Responsável', largura: 20 },
-  { titulo: 'Observações', largura: 34 },
-  { titulo: 'Motivo da pendência', largura: 56 },
-  { titulo: 'Como conferir', largura: 60 },
+  { titulo: 'Situação da conferência', largura: 28 },
+  { titulo: 'Ocorrências informadas (qtd.)', largura: 16 },
+  { titulo: 'Ocorrências listadas (aba ao lado)', largura: 16 },
+  { titulo: 'Fonte ou página consultada', largura: 36 },
+  { titulo: 'URL da fonte', largura: 44 },
+  { titulo: 'Data da conferência', largura: 16 },
+  { titulo: 'Responsável (autodeclarado)', largura: 22 },
+  { titulo: 'Motivo de não ter confirmado', largura: 40 },
+  { titulo: 'Observações', largura: 40 },
+  { titulo: 'Registrado em (UTC, ISO 8601)', largura: 26 },
+  { titulo: 'Versão do registro', largura: 10 },
+  { titulo: 'Aviso', largura: 44 },
+  { titulo: 'Nota', largura: 60 },
 ];
 
-function abaTransferegov(lote, resultados) {
+function abaTransferegov(lote, resultados, opcoes) {
+  const linhas = lote.itens.map((item) => {
+    const m = contextoDoMunicipio(item, resultados[item.codigoIbge], opcoes).manual;
+    const d = m.dados;
+    return [
+      txt(item.codigoIbge),
+      txt(item.nome),
+      txt(item.uf),
+      celulaDaConferencia(m),
+      num(d?.quantidadeOcorrencias, '0'), // 0 so existe quando a pessoa confirmou "sem ocorrencia"; senao, vazio
+      d ? num(d.ocorrencias?.length ?? 0, '0') : null,
+      txt(d?.fonteConsultada, { wrap: true }),
+      txt(urlSegura(d?.urlDaFonte)),
+      dataUtc(d?.dataConferencia),
+      txt(d?.responsavel),
+      txt(d?.motivoNaoConfirmado, { wrap: true }),
+      txt(d?.observacoes, { wrap: true }),
+      txt(m.registradoEm),
+      d && m.versao !== null ? num(m.versao, '0') : null,
+      txt(avisoDeConferenciaAntiga(m), { wrap: true }),
+      txt(d ? NOTA_COM_CONFERENCIA : NOTA_SEM_CONFERENCIA, { wrap: true }),
+    ];
+  });
+  return aba(NOMES_DAS_ABAS.transferegov, COLUNAS_DO_TRANSFEREGOV, linhas, { stickyColumnsCount: 2 });
+}
+
+const COLUNAS_DAS_OCORRENCIAS_DO_TRANSFEREGOV = [
+  { titulo: 'Código IBGE', largura: 12 },
+  { titulo: 'Município', largura: 26 },
+  { titulo: 'UF', largura: 6 },
+  { titulo: 'Nº', largura: 5 },
+  { titulo: 'Tipo', largura: 30 },
+  { titulo: 'Descrição', largura: 60 },
+  { titulo: 'Data de início', largura: 14 },
+  { titulo: 'Data de fim', largura: 14 },
+  { titulo: 'Situação da ocorrência', largura: 18 },
+  { titulo: 'Situação da conferência', largura: 26 },
+  { titulo: 'Data da conferência', largura: 16 },
+  { titulo: 'Responsável (autodeclarado)', largura: 22 },
+  { titulo: 'Fonte ou página consultada', largura: 36 },
+  { titulo: 'URL da fonte', largura: 44 },
+];
+
+/** Uma linha por ocorrencia listada a mao. Municipios sem ocorrencias listadas nao geram linha. */
+function abaOcorrenciasDoTransferegov(lote, resultados, opcoes) {
   const linhas = [];
   for (const item of lote.itens) {
-    const c = contextoDoMunicipio(item, resultados[item.codigoIbge]);
-    const motivo = c.campo('pendencias', 'transferegov.irregularidades')?.motivo ?? MOTIVO_TRANSFEREGOV;
-    for (const campo of CAMPOS_MANUAIS_DO_TRANSFEREGOV) {
+    const m = contextoDoMunicipio(item, resultados[item.codigoIbge], opcoes).manual;
+    (m.dados?.ocorrencias ?? []).forEach((o, i) => {
       linhas.push([
         txt(item.codigoIbge),
         txt(item.nome),
         txt(item.uf),
-        txt(campo, { wrap: true }),
-        celulaDeStatus('pendente', 'pendente — conferência manual'),
-        // Estas celulas saem VAZIAS e destacadas: so se preenche o que foi conferido de fato.
-        celulaManual(),
-        celulaManual(),
-        celulaManual(),
-        celulaManual(),
-        celulaManual(),
-        txt(motivo, { wrap: true }),
-        txt(COMO_CONFERIR_TRANSFEREGOV, { wrap: true }),
+        num(i + 1, '0'),
+        txt(o.tipo, { wrap: true }),
+        txt(o.descricao, { wrap: true }),
+        dataUtc(o.dataInicio),
+        dataUtc(o.dataFim),
+        txt(o.situacaoDaOcorrencia),
+        celulaDaConferencia(m),
+        dataUtc(m.dados.dataConferencia),
+        txt(m.dados.responsavel),
+        txt(m.dados.fonteConsultada, { wrap: true }),
+        txt(urlSegura(m.dados.urlDaFonte)),
       ]);
-    }
+    });
   }
-  return aba(NOMES_DAS_ABAS.transferegov, COLUNAS_DO_TRANSFEREGOV, linhas, { stickyColumnsCount: 2 });
+  return aba(NOMES_DAS_ABAS.transferegovOcorrencias, COLUNAS_DAS_OCORRENCIAS_DO_TRANSFEREGOV, linhas, { stickyColumnsCount: 2 });
 }
 
 const CAMPOS_DE_ROTA = ['Distância rodoviária até a capital do estado (km)', 'Duração do trajeto até a capital (minutos)'];
@@ -498,6 +606,7 @@ function abaNotas(lote, resultados, opcoes) {
   const capag = bruto('capag');
   const cauc = bruto('cauc');
   const arquivos = lote.arquivosNacionais ?? {};
+  const conferencias = lote.itens.map((i) => conferenciaManual(opcoes, i.codigoIbge));
 
   const linhas = [
     secao('Exportação'),
@@ -536,9 +645,14 @@ function abaNotas(lote, resultados, opcoes) {
     par('CAUC', 'Os dados abertos do CAUC não substituem o extrato diário do sistema. Cada item mostra a data de validade da informação ("!" = o CAUC não obteve a comprovação; "Desabilitado" = item indisponível na data da consulta). Esta planilha NÃO conclui "regular" ou "irregular".'),
     par('CAPAG', 'É a capacidade de pagamento. Não indica irregularidade nem inadimplência.'),
     par('Siconfi', 'DCL/RCL calculado (DCL ÷ RCL × 100) e DCL/RCL ajustada (linha oficial) são índices distintos e nunca se substituem.'),
-    par('Transferegov', 'Nenhuma fonte aberta publica as ocorrências por município. A aba "Transferegov (manual)" é só um modelo, com tudo pendente e vazio; o CAUC não preenche essas lacunas.'),
+    par('Transferegov', 'Nenhuma fonte aberta publica as ocorrências por município, e este aplicativo não consulta o Transferegov. As abas "Transferegov (manual)" e "Transferegov ocorrências" mostram só o que uma pessoa registrou à mão; sem registro, o município aparece como "não conferido" (isso não significa ausência de irregularidade). O CAUC não preenche essas abas.'),
     par('Rotas', 'Ainda não implementadas (etapa 6). A aba "Rotas (pendente)" não contém valores.'),
     par('Unidades sem prefeitura', 'Brasília (5300108) e Fernando de Noronha (2605459) não são consultadas.'),
+    [null],
+    secao('Conferência manual do Transferegov'),
+    par('Origem dos dados', 'Registrados à mão por pessoas neste aplicativo (arquivo local dados/transferegov-manual.json). O responsável é autodeclarado: o aplicativo não tem login. Esta planilha é uma fotografia da conferência vigente de cada município na hora da exportação; o histórico de revisões fica só no arquivo local.'),
+    par('Municípios por situação', Object.values(ROTULOS_DOS_ESTADOS).map((rotuloDoEstado) => `${rotuloDoEstado}: ${conferencias.filter((m) => m.rotulo === rotuloDoEstado).length}`).join('; ')),
+    par('Conferências antigas', `${conferencias.filter((m) => m.antiga).length} município(s) com conferência de mais de ${LIMITES.diasParaConferenciaAntiga} dias. É só um aviso visual: não altera o estado e não indica regularidade nem irregularidade.`),
     [null],
     secao('Municípios do lote'),
     linhaDeCabecalho(['Código IBGE', 'Município', 'UF', 'Situação', 'Duração (s)', 'Início (UTC)', 'Fim (UTC)', 'Observação']),
@@ -567,15 +681,17 @@ function abaNotas(lote, resultados, opcoes) {
  *
  * @param {object} lote  snapshot do lote (src/app/lote.js)
  * @param {Record<string, object>} resultados  resultado completo por codigo IBGE (consolidar.js)
- * @param {{ versaoDoApp?: string, agora?: Date }} [opcoes]
+ * @param {{ versaoDoApp?: string, agora?: Date, manuais?: Record<string, { situacao: string, versao: number, registradoEm: string, dados: object }> }} [opcoes]
+ *   `manuais`: conferencia manual VIGENTE por codigo (so os municipios que tem uma). Ausente = "nao conferido".
  * @returns {{ abas: object[], contagens: Record<string, number> }}
  */
 export function montarPlanilhas(lote, resultados = {}, opcoes = {}) {
   const abas = [
-    abaResumo(lote, resultados),
-    abaDetalhes(lote, resultados),
+    abaResumo(lote, resultados, opcoes),
+    abaDetalhes(lote, resultados, opcoes),
     abaCaucItens(lote, resultados),
-    abaTransferegov(lote, resultados),
+    abaTransferegov(lote, resultados, opcoes),
+    abaOcorrenciasDoTransferegov(lote, resultados, opcoes),
     abaRotas(lote, resultados),
     abaNotas(lote, resultados, opcoes),
   ];

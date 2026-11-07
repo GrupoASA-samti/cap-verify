@@ -11,6 +11,10 @@ cache/
 exportacoes/
 *.xlsx
 
+# Conferencias manuais do Transferegov e copias de recuperacao (podem conter informacao
+# comercial; nunca versionar nem copiar para backups do codigo)
+dados/
+
 # Segredos e variaveis de ambiente
 .env
 .env.*

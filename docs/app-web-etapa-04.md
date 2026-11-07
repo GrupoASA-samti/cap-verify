@@ -2,6 +2,13 @@
 
 ## Status: implementado e validado em 07/11/2026 (testes unitários, testes com rede e interface)
 
+> **Atualização da etapa 5 (07/11/2026):** o arquivo agora tem **7 abas**. "Transferegov
+> (manual)" passou a ter **1 linha por município** (a conferência manual vigente, ou "não
+> conferido" e vazio), e há a nova aba "Transferegov ocorrências". As células amarelas
+> de preenchimento manual descritas abaixo foram **substituídas** por esses dados reais
+> registrados na aplicação. Veja [`app-web-etapa-05.md`](app-web-etapa-05.md). O texto
+> abaixo descreve a etapa 4 como foi entregue.
+
 Escopo, conforme aprovado: exportar os resultados de um **lote terminado** para um
 arquivo `.xlsx`, com as fontes e os status separados, sem inventar valores
 ausentes, com o `exportacoes/` fora do Git. Não há exportação de consulta única:

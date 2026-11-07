@@ -166,4 +166,33 @@ pre { font-size: 0.78rem; overflow: auto; max-height: 280px; background: var(--f
 table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
 th, td { border-bottom: 1px solid var(--borda); padding: 4px 8px; text-align: left; vertical-align: top; }
 
+/* ---- Etapa 5: conferencia manual do Transferegov ---- */
+[hidden] { display: none !important; }
+code { font-size: 0.9em; }
+.aviso-guarda { font-size: 0.85rem; margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: var(--parcial-fundo); color: var(--parcial-texto); }
+.selo { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; background: var(--pend-fundo); color: var(--pend-texto); }
+.selo-conferido_sem_ocorrencia { background: var(--ok-fundo); color: var(--ok-texto); }
+.selo-conferido_com_ocorrencia { background: var(--indisp-fundo); color: var(--indisp-texto); }
+.selo-nao_foi_possivel_confirmar { background: var(--parcial-fundo); color: var(--parcial-texto); }
+.selo-nao_conferido { background: var(--pend-fundo); color: var(--pend-texto); }
+.selo-antigo { background: var(--parcial-fundo); color: var(--parcial-texto); margin-left: 4px; }
+.manual-bloco { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borda); }
+.manual-bloco h3 { font-size: 1rem; margin: 0 0 6px; }
+.manual-campos { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); margin-top: 8px; }
+.manual-campos .largo { grid-column: 1 / -1; }
+.manual-campos label, .manual-bloco legend { display: block; font-weight: 600; margin-bottom: 4px; }
+.manual-campos input, .manual-campos select, .manual-campos textarea { width: 100%; }
+textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); color: var(--texto); resize: vertical; }
+fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; padding: 8px 12px; }
+.opcao { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; font-weight: 400; }
+.opcao input { width: auto; margin-top: 5px; }
+.ocorrencia { border: 1px dashed var(--borda); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.erros-manual { margin: 8px 0; padding: 8px 12px; border-radius: 6px; background: var(--indisp-fundo); color: var(--indisp-texto); }
+.erros-manual ul { margin: 4px 0 0; padding-left: 18px; }
+.campo-com-erro { border-color: var(--indisp-texto) !important; }
+.erro-do-campo { color: var(--indisp-texto); font-size: 0.85rem; margin: 2px 0 0; }
+.conflito { margin: 8px 0; padding: 8px 12px; border-radius: 6px; background: var(--parcial-fundo); color: var(--parcial-texto); }
+.historico-item { border-top: 1px solid var(--borda); padding: 6px 0; font-size: 0.85rem; }
+#manual-municipio { color: var(--texto-suave); font-weight: 400; }
+
 .rodape { color: var(--texto-suave); font-size: 0.85rem; padding-top: 24px; padding-bottom: 32px; }

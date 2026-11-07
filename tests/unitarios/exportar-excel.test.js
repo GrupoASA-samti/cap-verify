@@ -17,9 +17,9 @@ const colunaDoResumo = (res, codigo, titulo) => {
   return celulaDe(a, linhaDe(a, codigo), titulo);
 };
 
-test('o arquivo tem as 6 abas combinadas, na ordem, com nomes validos para o Excel', async () => {
+test('o arquivo tem as 7 abas combinadas, na ordem, com nomes validos para o Excel', async () => {
   const { abas } = await montar();
-  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Rotas (pendente)', 'Fontes e notas']);
+  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Transferegov ocorrências', 'Rotas (pendente)', 'Fontes e notas']);
   for (const { sheet } of abas) {
     assert.ok(sheet.length <= 31, `nome longo demais: ${sheet}`);
     assert.ok(!/[\[\]:*?/\\]/.test(sheet), `caracter proibido em: ${sheet}`);
@@ -43,7 +43,8 @@ test('Resumo: uma linha por municipio do lote, com colunas separadas por fonte e
   for (const fonte of ['IBGE', 'Siconfi', 'CAPAG', 'CAUC']) assert.ok(titulos.includes(`${fonte} — Status`), `falta o status de ${fonte}`);
   for (const t of ['IBGE — População estimada (hab.)', 'Siconfi — DCL/RCL calculado (%)', 'Siconfi — DCL/RCL ajustada, linha oficial (%)',
     'CAPAG — Classificação', 'CAPAG — Referência do arquivo', 'CAPAG — Ano-base', 'CAUC — Itens sem comprovação ("!")',
-    'Transferegov — Status', 'Rotas — Status']) assert.ok(titulos.includes(t), `falta a coluna: ${t}`);
+    'Transferegov (manual) — Situação', 'Transferegov (manual) — Ocorrências informadas (qtd.)', 'Transferegov (manual) — Data da conferência',
+    'Transferegov (manual) — Responsável', 'Transferegov (manual) — Aviso', 'Rotas — Status']) assert.ok(titulos.includes(t), `falta a coluna: ${t}`);
 });
 
 test('Resumo: valores de Taua vindos de cada fonte, sem arredondar nem misturar', async () => {
@@ -62,7 +63,11 @@ test('Resumo: valores de Taua vindos de cada fonte, sem arredondar nem misturar'
   assert.equal(v('CAUC — Itens desabilitados'), 1);
   assert.equal(v('CAUC — Itens com validade já passada na data da pesquisa'), 1);
   assert.ok(v('CAUC — Data da pesquisa') instanceof Date);
-  assert.equal(v('Transferegov — Status'), 'pendente — conferência manual');
+  // Sem conferencia manual registrada: "nao conferido" e celulas VAZIAS (nunca "sem ocorrencia" nem zero).
+  assert.equal(v('Transferegov (manual) — Situação'), 'não conferido');
+  assert.equal(v('Transferegov (manual) — Ocorrências informadas (qtd.)'), null);
+  assert.equal(v('Transferegov (manual) — Data da conferência'), null);
+  assert.equal(v('Transferegov (manual) — Responsável'), null);
   assert.equal(v('Rotas — Status'), 'pendente');
   for (const fonte of ['IBGE', 'Siconfi', 'CAPAG', 'CAUC']) assert.equal(v(`${fonte} — Status`), 'ok');
 });
@@ -114,12 +119,12 @@ test('Detalhes: uma linha por campo, com fonte, status, motivo, referencia, cole
   const d = aba(abas, 'Detalhes');
   const linhas = linhasDeDados(d);
   const doMunicipio = (codigo) => linhas.filter((l) => celulaDe(d, l, 'Código IBGE').value === codigo);
-  assert.equal(doMunicipio('2313302').length, 9, 'IBGE 2 + Siconfi 3 + CAPAG 1 + CAUC 1 + pendencias 2');
-  assert.equal(doMunicipio('5101837').length, 9);
-  assert.equal(doMunicipio('2312908').length, 7, 'Siconfi inteiro vira UMA linha "(fonte inteira)"');
-  assert.equal(doMunicipio('3550308').length, 1);
-  assert.equal(doMunicipio('2304400').length, 1);
-  assert.equal(linhas.length, 27);
+  assert.equal(doMunicipio('2313302').length, 11, 'IBGE 2 + Siconfi 3 + CAPAG 1 + CAUC 1 + pendencias 2 + conferencia manual 2');
+  assert.equal(doMunicipio('5101837').length, 11);
+  assert.equal(doMunicipio('2312908').length, 9, 'Siconfi inteiro vira UMA linha "(fonte inteira)"');
+  assert.equal(doMunicipio('3550308').length, 3, '1 linha de erro + conferencia manual 2');
+  assert.equal(doMunicipio('2304400').length, 3);
+  assert.equal(linhas.length, 37);
 
   const v = (l, t) => celulaDe(d, l, t)?.value ?? null;
   const campo = (codigo, rotulo) => doMunicipio(codigo).find((l) => v(l, 'Campo') === rotulo);
@@ -148,6 +153,14 @@ test('Detalhes: uma linha por campo, com fonte, status, motivo, referencia, cole
 
   assert.match(v(doMunicipio('3550308')[0], 'Motivo (se indisponível ou pendente)'), /queda de rede simulada/);
   assert.equal(v(doMunicipio('2304400')[0], 'Status'), 'cancelado');
+
+  // Conferencia manual sem registro: pendente, sem valor, e a ausencia nao vira "sem irregularidade".
+  const situacaoManual = campo('2313302', 'Situação da conferência');
+  assert.equal(v(situacaoManual, 'Fonte'), 'Transferegov (conferência manual)');
+  assert.equal(v(situacaoManual, 'Status'), 'pendente');
+  assert.equal(v(situacaoManual, 'Valor'), null);
+  assert.match(v(situacaoManual, 'Motivo (se indisponível ou pendente)'), /não significa ausência de irregularidade/);
+  assert.equal(v(campo('2313302', 'Quantidade de ocorrências informada'), 'Valor'), null, 'nunca zero sem confirmacao');
 
   // Nenhuma linha sem status ok tem valor.
   for (const l of linhas) if (v(l, 'Status') !== 'ok') assert.equal(v(l, 'Valor'), null);
@@ -210,32 +223,200 @@ test('CAUC itens: o arquivo nao conclui regular ou irregular', async () => {
     'nenhuma celula deve declarar o municipio regular ou irregular');
 });
 
-test('Transferegov (manual): 3 linhas por municipio, tudo pendente, campos manuais VAZIOS e destacados, sem dados do CAUC', async () => {
+test('Transferegov (manual) sem nenhum registro: 1 linha por municipio, "não conferido", tudo vazio, sem dados do CAUC', async () => {
   const { abas } = await montar();
   const a = aba(abas, 'Transferegov (manual)');
   const linhas = linhasDeDados(a);
-  assert.equal(linhas.length, 5 * 3);
-  const manuais = ['Valor informado manualmente', 'Fonte do dado manual (obrigatória se preencher)', 'Data da conferência', 'Responsável', 'Observações'];
+  assert.equal(linhas.length, 5);
   for (const l of linhas) {
-    assert.equal(celulaDe(a, l, 'Status').value, 'pendente — conferência manual');
-    for (const t of manuais) {
-      const c = celulaDe(a, l, t);
-      assert.ok(c, `${t}: a celula existe (destacada)`);
-      assert.equal(c.value, null, `${t}: vazia`);
-      assert.ok(c.backgroundColor, `${t}: destacada`);
+    assert.equal(celulaDe(a, l, 'Situação da conferência').value, 'não conferido');
+    for (const t of ['Ocorrências informadas (qtd.)', 'Ocorrências listadas (aba ao lado)', 'Fonte ou página consultada', 'URL da fonte', 'Data da conferência',
+      'Responsável (autodeclarado)', 'Motivo de não ter confirmado', 'Observações', 'Registrado em (UTC, ISO 8601)', 'Versão do registro', 'Aviso']) {
+      assert.equal(celulaDe(a, l, t), null, `${t}: vazia (nunca zero)`);
     }
-    assert.match(celulaDe(a, l, 'Motivo da pendência').value, /Nenhuma API ou arquivo aberto do Transferegov/);
-    assert.match(celulaDe(a, l, 'Como conferir').value, /O CAUC não preenche esta lacuna/);
+    assert.match(celulaDe(a, l, 'Nota').value, /não significa ausência de irregularidade/);
+    assert.match(celulaDe(a, l, 'Nota').value, /CAUC não preenche esta lacuna/);
   }
-  const campos = new Set(linhas.map((l) => celulaDe(a, l, 'Campo').value));
-  assert.deepEqual([...campos].sort(), [
-    'Irregularidades/inadimplências — datas (início e fim)',
-    'Irregularidades/inadimplências — quantidade de ocorrências',
-    'Irregularidades/inadimplências — situação',
-  ]);
   // Nada do CAUC (nem de nenhuma outra fonte) invade esta aba.
   const texto = a.data.flat().filter(Boolean).map((c) => String(c.value)).join('\n');
   assert.ok(!/28 itens|Desabilitado|sem comprovação|data de validade/.test(texto));
+  // Sem registros, a aba de ocorrencias fica so com o cabecalho.
+  assert.equal(linhasDeDados(aba(abas, 'Transferegov ocorrências')).length, 0);
+});
+
+// ------------------------------------------------ Transferegov com conferencias manuais registradas
+const manual = (situacao, extra = {}, meta = {}) => ({
+  situacao,
+  versao: meta.versao ?? 1,
+  registradoEm: '2026-11-06T13:00:00.000Z',
+  dados: {
+    situacao, quantidadeOcorrencias: null, ocorrencias: [], fonteConsultada: 'Portal Transferegov — consulta de convênios',
+    urlDaFonte: 'https://www.transferegov.gestao.gov.br/consulta', dataConferencia: '2026-11-06', responsavel: 'Ana Souza',
+    motivoNaoConfirmado: null, observacoes: null, ...extra,
+  },
+});
+
+const montarComManuais = async (manuais, extras = {}) => {
+  const { lote, resultados } = await cenarioBase();
+  return { lote, resultados, ...montarPlanilhas(lote, resultados, { agora: new Date('2026-11-07T15:00:00Z'), manuais, ...extras }) };
+};
+
+const MANUAIS_DE_EXEMPLO = {
+  // Taua: com 2 ocorrencias listadas; conferencia de 67 dias (antiga).
+  2313302: manual('conferido_com_ocorrencia', {
+    quantidadeOcorrencias: 2, dataConferencia: '2026-09-01',
+    ocorrencias: [
+      { tipo: 'Prestação de contas', descricao: 'Pendente desde 2025', dataInicio: '2025-03-10', dataFim: null, situacaoDaOcorrencia: 'vigente' },
+      { tipo: 'Regularidade fiscal', descricao: 'Regularizada', dataInicio: '2024-01-05', dataFim: '2024-06-30', situacaoDaOcorrencia: 'encerrada' },
+    ],
+  }, { versao: 3 }),
+  // Sobral: conferido sem ocorrencia (zero so por confirmacao explicita).
+  2312908: manual('conferido_sem_ocorrencia', { quantidadeOcorrencias: 0 }),
+  // Boa Esperanca do Norte: nao foi possivel confirmar.
+  5101837: manual('nao_foi_possivel_confirmar', { motivoNaoConfirmado: 'Portal fora do ar na data', fonteConsultada: null, urlDaFonte: null }),
+};
+
+test('Transferegov (manual) com registros: cada estado aparece com seus dados, e o zero so existe para "sem ocorrência"', async () => {
+  const { abas } = await montarComManuais(MANUAIS_DE_EXEMPLO);
+  const a = aba(abas, 'Transferegov (manual)');
+  const l = (codigo) => linhaDe(a, codigo);
+  const v = (codigo, t) => celulaDe(a, l(codigo), t)?.value ?? null;
+
+  assert.equal(v('2313302', 'Situação da conferência'), 'conferido com ocorrência');
+  assert.equal(v('2313302', 'Ocorrências informadas (qtd.)'), 2);
+  assert.equal(v('2313302', 'Ocorrências listadas (aba ao lado)'), 2);
+  assert.equal(v('2313302', 'Responsável (autodeclarado)'), 'Ana Souza');
+  assert.equal(v('2313302', 'URL da fonte'), 'https://www.transferegov.gestao.gov.br/consulta');
+  assert.equal(v('2313302', 'Data da conferência').toISOString(), '2026-09-01T00:00:00.000Z');
+  assert.equal(v('2313302', 'Versão do registro'), 3);
+  assert.equal(v('2313302', 'Registrado em (UTC, ISO 8601)'), '2026-11-06T13:00:00.000Z');
+  assert.match(v('2313302', 'Nota'), /Informado manualmente.*não consultou o Transferegov/);
+
+  assert.equal(v('2312908', 'Situação da conferência'), 'conferido sem ocorrência');
+  assert.equal(v('2312908', 'Ocorrências informadas (qtd.)'), 0, 'zero explicito, por confirmacao');
+  assert.equal(v('2312908', 'Ocorrências listadas (aba ao lado)'), 0);
+
+  assert.equal(v('5101837', 'Situação da conferência'), 'não foi possível confirmar');
+  assert.equal(v('5101837', 'Ocorrências informadas (qtd.)'), null, 'sem confirmacao nao ha numero');
+  assert.equal(v('5101837', 'Motivo de não ter confirmado'), 'Portal fora do ar na data');
+  assert.equal(v('5101837', 'URL da fonte'), null);
+
+  // Municipios sem registro continuam "nao conferido" e vazios.
+  for (const codigo of ['3550308', '2304400']) {
+    assert.equal(v(codigo, 'Situação da conferência'), 'não conferido');
+    assert.equal(v(codigo, 'Ocorrências informadas (qtd.)'), null);
+  }
+});
+
+test('Transferegov: aviso de conferência antiga (> 30 dias) é só texto e não muda o estado', async () => {
+  const { abas } = await montarComManuais(MANUAIS_DE_EXEMPLO);
+  const a = aba(abas, 'Transferegov (manual)');
+  const v = (codigo, t) => celulaDe(a, linhaDe(a, codigo), t)?.value ?? null;
+  assert.match(v('2313302', 'Aviso'), /há 67 dias/);
+  assert.match(v('2313302', 'Aviso'), /não altera o estado nem indica regularidade ou irregularidade/);
+  assert.equal(v('2313302', 'Situação da conferência'), 'conferido com ocorrência', 'o estado nao muda');
+  assert.equal(v('2312908', 'Aviso'), null, 'conferencia de 1 dia: sem aviso');
+
+  // Exatamente 30 dias NAO e antiga; 31 e.
+  const trinta = await montarComManuais({ 2313302: manual('conferido_sem_ocorrencia', { quantidadeOcorrencias: 0, dataConferencia: '2026-10-08' }) });
+  assert.equal(celulaDe(aba(trinta.abas, 'Transferegov (manual)'), linhaDe(aba(trinta.abas, 'Transferegov (manual)'), '2313302'), 'Aviso'), null);
+  const trintaEUm = await montarComManuais({ 2313302: manual('conferido_sem_ocorrencia', { quantidadeOcorrencias: 0, dataConferencia: '2026-10-07' }) });
+  const t31 = aba(trintaEUm.abas, 'Transferegov (manual)');
+  assert.match(celulaDe(t31, linhaDe(t31, '2313302'), 'Aviso').value, /há 31 dias/);
+
+  const resumo = aba(abas, 'Resumo');
+  assert.match(celulaDe(resumo, linhaDe(resumo, '2313302'), 'Transferegov (manual) — Aviso').value, /há 67 dias/);
+});
+
+test('Transferegov ocorrências: uma linha por ocorrência listada, só de quem tem ocorrências', async () => {
+  const { abas } = await montarComManuais(MANUAIS_DE_EXEMPLO);
+  const a = aba(abas, 'Transferegov ocorrências');
+  const linhas = linhasDeDados(a);
+  assert.equal(linhas.length, 2);
+  const v = (l, t) => celulaDe(a, l, t)?.value ?? null;
+  assert.deepEqual(linhas.map((l) => v(l, 'Código IBGE')), ['2313302', '2313302']);
+  assert.deepEqual(linhas.map((l) => v(l, 'Nº')), [1, 2]);
+  assert.equal(v(linhas[0], 'Tipo'), 'Prestação de contas');
+  assert.equal(v(linhas[0], 'Situação da ocorrência'), 'vigente');
+  assert.equal(v(linhas[0], 'Data de início').toISOString(), '2025-03-10T00:00:00.000Z');
+  assert.equal(v(linhas[0], 'Data de fim'), null, 'sem data de fim: vazia');
+  assert.equal(v(linhas[1], 'Data de fim').toISOString(), '2024-06-30T00:00:00.000Z');
+  assert.equal(v(linhas[1], 'Situação da ocorrência'), 'encerrada');
+  assert.equal(v(linhas[0], 'Situação da conferência'), 'conferido com ocorrência');
+  assert.equal(v(linhas[0], 'Responsável (autodeclarado)'), 'Ana Souza');
+});
+
+test('Resumo e Detalhes refletem a conferência manual sem misturar com as outras fontes', async () => {
+  const { abas } = await montarComManuais(MANUAIS_DE_EXEMPLO);
+  const resumo = aba(abas, 'Resumo');
+  const r = (codigo, t) => celulaDe(resumo, linhaDe(resumo, codigo), t)?.value ?? null;
+  assert.equal(r('2313302', 'Transferegov (manual) — Situação'), 'conferido com ocorrência');
+  assert.equal(r('2313302', 'Transferegov (manual) — Ocorrências informadas (qtd.)'), 2);
+  assert.equal(r('2313302', 'Transferegov (manual) — Responsável'), 'Ana Souza');
+  assert.equal(r('2312908', 'Transferegov (manual) — Ocorrências informadas (qtd.)'), 0);
+  assert.equal(r('5101837', 'Transferegov (manual) — Ocorrências informadas (qtd.)'), null);
+  // O CAUC continua com as suas colunas e nao muda por causa da conferencia manual.
+  assert.equal(r('2313302', 'CAUC — Itens sem comprovação ("!")'), 1);
+  assert.equal(r('2313302', 'CAUC — Status'), 'ok');
+
+  const d = aba(abas, 'Detalhes');
+  const manualDe = (codigo, campo) => linhasDeDados(d).find((x) => celulaDe(d, x, 'Código IBGE').value === codigo && celulaDe(d, x, 'Campo').value === campo);
+  const situacao = manualDe('2313302', 'Situação da conferência');
+  assert.equal(celulaDe(d, situacao, 'Valor').value, 'conferido com ocorrência');
+  assert.equal(celulaDe(d, situacao, 'Status').value, 'ok');
+  assert.equal(celulaDe(d, situacao, 'URL de origem').value, 'https://www.transferegov.gestao.gov.br/consulta');
+  assert.equal(celulaDe(d, manualDe('2313302', 'Quantidade de ocorrências informada'), 'Valor').value, 2);
+  assert.equal(celulaDe(d, manualDe('2312908', 'Quantidade de ocorrências informada'), 'Valor').value, 0);
+  assert.equal(celulaDe(d, manualDe('5101837', 'Quantidade de ocorrências informada'), 'Valor'), null);
+  assert.match(celulaDe(d, manualDe('5101837', 'Situação da conferência'), 'Motivo (se indisponível ou pendente)').value, /Portal fora do ar na data/);
+});
+
+test('Fontes e notas explica a conferência manual: origem, contagens por situação e aviso de conferência antiga', async () => {
+  const { abas } = await montarComManuais(MANUAIS_DE_EXEMPLO);
+  const a = aba(abas, 'Fontes e notas');
+  const texto = a.data.flat().filter(Boolean).map((c) => String(c.value)).join('\n');
+  for (const trecho of [
+    'Conferência manual do Transferegov', 'dados/transferegov-manual.json', 'autodeclarado: o aplicativo não tem login',
+    'não conferido: 2; conferido sem ocorrência: 1; conferido com ocorrência: 1; não foi possível confirmar: 1',
+    '1 município(s) com conferência de mais de 30 dias', 'não altera o estado e não indica regularidade nem irregularidade',
+    'este aplicativo não consulta o Transferegov',
+  ]) assert.ok(texto.includes(trecho), `falta: ${trecho}`);
+});
+
+test('texto malicioso nos campos manuais sai neutralizado e como texto (nunca fórmula)', async () => {
+  const perigoso = {
+    2313302: manual('conferido_com_ocorrencia', {
+      quantidadeOcorrencias: 1, responsavel: '=HYPERLINK("http://evil.example","x")', fonteConsultada: '@SUM(1,2)', observacoes: '+cmd|calc',
+      ocorrencias: [{ tipo: '-2+3', descricao: '\t=1+1', dataInicio: null, dataFim: null, situacaoDaOcorrencia: 'desconhecida' }],
+    }),
+    5101837: manual('nao_foi_possivel_confirmar', { motivoNaoConfirmado: '=1+1', fonteConsultada: null, urlDaFonte: 'javascript:alert(1)' }),
+  };
+  const { abas } = await montarComManuais(perigoso);
+  const t = aba(abas, 'Transferegov (manual)');
+  const v = (codigo, titulo) => celulaDe(t, linhaDe(t, codigo), titulo)?.value ?? null;
+  assert.equal(v('2313302', 'Responsável (autodeclarado)'), `'=HYPERLINK("http://evil.example","x")`);
+  assert.equal(v('2313302', 'Fonte ou página consultada'), "'@SUM(1,2)");
+  assert.equal(v('2313302', 'Observações'), "'+cmd|calc");
+  assert.equal(v('5101837', 'Motivo de não ter confirmado'), "'=1+1");
+  assert.equal(v('5101837', 'URL da fonte'), null, 'URL que nao e https nao entra');
+  const o = aba(abas, 'Transferegov ocorrências');
+  assert.equal(celulaDe(o, linhasDeDados(o)[0], 'Tipo').value, "'-2+3");
+  assert.equal(celulaDe(o, linhasDeDados(o)[0], 'Descrição').value, "'\t=1+1");
+  for (const c of todasAsCelulas(abas)) {
+    assert.notEqual(c.type, 'Formula');
+    if (typeof c.value === 'string') {
+      assert.equal(c.type, String);
+      assert.ok(!/^[ \t\r]*[=+\-@]/.test(c.value) && !/^[\t\r]/.test(c.value), `texto perigoso: ${JSON.stringify(c.value.slice(0, 50))}`);
+    }
+  }
+});
+
+test('montarPlanilhas não altera os registros manuais recebidos e ignora "manuais" ausente', async () => {
+  const antes = JSON.stringify(MANUAIS_DE_EXEMPLO);
+  await montarComManuais(MANUAIS_DE_EXEMPLO);
+  assert.equal(JSON.stringify(MANUAIS_DE_EXEMPLO), antes);
+  const { abas } = await montarComManuais(undefined);
+  assert.equal(linhasDeDados(aba(abas, 'Transferegov (manual)')).length, 5);
 });
 
 test('Rotas (pendente): 2 linhas por municipio, tudo pendente e sem nenhum valor estimado', async () => {

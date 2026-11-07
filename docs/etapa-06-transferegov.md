@@ -52,6 +52,15 @@ traz quantidade de irregularidades, tipo nem data de inclusão — só a data de
 validade ou `!`/`Desabilitado`. Por regra do projeto, o CAUC fica em campos
 separados e **não** preenche o que seria do Transferegov.
 
+## Atualização (etapa 5 da aplicação web, 07/11/2026)
+
+Continua **sem conector** e o aplicativo **não consulta o Transferegov**. O que mudou: a
+aplicação passou a permitir que uma pessoa **registre à mão** o que conferiu no portal
+(quatro estados, histórico, controle de versão, aviso de conferência antiga). Sem registro,
+o município é "não conferido" (não significa "sem irregularidade"). Esses dados ficam em
+`dados/` (fora do Git e dos backups de código) e **o CAUC continua sem preencher nada
+disso**. Detalhes em [`app-web-etapa-05.md`](app-web-etapa-05.md).
+
 ## Campo pendente
 
 Para o registro consolidado do município:

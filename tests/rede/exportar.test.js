@@ -15,13 +15,15 @@ const PORTA = 3099;
 const BASE = `http://127.0.0.1:${PORTA}`;
 let servidor;
 let pastaTemporaria;
+let pastaDosDados;
 
 const json = { 'Content-Type': 'application/json' };
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 before(async () => {
   pastaTemporaria = await mkdtemp(path.join(tmpdir(), 'exportacoes-rede-'));
-  servidor = spawn(process.execPath, ['src/app/server.js'], { cwd: RAIZ, env: { ...process.env, PORT: String(PORTA), EXPORT_DIR: pastaTemporaria } });
+  pastaDosDados = await mkdtemp(path.join(tmpdir(), 'dados-rede-')); // nunca a pasta dados/ real do projeto
+  servidor = spawn(process.execPath, ['src/app/server.js'], { cwd: RAIZ, env: { ...process.env, PORT: String(PORTA), EXPORT_DIR: pastaTemporaria, DADOS_DIR: pastaDosDados } });
   await new Promise((resolver, rejeitar) => {
     const limite = setTimeout(() => rejeitar(new Error('o servidor nao iniciou em 20 s')), 20_000);
     servidor.stdout.on('data', (d) => { if (String(d).includes('Aplicação local')) { clearTimeout(limite); resolver(); } });
@@ -32,6 +34,7 @@ before(async () => {
 after(async () => {
   servidor?.kill();
   await rm(pastaTemporaria, { recursive: true, force: true });
+  await rm(pastaDosDados, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 async function aguardarFim(id, ms = 240_000) {
@@ -59,13 +62,20 @@ test('lote real de 2 municipios, exportacao, download e leitura do arquivo', { t
   assert.equal(fim.estado, 'concluido');
   assert.deepEqual(fim.itens.map((i) => i.estado), ['concluido', 'concluido']);
 
+  // 2b) uma conferencia manual do Transferegov (so Taua), gravada na pasta temporaria de dados
+  const manual = await fetch(`${BASE}/api/transferegov-manual/2313302`, {
+    method: 'PUT', headers: json,
+    body: JSON.stringify({ versaoEsperada: 0, dados: { situacao: 'conferido_sem_ocorrencia', fonteConsultada: 'Portal Transferegov (teste)', dataConferencia: '2026-01-02', responsavel: 'Teste Automatizado' } }),
+  });
+  assert.equal(manual.status, 200);
+
   // 3) exporta
   const resposta = await fetch(`${BASE}/api/lotes/${id}/exportar`, { method: 'POST', headers: json, body: '{}' });
   assert.equal(resposta.status, 201);
   const exportacao = await resposta.json();
   assert.match(exportacao.arquivo, new RegExp(`^consulta-prefeituras_\\d{4}-\\d{2}-\\d{2}_\\d{6}_lote-${id}\\.xlsx$`));
   assert.ok(exportacao.bytes > 3000);
-  assert.deepEqual(Object.keys(exportacao.linhasPorAba).sort(), ['CAUC itens', 'Detalhes', 'Fontes e notas', 'Resumo', 'Rotas (pendente)', 'Transferegov (manual)']);
+  assert.deepEqual(Object.keys(exportacao.linhasPorAba).sort(), ['CAUC itens', 'Detalhes', 'Fontes e notas', 'Resumo', 'Rotas (pendente)', 'Transferegov (manual)', 'Transferegov ocorrências']);
 
   // 4) o arquivo foi gravado so na pasta de exportacao e a segunda exportacao NAO sobrescreve a primeira
   const segunda = await (await fetch(`${BASE}/api/lotes/${id}/exportar`, { method: 'POST', headers: json, body: '{}' })).json();
@@ -95,10 +105,21 @@ test('lote real de 2 municipios, exportacao, download e leitura do arquivo', { t
   assert.equal(boa[col('CAPAG — Status')], 'indisponível', 'Boa Esperanca do Norte ainda nao esta na planilha do CAPAG');
   assert.equal(boa[col('CAPAG — Classificação')], null);
   assert.equal(abas['CAUC itens'].length, 1 + 28 * 2);
-  assert.equal(abas['Transferegov (manual)'].length, 1 + 6);
   assert.equal(abas['Rotas (pendente)'].length, 1 + 4);
-  const iValorManual = abas['Transferegov (manual)'][0].indexOf('Valor informado manualmente');
-  assert.ok(abas['Transferegov (manual)'].slice(1).every((l) => l[iValorManual] === null));
+  // Transferegov (manual): Taua tem a conferencia registrada acima; Boa Esperanca do Norte segue "nao conferido" e vazio.
+  const t = abas['Transferegov (manual)'];
+  assert.equal(t.length, 1 + 2);
+  const iSituacao = t[0].indexOf('Situação da conferência');
+  const iQuantidade = t[0].indexOf('Ocorrências informadas (qtd.)');
+  const iResponsavel = t[0].indexOf('Responsável (autodeclarado)');
+  const tauaManual = t.find((l) => l[0] === '2313302');
+  const boaManual = t.find((l) => l[0] === '5101837');
+  assert.equal(tauaManual[iSituacao], 'conferido sem ocorrência');
+  assert.equal(tauaManual[iQuantidade], 0);
+  assert.equal(tauaManual[iResponsavel], 'Teste Automatizado');
+  assert.equal(boaManual[iSituacao], 'não conferido');
+  assert.equal(boaManual[iQuantidade], null);
+  assert.equal(abas['Transferegov ocorrências'].length, 1);
   console.log(`   exportacao real: ${exportacao.bytes} bytes; linhas por aba: ${JSON.stringify(exportacao.linhasPorAba)}`);
 });
 

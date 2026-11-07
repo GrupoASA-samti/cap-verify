@@ -51,15 +51,23 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   executados em 07/11/2026. Veja [`docs/app-web-etapa-03.md`](docs/app-web-etapa-03.md).
 
 - **Aplicação web, etapa 4** — **exportação para Excel** de um lote terminado
-  (`.xlsx` com 6 abas: Resumo, Detalhes, CAUC itens, Transferegov (manual), Rotas
-  (pendente) e Fontes e notas). Fontes e status separados, valor ausente = célula
+  (`.xlsx` com 6 abas na etapa 4; na etapa 5 ganhou a sétima, "Transferegov
+  ocorrências"). Fontes e status separados, valor ausente = célula
   vazia (nunca zero), texto protegido contra fórmulas, arquivos em `exportacoes/`
   (fora do Git, nunca sobrescreve). Dependência nova, fixa e auditada:
   `write-excel-file` 4.1.1. Veja [`docs/app-web-etapa-04.md`](docs/app-web-etapa-04.md).
 
-Ainda não implementados: Transferegov (campo pendente), rotas, banco de dados e
-agendador. Na aplicação web faltam os campos manuais, o histórico e a distância até
-a capital.
+- **Aplicação web, etapa 5** — **conferência manual do Transferegov**: a pessoa registra
+  na aplicação o que conferiu à mão (4 estados: não conferido [padrão], conferido sem
+  ocorrência, conferido com ocorrência, não foi possível confirmar), com histórico,
+  controle de versão e aviso visual para conferência com mais de 30 dias (só aviso: não
+  altera o estado). **O aplicativo não consulta o Transferegov** e o CAUC não preenche
+  esses dados. Os registros ficam em `dados/` (fora do Git e dos backups de código;
+  **guarde uma cópia separada em local seguro da empresa**). Excel com 7 abas. Veja
+  [`docs/app-web-etapa-05.md`](docs/app-web-etapa-05.md).
+
+Ainda não implementados: conector automático do Transferegov (não há fonte aberta),
+rotas, banco de dados e agendador. Na aplicação web falta a distância até a capital.
 
 **Pendências registradas (nada implementado):** dois indicadores financeiros do IBGE,
 **distintos e não equivalentes até confirmação da definição, do período e da fonte de
