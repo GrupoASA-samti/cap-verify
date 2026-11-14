@@ -66,8 +66,16 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   **guarde uma cópia separada em local seguro da empresa**). Excel com 7 abas. Veja
   [`docs/app-web-etapa-05.md`](docs/app-web-etapa-05.md).
 
-Ainda não implementados: conector automático do Transferegov (não há fonte aberta),
-rotas, banco de dados e agendador. Na aplicação web falta a distância até a capital.
+- **Aplicação web, etapa 6** — **rotas até a capital pelo Google Maps, só na tela**:
+  distância de carro (km) entre a sede e a capital (pontos do IBGE, por código), sob demanda, com a
+  atribuição "Google Maps". **Desligada por padrão** e **sem nenhuma chamada real feita**: só liga depois
+  de você confirmar as cotas no Google Cloud. Limite de **300 consultas por mês** (horário do Pacífico),
+  contado antes de cada chamada, persistente, sem tentativas automáticas. **O resultado não é guardado
+  nem exportado** (termos do Google): some ao recarregar e a aba "Rotas" do Excel não tem valor do Google.
+  Veja [`docs/app-web-etapa-06.md`](docs/app-web-etapa-06.md) (inclui o checklist para ligar).
+
+Ainda não implementados: conector automático do Transferegov (não há fonte aberta), banco de dados e
+agendador. A distância até a capital existe só na tela (e desligada até a sua confirmação).
 
 **Pendências registradas (nada implementado):** dois indicadores financeiros do IBGE,
 **distintos e não equivalentes até confirmação da definição, do período e da fonte de

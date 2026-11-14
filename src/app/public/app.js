@@ -280,6 +280,7 @@ function renderResultados() {
 
 function renderSelecionados() {
   atualizarBotaoDoLote();
+  if (typeof rotasAoMudarSelecao === 'function') rotasAoMudarSelecao();
   $('contagem').textContent = `(${selecionados.length})`;
   $('sel-vazio').hidden = selecionados.length > 0;
   $('limpar').hidden = selecionados.length === 0;
@@ -699,6 +700,9 @@ selecionados = carregarSelecao();
 renderSelecionados();
 carregarUfs();
 carregarLoteInicial();
+
+// Rotas pelo Google (so na tela; os resultados nao sao guardados em lugar nenhum).
+rotasIniciar(() => selecionados);
 
 $('manual-fechar').addEventListener('click', manualFechar);
 // Quando os selos mudam (carregaram ou foram salvos), redesenha a selecao e a tabela do lote.

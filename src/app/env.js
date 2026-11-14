@@ -1,0 +1,48 @@
+/**
+ * Leitor minimo de .env (sem dependencias, Node 18+).
+ *
+ * - So aceita as chaves da lista fixa abaixo (nada de PORT, caminhos etc. vindos do .env).
+ * - NAO sobrescreve variaveis que ja existam no ambiente (o ambiente real tem prioridade; os testes usam isso).
+ * - Nunca devolve nem registra VALORES: so os nomes das chaves carregadas.
+ * - ENV_FILE (caminho absoluto) troca o arquivo; os testes apontam para um arquivo que nao existe.
+ * - O .env esta no .gitignore. Nunca commitar chave.
+ */
+
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const CHAVES_ACEITAS = Object.freeze(['GOOGLE_ROTAS_ATIVO', 'GOOGLE_MAPS_ROUTES_API_KEY']);
+const TAMANHO_MAXIMO_EM_BYTES = 16 * 1024;
+
+/**
+ * @param {{ arquivo?: string, env?: Record<string, string|undefined> }} [opcoes]
+ * @returns {string[]} nomes das chaves carregadas do arquivo (sem valores)
+ */
+export function carregarEnv({ arquivo, env = process.env } = {}) {
+  const caminho = arquivo ?? (env.ENV_FILE && path.isAbsolute(env.ENV_FILE) ? env.ENV_FILE : path.join(RAIZ, '.env'));
+  let texto;
+  try {
+    if (statSync(caminho).size > TAMANHO_MAXIMO_EM_BYTES) return [];
+    texto = readFileSync(caminho, 'utf8');
+  } catch {
+    return []; // sem .env: normal (recurso desligado por padrao)
+  }
+  const carregadas = [];
+  for (const linhaBruta of texto.replace(/^﻿/, '').split(/\r?\n/)) {
+    const linha = linhaBruta.trim();
+    if (!linha || linha.startsWith('#')) continue;
+    const m = /^([A-Z][A-Z0-9_]*)\s*=\s*(.*)$/.exec(linha);
+    if (!m || !CHAVES_ACEITAS.includes(m[1])) continue;
+    let valor = m[2].trim();
+    const entreAspas = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(valor); // "valor" ou 'valor', com comentario opcional depois
+    if (entreAspas) valor = entreAspas[2];
+    else valor = valor.replace(/\s+#.*$/, ''); // sem aspas: comentario no fim da linha
+    if (env[m[1]] === undefined) {
+      env[m[1]] = valor;
+      carregadas.push(m[1]);
+    }
+  }
+  return carregadas;
+}

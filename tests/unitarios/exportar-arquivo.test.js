@@ -85,7 +85,7 @@ test('o arquivo e um .xlsx valido: ZIP com as 7 abas, na ordem', async () => {
   const { arquivos } = folhas(buffer);
   assert.ok(arquivos['[Content_Types].xml'] && arquivos['xl/workbook.xml'] && arquivos['xl/styles.xml']);
   const abas = await readExcelFile(buffer);
-  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Transferegov ocorrências', 'Rotas (pendente)', 'Fontes e notas']);
+  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Transferegov ocorrências', 'Rotas', 'Fontes e notas']);
 });
 
 test('lido de volta, o conteudo bate com o que foi montado (linhas e valores)', async () => {
@@ -95,14 +95,14 @@ test('lido de volta, o conteudo bate com o que foi montado (linhas e valores)', 
   const por = Object.fromEntries(abas.map((a) => [a.sheet, a.data]));
 
   // numero de linhas = cabecalho + dados
-  for (const nome of ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Rotas (pendente)']) {
+  for (const nome of ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Rotas']) {
     assert.equal(por[nome].length, contagens[nome] + 1, `${nome}: numero de linhas`);
   }
   assert.equal(por.Resumo.length, 1 + 5);
   assert.equal(por['CAUC itens'].length, 1 + 28 * 3 + 2);
   assert.equal(por['Transferegov (manual)'].length, 1 + 5, 'uma linha por municipio');
   assert.equal(por['Transferegov ocorrências'].length, 1, 'sem conferencias registradas: so o cabecalho');
-  assert.equal(por['Rotas (pendente)'].length, 1 + 10);
+  assert.equal(por.Rotas.length, 1 + 5, 'uma linha por municipio');
 
   const cab = por.Resumo[0];
   const col = (t) => cab.indexOf(t);
@@ -147,9 +147,12 @@ test('sem conferencias registradas, o Transferegov volta "não conferido" e vazi
     assert.equal(linha[iSituacao], 'não conferido');
     for (const i of vazias) assert.equal(linha[i], null);
   }
-  const r = abas['Rotas (pendente)'];
-  const iValor = r[0].indexOf('Valor');
-  for (const linha of r.slice(1)) assert.equal(linha[iValor], null);
+  const r = abas.Rotas;
+  const iDistancia = r[0].indexOf('Distância rodoviária até a capital (km)');
+  assert.ok(iDistancia >= 0);
+  for (const linha of r.slice(1)) assert.equal(linha[iDistancia], null, 'nenhuma distancia do Google no arquivo');
+  const iCapital = r[0].indexOf('Capital de destino');
+  assert.equal(r.find((l) => l[0] === '2313302')[iCapital], 'Fortaleza');
 });
 
 test('XML: nao existe NENHUMA formula em nenhuma aba, nem quando o texto parece uma formula', async () => {

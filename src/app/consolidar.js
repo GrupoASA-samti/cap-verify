@@ -277,7 +277,9 @@ function blocoPendencias() {
       chave: 'rotas.distanciaCapital',
       rotulo: 'Distância e duração até a capital',
       status: 'pendente',
-      motivo: 'Ainda não implementado (etapa futura; provedor de rotas a definir).',
+      motivo:
+        'Disponível somente na tela, no painel "Rotas até a capital" (Google Maps), sob demanda e com limite mensal. ' +
+        'Os termos do Google não permitem guardar nem exportar o valor: ele não entra no lote nem no Excel.',
     }),
   ];
   return { id: 'pendencias', titulo: 'Pendências (sem fonte automatizada)', status: 'pendente', campos, detalhes: [] };

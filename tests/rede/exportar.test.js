@@ -75,7 +75,7 @@ test('lote real de 2 municipios, exportacao, download e leitura do arquivo', { t
   const exportacao = await resposta.json();
   assert.match(exportacao.arquivo, new RegExp(`^consulta-prefeituras_\\d{4}-\\d{2}-\\d{2}_\\d{6}_lote-${id}\\.xlsx$`));
   assert.ok(exportacao.bytes > 3000);
-  assert.deepEqual(Object.keys(exportacao.linhasPorAba).sort(), ['CAUC itens', 'Detalhes', 'Fontes e notas', 'Resumo', 'Rotas (pendente)', 'Transferegov (manual)', 'Transferegov ocorrências']);
+  assert.deepEqual(Object.keys(exportacao.linhasPorAba).sort(), ['CAUC itens', 'Detalhes', 'Fontes e notas', 'Resumo', 'Rotas', 'Transferegov (manual)', 'Transferegov ocorrências']);
 
   // 4) o arquivo foi gravado so na pasta de exportacao e a segunda exportacao NAO sobrescreve a primeira
   const segunda = await (await fetch(`${BASE}/api/lotes/${id}/exportar`, { method: 'POST', headers: json, body: '{}' })).json();
@@ -105,7 +105,9 @@ test('lote real de 2 municipios, exportacao, download e leitura do arquivo', { t
   assert.equal(boa[col('CAPAG — Status')], 'indisponível', 'Boa Esperanca do Norte ainda nao esta na planilha do CAPAG');
   assert.equal(boa[col('CAPAG — Classificação')], null);
   assert.equal(abas['CAUC itens'].length, 1 + 28 * 2);
-  assert.equal(abas['Rotas (pendente)'].length, 1 + 4);
+  assert.equal(abas.Rotas.length, 1 + 2, 'uma linha por municipio, sem nenhum valor do Google');
+  const iDistancia = abas.Rotas[0].indexOf('Distância rodoviária até a capital (km)');
+  assert.ok(abas.Rotas.slice(1).every((l) => l[iDistancia] === null));
   // Transferegov (manual): Taua tem a conferencia registrada acima; Boa Esperanca do Norte segue "nao conferido" e vazio.
   const t = abas['Transferegov (manual)'];
   assert.equal(t.length, 1 + 2);

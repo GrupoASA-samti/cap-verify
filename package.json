@@ -13,6 +13,7 @@
     "consultar:capag": "node exemplos/consultar-capag.js",
     "consultar:cauc": "node exemplos/consultar-cauc.js",
     "web": "node src/app/server.js",
+    "rotas:iniciar-contador": "node exemplos/inicializar-contador-rotas.js",
     "test": "node --test \"tests/unitarios/*.test.js\"",
     "test:rede": "node --test --test-concurrency=1 \"tests/rede/*.test.js\""
   },

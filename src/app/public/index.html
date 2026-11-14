@@ -64,6 +64,34 @@
       <div id="lote-detalhe"></div>
     </section>
 
+    <section class="painel painel-google" id="rotas-painel" aria-labelledby="t-rotas">
+      <div class="painel-topo">
+        <h2 id="t-rotas" tabindex="-1">Rotas até a capital</h2>
+        <span class="GMP-attribution" translate="no">Google Maps</span>
+      </div>
+      <p class="dica">Distância pela rota de carro entre a sede do município e a capital do estado, calculada pelo <span class="GMP-attribution" translate="no">Google Maps</span> sob demanda. <strong>Só aparece aqui:</strong> por restrição dos termos do Google, o valor não é salvo nem exportado para o Excel e some ao recarregar a página.</p>
+      <p id="rotas-aviso" class="aviso-guarda" role="status" hidden></p>
+      <p id="rotas-uso" class="estado" role="status" aria-live="polite"></p>
+      <div class="acoes">
+        <button type="button" id="rotas-consultar" disabled>Consultar rotas dos selecionados (0)</button>
+        <button type="button" id="rotas-cancelar" class="secundario" hidden>Cancelar</button>
+        <button type="button" id="rotas-limpar" class="secundario" hidden>Limpar resultados da tela</button>
+      </div>
+      <p id="rotas-estado" class="estado" role="status" aria-live="polite"></p>
+      <div class="rolagem">
+        <table id="rotas-tabela" hidden>
+          <thead><tr><th>Município</th><th>Capital</th><th>Distância de carro <span class="GMP-attribution" translate="no">Google Maps</span></th><th>Situação</th></tr></thead>
+          <tbody id="rotas-corpo"></tbody>
+        </table>
+      </div>
+      <ul class="dica lista-simples">
+        <li>O ponto de cada município é a sede da localidade segundo o IBGE (Localidades do Brasil 2022, SIRGAS 2000), <strong>não necessariamente o endereço da prefeitura</strong>.</li>
+        <li>A distância <strong>pode variar</strong> conforme a rota calculada pelo Google e ao longo do tempo. É a rota de carro, sem trânsito em tempo real.</li>
+        <li>Cada tentativa conta no limite mensal de 300 consultas (horário do Pacífico). Não há tentativas automáticas.</li>
+        <li>Esta aplicação inclui recursos e conteúdo do <span class="GMP-attribution" translate="no">Google Maps</span>. O uso é regido pelos <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer">Termos Adicionais do Google Maps/Google Earth</a> e pela <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidade do Google</a>.</li>
+      </ul>
+    </section>
+
     <section class="painel" id="manual-painel" aria-labelledby="t-manual">
       <div class="painel-topo">
         <h2 id="t-manual" tabindex="-1">Transferegov — conferência manual <span id="manual-municipio"></span></h2>
@@ -95,6 +123,7 @@
   </footer>
 
   <script src="/manual.js" defer></script>
+  <script src="/rotas.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

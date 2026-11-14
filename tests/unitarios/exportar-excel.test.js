@@ -19,7 +19,7 @@ const colunaDoResumo = (res, codigo, titulo) => {
 
 test('o arquivo tem as 7 abas combinadas, na ordem, com nomes validos para o Excel', async () => {
   const { abas } = await montar();
-  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Transferegov ocorrências', 'Rotas (pendente)', 'Fontes e notas']);
+  assert.deepEqual(abas.map((a) => a.sheet), ['Resumo', 'Detalhes', 'CAUC itens', 'Transferegov (manual)', 'Transferegov ocorrências', 'Rotas', 'Fontes e notas']);
   for (const { sheet } of abas) {
     assert.ok(sheet.length <= 31, `nome longo demais: ${sheet}`);
     assert.ok(!/[\[\]:*?/\\]/.test(sheet), `caracter proibido em: ${sheet}`);
@@ -68,7 +68,8 @@ test('Resumo: valores de Taua vindos de cada fonte, sem arredondar nem misturar'
   assert.equal(v('Transferegov (manual) — Ocorrências informadas (qtd.)'), null);
   assert.equal(v('Transferegov (manual) — Data da conferência'), null);
   assert.equal(v('Transferegov (manual) — Responsável'), null);
-  assert.equal(v('Rotas — Status'), 'pendente');
+  assert.equal(v('Rotas — Status'), 'não exportado: consulta disponível só na tela');
+  assert.equal(colunaDoResumo(res, '3550308', 'Rotas — Status')?.value, 'não se aplica (o município é a própria capital)');
   for (const fonte of ['IBGE', 'Siconfi', 'CAPAG', 'CAUC']) assert.equal(v(`${fonte} — Status`), 'ok');
 });
 
@@ -419,20 +420,44 @@ test('montarPlanilhas não altera os registros manuais recebidos e ignora "manua
   assert.equal(linhasDeDados(aba(abas, 'Transferegov (manual)')).length, 5);
 });
 
-test('Rotas (pendente): 2 linhas por municipio, tudo pendente e sem nenhum valor estimado', async () => {
+test('Rotas: 1 linha por municipio, SEM nenhum valor do Google (distancia sempre vazia), com a explicacao dos termos', async () => {
   const { abas } = await montar();
-  const a = aba(abas, 'Rotas (pendente)');
+  const a = aba(abas, 'Rotas');
   const linhas = linhasDeDados(a);
-  assert.equal(linhas.length, 5 * 2);
+  assert.equal(linhas.length, 5);
+  const v = (l, t) => celulaDe(a, l, t)?.value ?? null;
   for (const l of linhas) {
-    assert.equal(celulaDe(a, l, 'Status').value, 'pendente');
-    for (const t of ['Valor', 'Capital de destino', 'Provedor de rotas', 'Data do cálculo']) assert.equal(celulaDe(a, l, t), null, t);
-    assert.match(celulaDe(a, l, 'Motivo da pendência').value, /Ainda não implementado/);
+    assert.equal(celulaDe(a, l, 'Distância rodoviária até a capital (km)'), null, 'distancia sempre vazia (nunca zero)');
+    assert.match(v(l, 'Explicação'), /somente na tela/);
+    assert.match(v(l, 'Explicação'), /não permitem guardar nem exportar/);
+    assert.match(v(l, 'Explicação'), /vazia de propósito/);
   }
-  assert.deepEqual(
-    [...new Set(linhas.map((l) => celulaDe(a, l, 'Campo').value))].sort(),
-    ['Distância rodoviária até a capital do estado (km)', 'Duração do trajeto até a capital (minutos)']
-  );
+  const por = (codigo) => linhas.find((l) => v(l, 'Código IBGE') === codigo);
+  // Taua (CE) -> Fortaleza (capital do CE, lista fixa do IBGE)
+  assert.equal(v(por('2313302'), 'Capital de destino'), 'Fortaleza');
+  assert.equal(v(por('2313302'), 'Código IBGE da capital'), '2304400');
+  assert.equal(v(por('2313302'), 'Situação'), 'não exportado: consulta disponível só na tela');
+  assert.equal(v(por('5101837'), 'Capital de destino'), 'Cuiabá');
+  // Capitais: "nao se aplica", nunca zero km
+  assert.equal(v(por('2304400'), 'Situação'), 'não se aplica (o município é a própria capital)');
+  assert.equal(v(por('3550308'), 'Situação'), 'não se aplica (o município é a própria capital)');
+  // Nada numerico na aba (so texto): nenhum valor de distancia, duracao ou coordenada
+  for (const l of linhas) for (const c of l) if (c) assert.equal(typeof c.value, 'string');
+  const texto = a.data.flat().filter(Boolean).map((c) => String(c.value)).join('\n');
+  assert.doesNotMatch(texto, /\d+[.,]\d+ ?km|duração|-?\d+\.\d{4,}/i);
+});
+
+test('Excel nao tem nenhum caminho para valores do Google: o modulo nao importa o conector do Google e nenhum texto traz distancia de rota', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const arquivo of ['exportar-excel.js', 'lote.js', 'consolidar.js']) {
+    const fonte = await readFile(new URL(`../../src/app/${arquivo}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(fonte, /google-rotas|rotas-google|calcularDistancia|distanceMeters|distanciaKm/, arquivo);
+  }
+  const { abas } = await montar();
+  const a = aba(abas, 'Fontes e notas');
+  const texto = a.data.flat().filter(Boolean).map((c) => String(c.value)).join('\n');
+  assert.match(texto, /Os termos do Google Maps Platform não permitem guardar nem exportar esses valores/);
+  assert.match(texto, /não necessariamente o endereço da prefeitura/);
 });
 
 test('Fontes e notas: lote, contagens, fontes usadas e avisos', async () => {

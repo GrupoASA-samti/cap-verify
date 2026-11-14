@@ -28,6 +28,11 @@ import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, pastaDasExport
 import { readFileSync } from 'node:fs';
 import { criarArmazenamento } from './manual-armazenamento.js';
 import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
+import { carregarEnv } from './env.js';
+import { criarContador } from './rotas-contador.js';
+import { criarServicoRotasGoogle, ErroRotas, recursoLigado } from './rotas-google.js';
+import { calcularDistancia } from '../connectors/google-rotas/index.js';
+import { obterLocalidades } from '../connectors/localidades-ibge/index.js';
 
 const HOST = '127.0.0.1';
 const PORTA = Number(process.env.PORT) || 3000;
@@ -37,6 +42,7 @@ const ARQUIVOS_ESTATICOS = {
   '/': { arquivo: 'index.html', tipo: 'text/html; charset=utf-8' },
   '/app.js': { arquivo: 'app.js', tipo: 'text/javascript; charset=utf-8' },
   '/manual.js': { arquivo: 'manual.js', tipo: 'text/javascript; charset=utf-8' },
+  '/rotas.js': { arquivo: 'rotas.js', tipo: 'text/javascript; charset=utf-8' },
   '/estilo.css': { arquivo: 'estilo.css', tipo: 'text/css; charset=utf-8' },
 };
 
@@ -82,6 +88,23 @@ const TAMANHO_MAXIMO_DO_CORPO_MANUAL = 128 * 1024;
 // ---- Conferencia manual do Transferegov (etapa 5): dados locais, nada e consultado no Transferegov ----
 const armazenamentoManual = criarArmazenamento({ pasta: pastaDosDadosManuais() });
 const servicoManual = criarServicoManual({ armazenamento: armazenamentoManual, obterMunicipios, semPrefeitura: SEM_PREFEITURA });
+
+// ---- Rotas ate a capital pelo Google (etapa 6): DESLIGADO por padrao; resultado so na tela, sem guardar ----
+// A chave vem do .env (ou do ambiente), fica so na memoria do servico e e apagada de process.env.
+carregarEnv();
+const rotasGoogleLigado = recursoLigado(process.env.GOOGLE_ROTAS_ATIVO);
+const chaveDoGoogle = process.env.GOOGLE_MAPS_ROUTES_API_KEY;
+delete process.env.GOOGLE_MAPS_ROUTES_API_KEY;
+// CACHE_DIR (caminho absoluto) so serve para os testes nao tocarem em cache/ de verdade.
+const pastaDoCacheDeLocalidades = process.env.CACHE_DIR && path.isAbsolute(process.env.CACHE_DIR) ? process.env.CACHE_DIR : undefined;
+const servicoRotasGoogle = criarServicoRotasGoogle({
+  configuracao: { ativo: rotasGoogleLigado, chave: chaveDoGoogle },
+  contador: criarContador({ pasta: pastaDosDadosManuais() }),
+  obterLocalidades: () => obterLocalidades({ pastaDoCache: pastaDoCacheDeLocalidades }),
+  calcularDistancia,
+  obterMunicipios,
+  semPrefeitura: SEM_PREFEITURA,
+});
 
 let versaoDoApp = '';
 try {
@@ -154,6 +177,40 @@ async function tratarRotaManual(req, res, url) {
   }
 }
 
+/**
+ * Rotas /api/rotas-google (consulta TEMPORARIA ao Google; nada e guardado). Devolve true se tratou a requisicao.
+ *   GET  /estado                 situacao, limites e contador (nunca a chave)
+ *   POST /verificar-lote         { codigos }: recusa por inteiro se maior que o saldo (nao consulta nada)
+ *   POST /consulta/:codigo       uma consulta (conta ANTES de chamar o Google); o resultado vai so a quem pediu
+ * Tudo com Cache-Control: no-store (ja em CABECALHOS_DE_SEGURANCA). Nada aqui registra valores em log.
+ */
+async function tratarRotaGoogle(req, res, url) {
+  if (url.pathname !== '/api/rotas-google' && !url.pathname.startsWith('/api/rotas-google/')) return false;
+  try {
+    const partes = /^\/api\/rotas-google\/(estado|verificar-lote|consulta\/([^/]+))$/.exec(url.pathname);
+    if (!partes) return responderJson(res, 404, { erro: 'Não encontrado.' }), true;
+    if (partes[1] === 'estado') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return responderJson(res, 405, { erro: 'Método não permitido.' }), true;
+      responderJson(res, 200, await servicoRotasGoogle.estado());
+      return true;
+    }
+    if (req.method !== 'POST') return responderJson(res, 405, { erro: 'Método não permitido.' }), true;
+    if (!origemPermitida(req.headers.origin)) return responderJson(res, 403, { erro: 'Origem não permitida.' }), true;
+    const corpo = await lerCorpoJson(req, 4_000);
+    if (partes[1] === 'verificar-lote') {
+      responderJson(res, 200, await servicoRotasGoogle.verificarLote(corpo?.codigos));
+    } else {
+      responderJson(res, 200, await servicoRotasGoogle.consultar(decodeURIComponent(partes[2])));
+    }
+    return true;
+  } catch (erro) {
+    if (erro instanceof ErroRotas) return responderJson(res, erro.status, { erro: erro.message, codigo: erro.codigo, ...erro.extra }), true;
+    if (erro instanceof ErroDeLote) return responderJson(res, erro.status, { erro: erro.message }), true;
+    if (erro instanceof URIError) return responderJson(res, 400, { erro: 'Endereço inválido.' }), true;
+    throw erro;
+  }
+}
+
 const servidor = http.createServer(async (req, res) => {
   try {
     if (!hostPermitido(req.headers.host)) {
@@ -162,6 +219,7 @@ const servidor = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${HOST}:${PORTA}`);
 
     if (await tratarRotaManual(req, res, url)) return;
+    if (await tratarRotaGoogle(req, res, url)) return;
 
     // POST: criar, cancelar e exportar lotes (com Content-Type JSON e origem local).
     if (req.method === 'POST' && url.pathname.startsWith('/api/lotes')) {
@@ -317,6 +375,12 @@ servidor.on('error', (erro) => {
 servidor.listen(PORTA, HOST, () => {
   console.log(`Aplicação local em http://${HOST}:${PORTA} (somente este computador). Ctrl+C para encerrar.`);
   aquecerCache();
+  // Rotas pelo Google: so mensagens fixas (nunca chave, municipio ou valor).
+  servicoRotasGoogle.estado().then((e) => {
+    if (e.situacao === 'desligado') console.log('[rotas google] DESLIGADO (padrão). Nenhuma chamada ao Google será feita.');
+    else if (e.situacao === 'pronto') console.log(`[rotas google] ATIVO: limite mensal de ${e.limiteMensal} consultas (horário do Pacífico).`);
+    else console.warn(`[rotas google] ATIVO, mas BLOQUEADO (${e.situacao}). Nenhuma chamada será feita até resolver.`);
+  }).catch(() => console.warn('[rotas google] não foi possível ler o estado do contador.'));
   // Prepara os dados manuais (cria a pasta, confere o arquivo). Se estiver corrompido, o servidor continua de pe,
   // mas a conferencia manual fica bloqueada e a interface mostra o motivo (nada e sobrescrito).
   armazenamentoManual.iniciar().then(

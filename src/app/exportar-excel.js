@@ -26,6 +26,7 @@
  */
 
 import { ROTULOS_DOS_ESTADOS, LIMITES, dataLocalIso, diasEntre } from './manual-modelo.js';
+import { capitalDaUf, ehCapitalEstadual } from '../connectors/localidades-ibge/capitais.js';
 
 export const NOMES_DAS_ABAS = {
   resumo: 'Resumo',
@@ -33,7 +34,7 @@ export const NOMES_DAS_ABAS = {
   caucItens: 'CAUC itens',
   transferegov: 'Transferegov (manual)',
   transferegovOcorrencias: 'Transferegov ocorrências',
-  rotas: 'Rotas (pendente)',
+  rotas: 'Rotas',
   notas: 'Fontes e notas',
 };
 
@@ -278,7 +279,8 @@ const COLUNAS_DO_RESUMO = [
   { titulo: 'Transferegov (manual) — Data da conferência', largura: 16, celula: (c) => dataUtc(c.manual.dados?.dataConferencia) },
   { titulo: 'Transferegov (manual) — Responsável', largura: 22, celula: (c) => txt(c.manual.dados?.responsavel) },
   { titulo: 'Transferegov (manual) — Aviso', largura: 40, celula: (c) => txt(avisoDeConferenciaAntiga(c.manual), { wrap: true }) },
-  { titulo: 'Rotas — Status', largura: 14, celula: () => celulaDeStatus('pendente') },
+  // Rotas: so a situacao. Nenhuma distancia do Google e exportada (termos do Google); ela existe so na tela.
+  { titulo: 'Rotas — Status', largura: 38, celula: (c) => celulaDeStatus('pendente', situacaoDasRotas(c.item).texto) },
   { titulo: 'Fontes indisponíveis ou parciais', largura: 26, celula: (c) => txt(nomesDasFontesComProblema(c), { wrap: true }) },
 ];
 
@@ -554,42 +556,47 @@ function abaOcorrenciasDoTransferegov(lote, resultados, opcoes) {
   return aba(NOMES_DAS_ABAS.transferegovOcorrencias, COLUNAS_DAS_OCORRENCIAS_DO_TRANSFEREGOV, linhas, { stickyColumnsCount: 2 });
 }
 
-const CAMPOS_DE_ROTA = ['Distância rodoviária até a capital do estado (km)', 'Duração do trajeto até a capital (minutos)'];
-const MOTIVO_ROTAS = 'Ainda não implementado (etapa 6; provedor de rotas a definir). Nenhum valor foi estimado.';
+// ------------------------------------------------------------------- Rotas
+// A aba "Rotas" NAO tem nenhum valor do Google: os termos do Google Maps Platform nao permitem guardar nem exportar
+// distancias (Termos de Servico 3.2.3(a)/(b)). As distancias existem SO na tela da aplicacao ("Rotas ate a capital").
+// A aba traz apenas a capital de destino (lista fixa do IBGE) e a explicacao. A coluna de distancia fica sempre vazia.
+const EXPLICACAO_DAS_ROTAS =
+  'As distâncias até a capital são consultadas pelo Google Maps somente na tela da aplicação (painel "Rotas até a capital"). ' +
+  'Os termos do Google Maps Platform não permitem guardar nem exportar esses valores; esta coluna fica vazia de propósito.';
 
 const COLUNAS_DAS_ROTAS = [
   { titulo: 'Código IBGE', largura: 12 },
   { titulo: 'Município', largura: 26 },
   { titulo: 'UF', largura: 6 },
-  { titulo: 'Campo', largura: 52 },
-  { titulo: 'Status', largura: 14 },
-  { titulo: 'Valor', largura: 14 },
   { titulo: 'Capital de destino', largura: 22 },
-  { titulo: 'Provedor de rotas', largura: 22 },
-  { titulo: 'Data do cálculo', largura: 18 },
-  { titulo: 'Motivo da pendência', largura: 70 },
+  { titulo: 'Código IBGE da capital', largura: 14 },
+  { titulo: 'Situação', largura: 40 },
+  { titulo: 'Distância rodoviária até a capital (km)', largura: 18 },
+  { titulo: 'Explicação', largura: 90 },
 ];
 
-function abaRotas(lote, resultados) {
-  const linhas = [];
-  for (const item of lote.itens) {
-    const c = contextoDoMunicipio(item, resultados[item.codigoIbge]);
-    const motivo = c.campo('pendencias', 'rotas.distanciaCapital')?.motivo ?? MOTIVO_ROTAS;
-    for (const campo of CAMPOS_DE_ROTA) {
-      linhas.push([
-        txt(item.codigoIbge),
-        txt(item.nome),
-        txt(item.uf),
-        txt(campo, { wrap: true }),
-        celulaDeStatus('pendente'),
-        null,
-        null,
-        null,
-        null,
-        txt(motivo, { wrap: true }),
-      ]);
-    }
-  }
+/** Situacao textual das rotas de um municipio (sem nenhum valor do Google). */
+function situacaoDasRotas(item) {
+  const capital = capitalDaUf(item.uf);
+  if (!capital) return { capital: null, texto: 'sem capital estadual cadastrada para esta UF' };
+  if (ehCapitalEstadual(item.codigoIbge)) return { capital, texto: 'não se aplica (o município é a própria capital)' };
+  return { capital, texto: 'não exportado: consulta disponível só na tela' };
+}
+
+function abaRotas(lote) {
+  const linhas = lote.itens.map((item) => {
+    const { capital, texto } = situacaoDasRotas(item);
+    return [
+      txt(item.codigoIbge),
+      txt(item.nome),
+      txt(item.uf),
+      txt(capital?.nome),
+      txt(capital?.codigoIbge),
+      celulaDeStatus('pendente', texto),
+      null, // distancia: SEMPRE vazia (termos do Google)
+      txt(EXPLICACAO_DAS_ROTAS, { wrap: true }),
+    ];
+  });
   return aba(NOMES_DAS_ABAS.rotas, COLUNAS_DAS_ROTAS, linhas, { stickyColumnsCount: 2 });
 }
 
@@ -646,7 +653,7 @@ function abaNotas(lote, resultados, opcoes) {
     par('CAPAG', 'É a capacidade de pagamento. Não indica irregularidade nem inadimplência.'),
     par('Siconfi', 'DCL/RCL calculado (DCL ÷ RCL × 100) e DCL/RCL ajustada (linha oficial) são índices distintos e nunca se substituem.'),
     par('Transferegov', 'Nenhuma fonte aberta publica as ocorrências por município, e este aplicativo não consulta o Transferegov. As abas "Transferegov (manual)" e "Transferegov ocorrências" mostram só o que uma pessoa registrou à mão; sem registro, o município aparece como "não conferido" (isso não significa ausência de irregularidade). O CAUC não preenche essas abas.'),
-    par('Rotas', 'Ainda não implementadas (etapa 6). A aba "Rotas (pendente)" não contém valores.'),
+    par('Rotas', 'As distâncias até a capital são consultadas pelo Google Maps somente na tela da aplicação. Os termos do Google Maps Platform não permitem guardar nem exportar esses valores; por isso a aba "Rotas" não contém distância nem duração, só a capital de destino e esta explicação. Os pontos usados na consulta (sede e capital) vêm do IBGE, "Localidades do Brasil 2022", e a sede é o ponto da localidade, não necessariamente o endereço da prefeitura.'),
     par('Unidades sem prefeitura', 'Brasília (5300108) e Fernando de Noronha (2605459) não são consultadas.'),
     [null],
     secao('Conferência manual do Transferegov'),
@@ -692,7 +699,7 @@ export function montarPlanilhas(lote, resultados = {}, opcoes = {}) {
     abaCaucItens(lote, resultados),
     abaTransferegov(lote, resultados, opcoes),
     abaOcorrenciasDoTransferegov(lote, resultados, opcoes),
-    abaRotas(lote, resultados),
+    abaRotas(lote),
     abaNotas(lote, resultados, opcoes),
   ];
   const contagens = Object.fromEntries(abas.map((a) => [a.sheet, a.data.length - 1]));

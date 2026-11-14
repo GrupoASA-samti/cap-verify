@@ -1,0 +1,210 @@
+/**
+ * Consulta TEMPORARIA de distancia ate a capital pelo Google Maps (Routes API). So aparece na tela.
+ *
+ * REGRAS (decisoes do usuario, 09/11/2026; termos do Google conferidos em 06-09/11/2026):
+ *   - DESLIGADO por padrao. Liga so com GOOGLE_ROTAS_ATIVO=sim no .env, e o usuario so liga depois de
+ *     confirmar no console do Google a cota diaria de 60, a de 20 por minuto, a franquia disponivel e a
+ *     conta de faturamento. Este codigo nao liga nada sozinho.
+ *   - SEM ESTADO: nao ha cache, historico, arquivo, JSON, log, mapa de resultados nem nada em memoria alem
+ *     do instante da ultima chamada (para respeitar o ritmo). O resultado vai so ao navegador de quem pediu
+ *     e se perde ao recarregar a pagina. Nao entra no lote, nem em /api/lotes, nem no Excel.
+ *   - Limite mensal de 300 tentativas (Pacifico), contado e gravado ANTES de cada chamada, sem repeticao
+ *     automatica. Lote maior que o saldo e recusado por inteiro.
+ *   - Ritmo: no maximo 1 chamada a cada 3,2 s (a cota do Google e de 20 por minuto).
+ *   - A chave vive so aqui (no servidor); nunca e devolvida, nem registrada.
+ *   - Pontos: sede municipal e capital do IBGE (Localidades do Brasil 2022), sempre por CODIGO.
+ *
+ * Limitacoes que a tela mostra: o ponto e a sede da localidade (IBGE), nao necessariamente o endereco da
+ * prefeitura; a distancia pode variar conforme a rota que o Google calcular e ao longo do tempo; e a rota de
+ * carro sem transito em tempo real.
+ */
+
+import { ErroDeContador, LIMITE_MENSAL } from './rotas-contador.js';
+import { capitalDaUf, distanciaEmLinhaRetaEmMetros, FONTE as FONTE_DOS_PONTOS, DATUM } from '../connectors/localidades-ibge/index.js';
+
+export const COTA_DIARIA_DO_GOOGLE = 60;
+export const COTA_POR_MINUTO_DO_GOOGLE = 20;
+export const INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS = 3_200;
+export const MAXIMO_POR_LOTE = 30;
+export const PROVEDOR = 'Google Maps (Routes API)';
+export const CRITERIO = 'Rota de carro (DRIVE), sem trânsito em tempo real (TRAFFIC_UNAWARE)';
+const FATOR_MINIMO_SOBRE_LINHA_RETA = 0.95;
+
+export class ErroRotas extends Error {
+  constructor(status, codigo, mensagem, extra = {}) {
+    super(mensagem);
+    this.name = 'ErroRotas';
+    this.status = status;
+    this.codigo = codigo;
+    this.extra = extra;
+  }
+}
+
+/** true so para o texto "sim" (qualquer caixa). Qualquer outra coisa = desligado. */
+export const recursoLigado = (valor) => String(valor ?? '').trim().toLowerCase() === 'sim';
+
+/**
+ * @param {object} config
+ * @param {{ ativo: boolean, chave?: string }} config.configuracao
+ * @param {ReturnType<import('./rotas-contador.js').criarContador>} config.contador
+ * @param {() => Promise<object>} config.obterLocalidades
+ * @param {(p: object) => Promise<object>} config.calcularDistancia  conector do Google (UMA chamada por vez)
+ * @param {() => Promise<{ itens: Array<{ codigoIbge: string, nome: string, uf: string }> }>} config.obterMunicipios
+ * @param {Record<string, string>} [config.semPrefeitura]
+ */
+export function criarServicoRotasGoogle({
+  configuracao,
+  contador,
+  obterLocalidades,
+  calcularDistancia,
+  obterMunicipios,
+  semPrefeitura = {},
+  agora = () => new Date(),
+  esperar = (ms) => new Promise((r) => setTimeout(r, ms)),
+  intervaloMinimoMs = INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS,
+}) {
+  const { ativo } = configuracao;
+  const chave = configuracao.chave; // so aqui dentro; nunca sai
+  let ultimaChamadaEm = 0; // unico "estado": o instante da ultima chamada (ritmo)
+  let fila = Promise.resolve();
+  const serializar = (tarefa) => {
+    const r = fila.then(tarefa, tarefa);
+    fila = r.catch(() => {});
+    return r;
+  };
+
+  async function municipioValido(codigo) {
+    if (typeof codigo !== 'string' || !/^\d{7}$/.test(codigo)) throw new ErroRotas(400, 'CODIGO_INVALIDO', 'Código IBGE inválido (use 7 dígitos).');
+    if (Object.hasOwn(semPrefeitura, codigo)) throw new ErroRotas(400, 'SEM_PREFEITURA', `O código ${codigo} é uma unidade sem prefeitura.`);
+    let lista;
+    try {
+      lista = (await obterMunicipios()).itens;
+    } catch {
+      throw new ErroRotas(503, 'LISTA_INDISPONIVEL', 'A lista de municípios do IBGE está indisponível.');
+    }
+    const m = lista.find((x) => x.codigoIbge === codigo);
+    if (!m) throw new ErroRotas(404, 'NAO_ENCONTRADO', `O código ${codigo} não existe na lista de municípios do IBGE.`);
+    return m;
+  }
+
+  const exigirLigado = () => {
+    if (!ativo) throw new ErroRotas(403, 'DESLIGADO', 'A consulta de rotas pelo Google está desligada.');
+    if (typeof chave !== 'string' || chave.length < 10) throw new ErroRotas(503, 'SEM_CHAVE', 'A chave de API do Google não está configurada no servidor.');
+  };
+
+  const deContador = (erro) => {
+    if (!(erro instanceof ErroDeContador)) return erro;
+    return new ErroRotas(erro.codigo === 'LIMITE' ? 429 : 503, `CONTADOR_${erro.codigo}`, erro.message);
+  };
+
+  const base = (m, extra) => ({
+    codigoIbge: m.codigoIbge,
+    municipio: { nome: m.nome, uf: m.uf },
+    provedor: PROVEDOR,
+    criterio: CRITERIO,
+    ...extra,
+  });
+
+  return {
+    async estado() {
+      const contagem = await contador.estado();
+      let situacao = 'pronto';
+      if (!ativo) situacao = 'desligado';
+      else if (typeof chave !== 'string' || chave.length < 10) situacao = 'sem-chave';
+      else if (contagem.situacao !== 'ok') situacao = 'bloqueado';
+      else if (contagem.restantes === 0) situacao = 'limite-atingido';
+      return {
+        situacao,
+        ativo,
+        chaveConfigurada: typeof chave === 'string' && chave.length >= 10, // so verdadeiro/falso: nunca a chave
+        limiteMensal: LIMITE_MENSAL,
+        contador: contagem,
+        cotasDoGoogle: {
+          porDia: COTA_DIARIA_DO_GOOGLE,
+          porMinuto: COTA_POR_MINUTO_DO_GOOGLE,
+          nota: 'Configuradas por você no Google Cloud; o aplicativo não consegue conferi-las. O limite mensal do aplicativo não substitui essas cotas, nem elas o substituem.',
+        },
+        intervaloMinimoSegundos: intervaloMinimoMs / 1000,
+        maximoPorLote: MAXIMO_POR_LOTE,
+      };
+    },
+
+    /** Confere o lote ANTES de qualquer chamada: lote maior que o saldo e recusado por inteiro. */
+    async verificarLote(codigos) {
+      exigirLigado();
+      if (!Array.isArray(codigos) || codigos.length === 0) throw new ErroRotas(400, 'LOTE_VAZIO', 'Informe ao menos um município.');
+      const unicos = [...new Set(codigos)];
+      if (unicos.length > MAXIMO_POR_LOTE) throw new ErroRotas(400, 'LOTE_GRANDE', `No máximo ${MAXIMO_POR_LOTE} municípios por vez.`);
+      for (const c of unicos) await municipioValido(c);
+      const e = await contador.estado();
+      if (e.situacao !== 'ok') throw new ErroRotas(503, `CONTADOR_${e.codigo ?? 'BLOQUEADO'}`, e.motivo ?? 'O contador de consultas está indisponível.');
+      if (unicos.length > e.restantes) {
+        throw new ErroRotas(429, 'LOTE_MAIOR_QUE_O_SALDO', `O lote tem ${unicos.length} município(s), mas restam só ${e.restantes} consulta(s) neste mês (limite de ${e.limite}). O lote foi recusado por inteiro; nada foi consultado.`, { restantes: e.restantes, limite: e.limite, reinicioEm: e.reinicioEm });
+      }
+      return { ok: true, quantidade: unicos.length, restantes: e.restantes, limite: e.limite, reinicioEm: e.reinicioEm };
+    },
+
+    /** Uma consulta. Nunca guarda o resultado. */
+    consultar(codigo) {
+      return serializar(async () => {
+        exigirLigado(); // desligado por padrao: nada de E/S antes disto
+        const m = await municipioValido(codigo);
+
+        const capital = capitalDaUf(m.uf);
+        if (!capital) {
+          return base(m, { status: 'indisponivel', codigo: 'SEM_CAPITAL', motivo: 'Não há capital estadual cadastrada para esta UF.', contabilizada: false });
+        }
+        if (capital.codigoIbge === m.codigoIbge) {
+          return base(m, { status: 'nao_se_aplica', capital: { ...capital, uf: m.uf }, motivo: 'O município é a própria capital do estado: não há rota a calcular.', contabilizada: false });
+        }
+
+        let localidades;
+        try {
+          localidades = await obterLocalidades();
+        } catch {
+          return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'As coordenadas do IBGE (sede e capital) não estão disponíveis agora. Nenhuma consulta ao Google foi feita.', contabilizada: false });
+        }
+        const sede = localidades.sedes?.[m.codigoIbge];
+        const pontoDaCapital = localidades.capitais?.[m.uf];
+        if (!sede || !pontoDaCapital || sede.uf !== m.uf || pontoDaCapital.codigoIbge !== capital.codigoIbge) {
+          return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'O IBGE não tem um ponto seguro para a sede ou para a capital (pelo código). Nenhuma consulta ao Google foi feita.', contabilizada: false });
+        }
+
+        // Ritmo: respeita o intervalo minimo desde a ultima chamada (cota do Google: 20 por minuto).
+        const decorrido = agora().getTime() - ultimaChamadaEm;
+        if (ultimaChamadaEm > 0 && decorrido < intervaloMinimoMs) await esperar(intervaloMinimoMs - decorrido);
+
+        // CONTA ANTES DE CHAMAR. Se nao der para contar e gravar, NAO chama o Google.
+        let consumo;
+        try {
+          consumo = await contador.reservar(1);
+        } catch (erro) {
+          throw deContador(erro);
+        }
+
+        ultimaChamadaEm = agora().getTime();
+        const comum = { capital: { ...capital, uf: m.uf }, consultadoEm: agora().toISOString(), contabilizada: true, consumo: { contagem: consumo.contagem, restantes: consumo.restantes, limite: consumo.limite } };
+        let r;
+        try {
+          r = await calcularDistancia({ origem: sede, destino: pontoDaCapital, chave });
+        } catch {
+          // A tentativa ja foi contada. Mensagem generica: nada do erro (que poderia ter detalhes) e repassado.
+          return base(m, { ...comum, status: 'indisponivel', codigo: 'ERRO_INTERNO', motivo: 'Erro inesperado ao consultar o Google. A tentativa foi contada.' });
+        }
+        if (r.status !== 'ok') return base(m, { ...comum, status: 'indisponivel', codigo: r.codigo, motivo: r.motivo });
+
+        const linhaReta = distanciaEmLinhaRetaEmMetros(sede, pontoDaCapital);
+        if (r.distanciaMetros < linhaReta * FATOR_MINIMO_SOBRE_LINHA_RETA) {
+          return base(m, { ...comum, status: 'indisponivel', codigo: 'RESULTADO_IMPLAUSIVEL', motivo: 'O resultado do Google é menor que a distância em linha reta entre os pontos do IBGE e não foi usado.' });
+        }
+        return base(m, {
+          ...comum,
+          status: 'ok',
+          distanciaKm: Math.round(r.distanciaMetros / 100) / 10,
+          referencia: 'Cálculo do Google Maps na data da consulta; pontos do IBGE (Localidades do Brasil 2022).',
+          pontos: { fonte: FONTE_DOS_PONTOS, datum: DATUM, observacao: 'O ponto representa a sede da localidade segundo o IBGE, não necessariamente o endereço da prefeitura.' },
+        });
+      });
+    },
+  };
+}

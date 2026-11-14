@@ -12,7 +12,8 @@ situação, datas); população estimada (com ano); **dois indicadores financeir
 IBGE, distintos**: (A) "Transferências correntes (Percentual em relação às receitas
 correntes brutas realizadas)" e (B) "Percentual das receitas oriundas de fontes
 externas" (ambos **pendentes**, ver abaixo); nota CAPAG; % DCL/RCL; % despesa com
-pessoal; distância rodoviária (km e duração) até a capital estadual.
+pessoal; distância rodoviária até a capital estadual (**só na tela**, pelo Google Maps,
+**desligada por padrão**; nunca exportada para o Excel: ver etapa 6).
 
 Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
 `docs/regras-do-projeto.md` (regras trazidas da memória do claude.ai).
@@ -38,8 +39,13 @@ Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
 - **Nunca versionar** `.env`, chaves, `node_modules/`, arquivos temporários nem
   `backups/` (backups antigos), nem **`dados/`** (conferências manuais do
   Transferegov e cópias de recuperação: podem conter informação comercial).
+- **Google Maps (rotas): resultado só na tela.** Os termos do Google **proíbem guardar e exportar**
+  distâncias: nunca pôr valor do Google em cache, histórico, `dados/`, JSON, logs, `localStorage`,
+  resultado do lote nem Excel. **Nunca** criar chave, ligar o recurso ou fazer chamada real ao Google
+  (nem testar cotas) sem autorização expressa e separada do usuário. A chave fica só no servidor,
+  em `.env` (fora do Git), no cabeçalho `X-Goog-Api-Key`; nunca no navegador, em log ou URL.
 - **Backups:** ao concluir cada etapa, `backups/etapa-NN-nome/` (ou
-  `backups/estado-...`), sem segredos, sem `node_modules`, sem `.git`, **sem `dados/`**
+  `backups/estado-...`), sem segredos (**nem `.env`**), sem `node_modules`, sem `.git`, **sem `dados/`**
   (nunca copiar registros manuais para backups do projeto) e sem sobrescrever
   backups anteriores.
 
@@ -117,9 +123,8 @@ Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
 `src/app/public/`. `src/app/consolidar.js` chama os 4 conectores em paralelo e
 devolve **blocos separados** (IBGE, Siconfi, CAPAG, CAUC, pendências), cada um
 com status, fonte, referência e data de coleta. Detalhes: `docs/app-web-etapa-01.md`.
-Plano das próximas etapas (as 2, 3, 4 e 5 já foram feitas): 6
-distância até a capital; 7 histórico e mais testes; 8 publicação (opcional, só com
-login e HTTPS). **Trilha própria, fora dessa numeração: os 2 indicadores
+Plano das próximas etapas (as 2, 3, 4, 5 e 6 já foram feitas): 7
+histórico e mais testes; 8 publicação (opcional, só com login e HTTPS). **Trilha própria, fora dessa numeração: os 2 indicadores
 financeiros do IBGE (A e B)**, pendentes, sem ordem de início; só começam por
 ordem do usuário e a refatoração de conector exige autorização expressa.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
@@ -185,19 +190,41 @@ ordem do usuário e a refatoração de conector exige autorização expressa.
   (manual)" 1 linha por município + "Transferegov ocorrências"). **Não consulta o
   Transferegov; o CAUC não preenche esses dados; nenhum conector foi alterado e nenhuma
   dependência foi instalada.** Não foi aberto no Excel real: o usuário deve conferir.
+- **Etapa 6 (rotas até a capital pelo Google, só na tela) implementada em 09/11/2026**
+  (`docs/app-web-etapa-06.md`); **commit só após aprovação do usuário**; **DESLIGADA por padrão e
+  nenhuma chamada real ao Google foi feita** (validada com "Google falso"). **Só liga** depois
+  que o usuário confirmar, no Google Cloud, a cota diária de **60**, a de **20 por minuto**, a
+  franquia disponível (compartilhada entre projetos da mesma conta de faturamento) e a conta de
+  faturamento; **se não der para confirmar as cotas, parar antes de qualquer chamada real e avisar**.
+  Regras: limite do app de **300 consultas por mês, no horário do Pacífico**, contadas e gravadas
+  **antes** de cada chamada, **sem tentativas automáticas**, persistente
+  (`dados/rotas-google-contador.json`); o contador só é criado em zero na configuração inicial,
+  **com o recurso desligado** (`npm.cmd run rotas:iniciar-contador`); depois de ligado, contador
+  ausente/inválido/sem cópia válida **bloqueia** (nunca zera sozinho); lote maior que o saldo é
+  recusado por inteiro. Cota do Google **não substitui** o limite local e vice-versa; orçamento/alerta
+  **não bloqueiam** cobrança. Consulta com `TRAFFIC_UNAWARE` explícito e máscara
+  `routes.distanceMeters` (preço Essentials, US$ 5 por 1.000; 30 consultas fora da franquia = US$ 0,15;
+  10.000 gratuitas/mês). Pontos: sede e capital do IBGE (Localidades do Brasil 2022), **sempre por
+  código IBGE** (`src/connectors/localidades-ibge/`, leitor próprio de zip/shp/dbf, Node 18); o ponto é a
+  sede da localidade, **não necessariamente o endereço da prefeitura**. Atribuição "Google Maps"
+  (texto, `translate="no"`), sem mapa. A aba "Rotas" do Excel não tem valor do Google. `.env.example`
+  traz o modelo (sem valores). Nenhuma dependência instalada.
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.
-- Testes: `npm.cmd test` (unitários, sem rede, `node:test`; 185 em 07/11/2026) e
-  `npm.cmd run test:rede` (**com rede**, poucos municípios; 13 em 07/11/2026; rodar só
-  quando necessário). Testes que gravam conferências usam `DADOS_DIR` temporário: nunca
+- Testes: `npm.cmd test` (unitários, sem rede, `node:test`; 277 em 09/11/2026) e
+  `npm.cmd run test:rede` (**com rede**, poucos municípios; 27 em 09/11/2026; rodar só
+  quando necessário; **nenhum teste chama o Google**: o servidor roda com um pré-carregamento
+  que troca o `fetch` por um "Google falso"). Testes que gravam conferências usam `DADOS_DIR` temporário: nunca
   a `dados/` real. Importar `src/app/server.js` num teste **inicia o servidor**:
   não faça isso.
 
 ### Não implementado
-Conector automático do Transferegov (não há fonte aberta), rotas (OpenRouteService/OSRM
-a avaliar), banco de dados, agendador, edição em massa/importação de conferências
-manuais e login (o responsável é autodeclarado).
+Conector automático do Transferegov (não há fonte aberta), exportar rotas para o Excel
+(**proibido pelos termos do Google**), OSRM/OpenRouteService (descartados nesta etapa), banco de
+dados, agendador, edição em massa/importação de conferências manuais e login (o responsável é
+autodeclarado). **Não verificados:** resposta real do Google, SKU efetivamente cobrado, nome
+exato e bloqueio das cotas no console.
 
 ## Como rodar
 
@@ -208,5 +235,6 @@ node exemplos/consultar-indicadores-fiscais.js 2313302
 node exemplos/consultar-capag.js 2313302
 node exemplos/consultar-cauc.js 2313302
 npm.cmd run web         # aplicação local em http://127.0.0.1:3000
+npm.cmd run rotas:iniciar-contador   # configuração inicial do contador de rotas (recurso desligado)
 npm.cmd test            # testes unitários (sem rede)
 ```
