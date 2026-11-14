@@ -77,11 +77,16 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
 Ainda não implementados: conector automático do Transferegov (não há fonte aberta), banco de dados e
 agendador. A distância até a capital existe só na tela (e desligada até a sua confirmação).
 
-**Pendências registradas (nada implementado):** dois indicadores financeiros do IBGE,
-**distintos e não equivalentes até confirmação da definição, do período e da fonte de
-cada um**: (A) "Transferências correntes (Percentual em relação às receitas correntes
-brutas realizadas)" e (B) "Percentual das receitas oriundas de fontes externas". Veja
-[`docs/pendencias-indicadores-ibge.md`](docs/pendencias-indicadores-ibge.md).
+**Indicadores financeiros do IBGE (dois, distintos):**
+- **(A) implementado em 14/11/2026** — "Transferências correntes (Percentual em relação às receitas
+  correntes brutas realizadas)", **calculado** a partir dos componentes oficiais do IBGE para **2025**
+  (transferências correntes ÷ total das receitas correntes × 100; Tauá: 86,2 %). A API não serve o
+  percentual pronto para 2025. Sem dado de 2025, fica indisponível (nunca usa outro ano nem zero).
+  Aparece na consulta, na interface e no Excel, com rótulo, ano, componentes, fórmula, fonte, URL e
+  coleta. Veja [`docs/indicador-a-transferencias-correntes.md`](docs/indicador-a-transferencias-correntes.md).
+- **(B) pendente e independente** — "Percentual das receitas oriundas de fontes externas": a origem do
+  rótulo não foi localizada em fonte primária e nada o preenche com o valor do A. Veja
+  [`docs/pendencias-indicadores-ibge.md`](docs/pendencias-indicadores-ibge.md).
 
 ## Como rodar o que já existe
 

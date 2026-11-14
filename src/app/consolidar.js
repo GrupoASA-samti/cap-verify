@@ -26,6 +26,7 @@ import { buscarSituacaoCauc } from '../connectors/cauc/index.js';
 import { obterContextoCapag, obterContextoCauc } from './cache-fontes.js';
 
 const TEMPO_LIMITE_POR_FONTE_MS = 120_000;
+const ROTULO_OFICIAL_TRANSFERENCIAS = 'Transferências correntes (Percentual em relação às receitas correntes brutas realizadas)';
 
 const ORIGEM_DO_CACHE = {
   rede: 'baixado agora',
@@ -107,6 +108,51 @@ async function executar(id, titulo, funcao, adaptar) {
 }
 
 // ---------------------------------------------------------------- IBGE
+/**
+ * Indicador A (IBGE): o percentual CALCULADO e os dois componentes oficiais, em campos separados para
+ * que cada um carregue a sua referencia, fonte, URL e data de coleta. Valor ausente/invalido = indisponivel
+ * com o motivo (nunca zero, nunca o valor de outro ano). O indicador B nao aparece aqui: segue pendente.
+ */
+function camposDeTransferenciasCorrentes(t) {
+  if (!t || (t.status !== 'ok' && t.status !== 'indisponivel')) {
+    return [
+      campo({
+        chave: 'ibge.transferenciasCorrentes',
+        rotulo: ROTULO_OFICIAL_TRANSFERENCIAS,
+        status: 'pendente',
+        motivo: 'O conector do IBGE não devolveu o indicador.',
+      }),
+    ];
+  }
+  const ano = t.anoReferencia;
+  const detalheDoMotivo = t.motivo ?? 'Indicador não disponível.';
+  const componente = (chave, rotulo, comp) =>
+    campo({
+      chave,
+      rotulo,
+      valor: typeof comp?.valor === 'number' ? comp.valor : null,
+      unidade: 'R$',
+      status: typeof comp?.valor === 'number' ? 'ok' : 'indisponivel',
+      motivo: `Componente sem valor de ${ano ?? 'referência'}: ${detalheDoMotivo}`,
+      origem: t,
+      referencia: `${ano}; IBGE, Finanças públicas (pesquisa ${t.pesquisa}), indicador ${comp?.indicador}: ${comp?.rotulo}`,
+    });
+  return [
+    campo({
+      chave: 'ibge.transferenciasCorrentes',
+      rotulo: t.rotulo ?? ROTULO_OFICIAL_TRANSFERENCIAS,
+      valor: t.valor ?? null,
+      unidade: '%',
+      status: t.status === 'ok' ? 'ok' : 'indisponivel',
+      motivo: detalheDoMotivo,
+      origem: t,
+      referencia: ano ? `${ano}; calculado a partir dos componentes oficiais do IBGE (a API não fornece o percentual pronto para ${ano})` : null,
+    }),
+    componente('ibge.transferenciasCorrentes.numerador', 'Transferências correntes — numerador (R$)', t.componentes?.numerador),
+    componente('ibge.transferenciasCorrentes.denominador', 'Total das receitas correntes — denominador (R$)', t.componentes?.denominador),
+  ];
+}
+
 function adaptarIbge(r) {
   const campos = [
     campo({
@@ -119,15 +165,9 @@ function adaptarIbge(r) {
       origem: r.populacao,
       referencia: r.populacao ? `${r.populacao.ano} (data de referência ${r.populacao.dataReferencia})` : null,
     }),
-    campo({
-      chave: 'ibge.transferenciasCorrentes',
-      rotulo: '% de transferências correntes',
-      status: 'pendente',
-      motivo:
-        r.indicadores?.percentualTransferenciasCorrentes?.status ??
-        'aguardando confirmação da fonte e definição',
-    }),
+    ...camposDeTransferenciasCorrentes(r.indicadores?.percentualTransferenciasCorrentes),
   ];
+  const t = r.indicadores?.percentualTransferenciasCorrentes;
   return {
     id: 'ibge',
     titulo: 'IBGE',
@@ -138,6 +178,14 @@ function adaptarIbge(r) {
       { rotulo: 'UF', valor: r.municipio?.uf ? `${r.municipio.uf.sigla} (${r.municipio.uf.nome})` : null },
       { rotulo: 'Fonte do cadastro', valor: r.municipio?.fonte ?? null },
       { rotulo: 'Coleta do cadastro', valor: r.municipio?.dataColeta ?? null },
+      ...(t?.status === 'ok' || t?.status === 'indisponivel'
+        ? [
+            { rotulo: 'Transferências correntes — fórmula', valor: t.formula ?? null },
+            { rotulo: 'Transferências correntes — método', valor: t.metodo ?? null },
+            { rotulo: 'Transferências correntes — código do município na API do IBGE (6 dígitos)', valor: t.codigoNaApi ?? null },
+            { rotulo: 'Transferências correntes — rótulo do mesmo indicador na API do Panorama (só até 2024)', valor: t.rotuloNaApiDoPanorama ?? null },
+          ]
+        : []),
     ],
     municipio: r.municipio ? { codigoIbge: r.municipio.codigoIbge, nome: r.municipio.nome, uf: r.municipio.uf?.sigla } : null,
     bruto: r,

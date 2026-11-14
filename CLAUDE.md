@@ -11,7 +11,7 @@ Campos desejados: município e UF; irregularidades/inadimplências (quantidade,
 situação, datas); população estimada (com ano); **dois indicadores financeiros do
 IBGE, distintos**: (A) "Transferências correntes (Percentual em relação às receitas
 correntes brutas realizadas)" e (B) "Percentual das receitas oriundas de fontes
-externas" (ambos **pendentes**, ver abaixo); nota CAPAG; % DCL/RCL; % despesa com
+externas" (A **implementado, calculado**, 2025; B **pendente**; ver abaixo); nota CAPAG; % DCL/RCL; % despesa com
 pessoal; distância rodoviária até a capital estadual (**só na tela**, pelo Google Maps,
 **desligada por padrão**; nunca exportada para o Excel: ver etapa 6).
 
@@ -55,20 +55,25 @@ Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
 Localidades e população estimada. Tauá-CE, população 65.035 (2026, SIDRA
 6579, `variaveis/allxp`).
 
-**Pendências do IBGE — DOIS indicadores distintos** (registrados em 07/11/2026 a
-pedido do usuário; **nada implementado**; detalhes e checklist em
-`docs/pendencias-indicadores-ibge.md`):
-- **A.** "Transferências correntes (Percentual em relação às receitas correntes
-  brutas realizadas)", que o usuário diz aparecer hoje no IBGE Cidades. É o campo
-  reservado `percentualTransferenciasCorrentes` (status "aguardando confirmação da
-  fonte e definição").
-- **B.** "Percentual das receitas oriundas de fontes externas", que aparece em
-  "referências anteriores" (a localizar). **Ainda sem campo nem coluna.**
-- **Não tratar A e B como equivalentes** (nem calcular um do outro, nem preencher um
-  com o outro) sem confirmar, para **cada um**, o rótulo exato, a definição, o
-  período de referência e a fonte. Cada um terá campo, coluna, status, fonte e
-  referência próprios. Os rótulos acima são os informados pelo usuário e não foram
-  verificados.
+**Indicadores financeiros do IBGE — DOIS, distintos** (registrados em 07/11/2026;
+detalhes em `docs/pendencias-indicadores-ibge.md`):
+- **A. IMPLEMENTADO em 14/11/2026** (autorização expressa do usuário; **commit só após
+  aprovação**): "Transferências correntes (Percentual em relação às receitas correntes
+  brutas realizadas)", **CALCULADO** de dois componentes oficiais da API do IBGE para **2025**:
+  `transferências correntes brutas realizadas ÷ total das receitas correntes brutas realizadas × 100`
+  (pesquisa 21 "Finanças públicas", indicador 165612 ÷ indicador 28144; código municipal de
+  **6 dígitos**; origem Siconfi/Finbra). Tauá 2025: R$ 412.518.643,81 ÷ R$ 478.576.619,30 =
+  **86,2 %**. Conector `src/connectors/ibge/transferencias-correntes.js`. **A API não serve o
+  percentual pronto para 2025** (o indicador 60048 do Panorama vai só até 2024), por isso o campo
+  diz que é calculado. Sem componente, denominador ≤ 0, valor inválido ou município sem dado de
+  2025: `indisponivel` com motivo, **nunca outro ano e nunca zero**. Aparece no bloco IBGE (4
+  campos), na interface e no Excel (Resumo, Detalhes, Fontes e notas). Documento:
+  `docs/indicador-a-transferencias-correntes.md`.
+- **B. PENDENTE e independente:** "Percentual das receitas oriundas de fontes externas". **Sem
+  campo nem coluna.** Investigação de 14/11/2026: não existe como indicador nas pesquisas da API
+  do IBGE; a página atual chama o valor do A de "percentual de receitas externas" só no texto.
+  Origem do rótulo antigo **não localizada**. **Não preencher com o valor do A** nem calcular a
+  partir dele.
 
 ### Siconfi — conferido para Tauá (2026, 2º quadrimestre)
 - Despesa com pessoal: **38,02%** (sobre a RCL ajustada).
@@ -212,8 +217,8 @@ ordem do usuário e a refatoração de conector exige autorização expressa.
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.
-- Testes: `npm.cmd test` (unitários, sem rede, `node:test`; 277 em 09/11/2026) e
-  `npm.cmd run test:rede` (**com rede**, poucos municípios; 27 em 09/11/2026; rodar só
+- Testes: `npm.cmd test` (unitários, sem rede, `node:test`; 303 em 14/11/2026) e
+  `npm.cmd run test:rede` (**com rede**, poucos municípios; 30 em 14/11/2026; rodar só
   quando necessário; **nenhum teste chama o Google**: o servidor roda com um pré-carregamento
   que troca o `fetch` por um "Google falso"). Testes que gravam conferências usam `DADOS_DIR` temporário: nunca
   a `dados/` real. Importar `src/app/server.js` num teste **inicia o servidor**:

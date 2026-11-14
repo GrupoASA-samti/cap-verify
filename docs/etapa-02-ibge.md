@@ -22,7 +22,11 @@ rastreabilidade.
   nenhuma fórmula foi presumida em seu lugar. *(Atualização de 07/11/2026: este é o
   **item A** de **duas** pendências distintas do IBGE; o **item B**, "Percentual das
   receitas oriundas de fontes externas", foi registrado à parte e não é tratado como
-  equivalente. Ver `docs/pendencias-indicadores-ibge.md`.)* O registro consolidado
+  equivalente. Ver `docs/pendencias-indicadores-ibge.md`.)* *(**Atualização de 14/11/2026:** o
+  **item A foi implementado**, calculado a partir de componentes oficiais de 2025: ver
+  `docs/indicador-a-transferencias-correntes.md`. O texto e o JSON abaixo são o registro histórico da
+  etapa 2, quando o campo ainda estava pendente; o formato atual do campo é o descrito nesse documento.
+  O item B segue pendente.)* O registro consolidado
   (`consultarMunicipio`) inclui esse campo apenas com:
   ```json
   {

@@ -22,6 +22,18 @@ test('Taua (2313302): as quatro fontes respondem, em blocos separados e com refe
   assert.ok(Number.isInteger(campo('ibge', 'ibge.populacao').valor) && campo('ibge', 'ibge.populacao').valor > 1000);
   assert.match(campo('ibge', 'ibge.populacao').referencia, /^\d{4} /);
 
+  // IBGE, indicador A (calculado a partir dos componentes oficiais de 2025; Taua ~ 86,2% conferido em 14/11/2026)
+  const a = campo('ibge', 'ibge.transferenciasCorrentes');
+  assert.equal(a.status, 'ok', a.motivo);
+  assert.equal(a.rotulo, 'Transferências correntes (Percentual em relação às receitas correntes brutas realizadas)');
+  assert.ok(Math.abs(a.valor - 86.2) < 0.05, `A de Taua em 2025: ${a.valor}`);
+  assert.match(a.referencia, /^2025; calculado a partir dos componentes oficiais/);
+  assert.match(a.urlOrigem, /pesquisas\/21\/periodos\/2025\/indicadores\/165612\|28144\/resultados\/231330$/);
+  const numerador = campo('ibge', 'ibge.transferenciasCorrentes.numerador').valor;
+  const denominador = campo('ibge', 'ibge.transferenciasCorrentes.denominador').valor;
+  assert.ok(numerador > 0 && denominador > numerador);
+  assert.equal(Math.round((numerador / denominador) * 10000) / 100, a.valor);
+
   // Siconfi: tres valores numericos, cada um com a referencia do periodo
   for (const chave of ['siconfi.despesaPessoal', 'siconfi.dclRcl', 'siconfi.dclRclAjustada']) {
     assert.equal(typeof campo('siconfi', chave).valor, 'number', chave);

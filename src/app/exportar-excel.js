@@ -220,8 +220,12 @@ const COLUNAS_DO_RESUMO = [
   { titulo: 'IBGE — Status', largura: 14, celula: (c) => statusDaFonte(c, 'ibge') },
   { titulo: 'IBGE — População estimada (hab.)', largura: 16, celula: (c) => num(valorDoCampo(c, 'ibge', 'ibge.populacao'), '#,##0') },
   { titulo: 'IBGE — Referência da população', largura: 28, celula: (c) => txt(referenciaDoCampo(c, 'ibge', 'ibge.populacao')) },
-  // Sempre vazia: o indicador segue pendente de definicao (ver docs/etapa-02-ibge.md).
-  { titulo: 'IBGE — % transferências correntes (pendente de definição)', largura: 18, celula: () => null },
+  // Indicador A, CALCULADO a partir de dois componentes oficiais do IBGE (ver docs/pendencias-indicadores-ibge.md).
+  // Sem dado de 2025 = celula vazia (nunca zero, nunca o valor de outro ano). O indicador B nao tem coluna: segue pendente.
+  { titulo: 'IBGE — Transferências correntes (% das receitas correntes brutas realizadas) — calculado', largura: 24, celula: (c) => num(valorDoCampo(c, 'ibge', 'ibge.transferenciasCorrentes'), '0.00') },
+  { titulo: 'IBGE — Transferências correntes — referência', largura: 34, celula: (c) => txt(referenciaDoCampo(c, 'ibge', 'ibge.transferenciasCorrentes'), { wrap: true }) },
+  { titulo: 'IBGE — Transferências correntes — numerador (R$)', largura: 20, celula: (c) => num(valorDoCampo(c, 'ibge', 'ibge.transferenciasCorrentes.numerador'), '#,##0.00') },
+  { titulo: 'IBGE — Transferências correntes — denominador: total das receitas correntes (R$)', largura: 22, celula: (c) => num(valorDoCampo(c, 'ibge', 'ibge.transferenciasCorrentes.denominador'), '#,##0.00') },
 
   { titulo: 'Siconfi — Status', largura: 14, celula: (c) => statusDaFonte(c, 'siconfi') },
   { titulo: 'Siconfi — Despesa com pessoal (% da RCL ajustada)', largura: 18, celula: (c) => num(valorDoCampo(c, 'siconfi', 'siconfi.despesaPessoal'), '0.00') },
@@ -312,6 +316,7 @@ const COLUNAS_DOS_DETALHES = [
 function formatoDoValor(unidade) {
   if (unidade === '%') return '0.00';
   if (unidade === 'habitantes') return '#,##0';
+  if (unidade === 'R$') return '#,##0.00';
   return '0.########';
 }
 
@@ -612,6 +617,7 @@ function abaNotas(lote, resultados, opcoes) {
   const bruto = (id) => primeiro?.blocos?.find((b) => b.id === id)?.bruto ?? null;
   const capag = bruto('capag');
   const cauc = bruto('cauc');
+  const transferencias = bruto('ibge')?.indicadores?.percentualTransferenciasCorrentes ?? null;
   const arquivos = lote.arquivosNacionais ?? {};
   const conferencias = lote.itens.map((i) => conferenciaManual(opcoes, i.codigoIbge));
 
@@ -635,6 +641,16 @@ function abaNotas(lote, resultados, opcoes) {
     [null],
     secao('Fontes usadas (a referência de cada dado varia por município; veja as abas Detalhes e CAUC itens)'),
     par('IBGE — cadastro e população', 'IBGE: API de Localidades e tabela SIDRA 6579 (estimativas de população).'),
+    par(
+      'IBGE — Transferências correntes (indicador A)',
+      transferencias?.rotulo
+        ? `"${transferencias.rotulo}", ano ${transferencias.anoReferencia}. CALCULADO aqui (a API do IBGE não fornece o percentual pronto para ${transferencias.anoReferencia}): ${transferencias.formula}. ` +
+          `Numerador: IBGE, Finanças públicas (pesquisa ${transferencias.pesquisa}), indicador ${transferencias.componentes?.numerador?.indicador} "${transferencias.componentes?.numerador?.rotulo}". ` +
+          `Denominador: indicador ${transferencias.componentes?.denominador?.indicador} "${transferencias.componentes?.denominador?.rotulo}". ` +
+          'Origem dos dados: Siconfi/Finbra (Tesouro Nacional), repassados pelo IBGE. Sem dado do ano de referência, a célula fica vazia: não se usa o valor de outro ano. O código do município na API tem 6 dígitos; a URL exata de cada município está na aba Detalhes.'
+        : null
+    ),
+    par('IBGE — indicador B', '"Percentual das receitas oriundas de fontes externas" segue PENDENTE e independente do indicador A: não tem coluna nesta planilha e não é preenchido com o valor do A.'),
     par('Siconfi — RGF', 'Tesouro Nacional, Siconfi (RGF Anexos 01 e 02). O período (quadrimestre) pode variar entre municípios; cada campo traz o seu.'),
     par('CAPAG — recurso', capag?.nomeDoRecurso ?? null),
     par('CAPAG — referência do arquivo / ano-base', capag?.status === 'ok' ? `${capag.referenciaArquivo} / ${capag.exercicioOuAnoBase}` : null),

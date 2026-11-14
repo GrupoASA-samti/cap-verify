@@ -81,9 +81,10 @@ test('Resumo: fonte indisponivel fica com celulas VAZIAS (nunca zero) e as outra
   assert.equal(v('CAPAG — Classificação'), null);
   assert.equal(v('CAPAG — Referência do arquivo'), null);
   assert.equal(v('CAPAG — Ano-base'), null);
-  assert.equal(v('Fontes indisponíveis ou parciais'), 'CAPAG');
+  assert.equal(v('Fontes indisponíveis ou parciais'), 'IBGE (parcial); CAPAG', 'sem dado de 2025 do indicador A o IBGE fica parcial');
   assert.equal(v('CAUC — Status'), 'ok');
   assert.equal(v('IBGE — População estimada (hab.)'), 65035);
+  assert.equal(v('IBGE — Status'), 'parcial');
   // Sobral: o Siconfi caiu inteiro.
   const s = (t) => colunaDoResumo(res, '2312908', t)?.value ?? null;
   assert.equal(s('Siconfi — Status'), 'indisponível');
@@ -107,12 +108,41 @@ test('Resumo: municipio com erro e municipio cancelado aparecem com o status, se
   for (const fonte of ['IBGE', 'Siconfi', 'CAPAG', 'CAUC']) assert.equal(cancelado(`${fonte} — Status`), 'cancelado');
 });
 
-test('Resumo: a coluna de % de transferencias correntes fica sempre vazia (pendente de definicao)', async () => {
-  const { abas } = await montar();
-  const resumo = aba(abas, 'Resumo');
-  const i = cabecalho(resumo).findIndex((t) => t.startsWith('IBGE — % transferências correntes'));
-  assert.ok(i >= 0);
-  assert.ok(linhasDeDados(resumo).every((l) => l[i] === null));
+const COL_A = 'IBGE — Transferências correntes (% das receitas correntes brutas realizadas) — calculado';
+const COL_A_REF = 'IBGE — Transferências correntes — referência';
+const COL_A_NUM = 'IBGE — Transferências correntes — numerador (R$)';
+const COL_A_DEN = 'IBGE — Transferências correntes — denominador: total das receitas correntes (R$)';
+
+test('Resumo, indicador A: Taua 2025 = 86,2% calculado, com referencia, numerador e denominador; a coluna antiga "pendente" nao existe mais', async () => {
+  const res = await montar();
+  const resumo = aba(res.abas, 'Resumo');
+  const titulos = cabecalho(resumo);
+  for (const t of [COL_A, COL_A_REF, COL_A_NUM, COL_A_DEN]) assert.ok(titulos.includes(t), `falta a coluna: ${t}`);
+  assert.equal(titulos.some((t) => /pendente de definição/.test(t)), false);
+  assert.equal(titulos.some((t) => /fontes externas/i.test(t)), false, 'o indicador B segue sem coluna');
+  const v = (codigo, t) => colunaDoResumo(res, codigo, t)?.value ?? null;
+  assert.equal(v('2313302', COL_A), 86.2);
+  assert.equal(v('2313302', COL_A_NUM), 412518643.81);
+  assert.equal(v('2313302', COL_A_DEN), 478576619.3);
+  assert.match(v('2313302', COL_A_REF), /2025; calculado a partir dos componentes oficiais do IBGE/);
+  // O percentual e numerico (nao texto), com 2 casas e o numerador/denominador com separador de milhar.
+  const cel = (codigo, t) => colunaDoResumo(res, codigo, t);
+  assert.equal(cel('2313302', COL_A).type, Number);
+  assert.equal(cel('2313302', COL_A).format, '0.00');
+  assert.equal(cel('2313302', COL_A_NUM).format, '#,##0.00');
+});
+
+test('Resumo, indicador A: sem dado de 2025 a celula fica VAZIA (nunca zero, nunca o valor de 2024); erro e cancelado tambem', async () => {
+  const res = await montar();
+  const v = (codigo, t) => colunaDoResumo(res, codigo, t)?.value ?? null;
+  for (const t of [COL_A, COL_A_NUM, COL_A_DEN]) {
+    assert.equal(v('5101837', t), null, `Boa Esperanca: ${t}`);
+    assert.equal(v('3550308', t), null, `erro: ${t}`);
+    assert.equal(v('2304400', t), null, `cancelado: ${t}`);
+  }
+  assert.match(v('5101837', COL_A_REF), /^2025;/, 'a referencia mostra o ano pedido');
+  // Em Sobral (so o Siconfi caiu) o indicador A segue normal: uma fonte nao afeta a outra.
+  assert.equal(v('2312908', COL_A), 86.2);
 });
 
 test('Detalhes: uma linha por campo, com fonte, status, motivo, referencia, coleta e URL; sem valor quando nao ha status ok', async () => {
@@ -120,12 +150,12 @@ test('Detalhes: uma linha por campo, com fonte, status, motivo, referencia, cole
   const d = aba(abas, 'Detalhes');
   const linhas = linhasDeDados(d);
   const doMunicipio = (codigo) => linhas.filter((l) => celulaDe(d, l, 'Código IBGE').value === codigo);
-  assert.equal(doMunicipio('2313302').length, 11, 'IBGE 2 + Siconfi 3 + CAPAG 1 + CAUC 1 + pendencias 2 + conferencia manual 2');
-  assert.equal(doMunicipio('5101837').length, 11);
-  assert.equal(doMunicipio('2312908').length, 9, 'Siconfi inteiro vira UMA linha "(fonte inteira)"');
+  assert.equal(doMunicipio('2313302').length, 13, 'IBGE 4 (populacao, % transferencias, numerador, denominador) + Siconfi 3 + CAPAG 1 + CAUC 1 + pendencias 2 + conferencia manual 2');
+  assert.equal(doMunicipio('5101837').length, 13);
+  assert.equal(doMunicipio('2312908').length, 11, 'Siconfi inteiro vira UMA linha "(fonte inteira)"');
   assert.equal(doMunicipio('3550308').length, 3, '1 linha de erro + conferencia manual 2');
   assert.equal(doMunicipio('2304400').length, 3);
-  assert.equal(linhas.length, 37);
+  assert.equal(linhas.length, 43);
 
   const v = (l, t) => celulaDe(d, l, t)?.value ?? null;
   const campo = (codigo, rotulo) => doMunicipio(codigo).find((l) => v(l, 'Campo') === rotulo);
@@ -137,6 +167,31 @@ test('Detalhes: uma linha por campo, com fonte, status, motivo, referencia, cole
   assert.equal(v(pop, 'Referência'), '2026 (data de referência 01/07/2026)');
   assert.equal(v(pop, 'Coleta (UTC, ISO 8601)'), '2026-11-07T12:09:37.142Z');
   assert.equal(v(pop, 'URL de origem'), null, 'so URLs https entram; "http://" foi descartada');
+
+  // Indicador A: rotulo oficial, ano, metodo, fonte (com a formula), URL e coleta; mais numerador e denominador.
+  const rotuloA = 'Transferências correntes (Percentual em relação às receitas correntes brutas realizadas)';
+  const a = campo('2313302', rotuloA);
+  assert.equal(v(a, 'Valor'), 86.2);
+  assert.equal(v(a, 'Unidade'), '%');
+  assert.equal(v(a, 'Status'), 'ok');
+  assert.match(v(a, 'Referência'), /2025; calculado a partir dos componentes oficiais do IBGE/);
+  assert.match(v(a, 'Descrição da fonte'), /Finanças públicas \(pesquisa 21\).*transferências correntes brutas realizadas ÷ total das receitas correntes brutas realizadas × 100/);
+  assert.equal(v(a, 'Coleta (UTC, ISO 8601)'), '2026-11-07T12:09:37.142Z');
+  assert.match(v(a, 'URL de origem'), /^https:\/\/servicodados\.ibge\.gov\.br\/api\/v1\/pesquisas\/21\/periodos\/2025\/indicadores\/165612\|28144\/resultados\/231330$/);
+  const numerador = campo('2313302', 'Transferências correntes — numerador (R$)');
+  const denominador = campo('2313302', 'Total das receitas correntes — denominador (R$)');
+  assert.equal(v(numerador, 'Valor'), 412518643.81);
+  assert.equal(v(denominador, 'Valor'), 478576619.3);
+  assert.equal(v(numerador, 'Unidade'), 'R$');
+  assert.match(v(numerador, 'Referência'), /indicador 165612/);
+  assert.match(v(denominador, 'Referência'), /indicador 28144/);
+  assert.equal(celulaDe(d, numerador, 'Valor').format, '#,##0.00');
+  // Sem dado de 2025: indisponivel, valor vazio e o motivo explica que nao houve troca de ano.
+  const semDado = campo('5101837', rotuloA);
+  assert.equal(v(semDado, 'Status'), 'indisponível');
+  assert.equal(v(semDado, 'Valor'), null);
+  assert.match(v(semDado, 'Motivo (se indisponível ou pendente)'), /sem dado de 2025.*Não houve substituição por outro ano/);
+  assert.equal(v(campo('5101837', 'Transferências correntes — numerador (R$)'), 'Valor'), null);
 
   const capag = campo('2313302', 'Classificação CAPAG');
   assert.match(v(capag, 'URL de origem'), /^https:\/\//);
@@ -472,6 +527,17 @@ test('Fontes e notas: lote, contagens, fontes usadas e avisos', async () => {
     'queda de rede simulada no municipio',
   ]) assert.ok(texto.includes(trecho), `falta na aba de notas: ${trecho}`);
   const linhaDe = (rotulo) => a.data.find((l) => l[0]?.value === rotulo);
+  // Indicador A explicado (calculado, componentes, formula, ano) e indicador B pendente e independente.
+  const notaA = linhaDe('IBGE — Transferências correntes (indicador A)')[1].value;
+  for (const trecho of [
+    'Transferências correntes (Percentual em relação às receitas correntes brutas realizadas)', 'ano 2025', 'CALCULADO aqui',
+    'não fornece o percentual pronto para 2025', '÷ total das receitas correntes brutas realizadas × 100', 'indicador 165612', 'indicador 28144',
+    'Siconfi/Finbra (Tesouro Nacional)', 'não se usa o valor de outro ano', '6 dígitos',
+  ]) assert.ok(notaA.includes(trecho), `falta na nota do indicador A: ${trecho}`);
+  const notaB = linhaDe('IBGE — indicador B')[1].value;
+  assert.match(notaB, /Percentual das receitas oriundas de fontes externas/);
+  assert.match(notaB, /PENDENTE e independente do indicador A/);
+  assert.match(notaB, /não é preenchido com o valor do A/);
   assert.equal(linhaDe('Municípios no lote')[1].value, '5');
   assert.equal(linhaDe('Consultados com sucesso')[1].value, '3');
   assert.equal(linhaDe('Com erro')[1].value, '1');

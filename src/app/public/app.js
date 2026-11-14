@@ -31,9 +31,11 @@ function badge(status) {
 function formatarValor(c) {
   if (c.valor === null || c.valor === undefined) return '—';
   if (typeof c.valor === 'number') {
-    const digitos = c.unidade === '%' ? 2 : 0;
+    const digitos = c.unidade === '%' || c.unidade === 'R$' ? 2 : 0;
     const texto = c.valor.toLocaleString('pt-BR', { minimumFractionDigits: digitos, maximumFractionDigits: digitos });
-    return c.unidade === '%' ? `${texto}%` : c.unidade ? `${texto} ${c.unidade}` : texto;
+    if (c.unidade === '%') return `${texto}%`;
+    if (c.unidade === 'R$') return `R$ ${texto}`;
+    return c.unidade ? `${texto} ${c.unidade}` : texto;
   }
   return String(c.valor);
 }

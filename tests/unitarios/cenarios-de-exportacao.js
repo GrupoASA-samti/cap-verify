@@ -3,6 +3,7 @@
 // simuladas, entao tem exatamente o formato real. Nada aqui usa rede.
 import { criarConsultor } from '../../src/app/consolidar.js';
 import { ITENS_DO_EXTRATO, grupoDoItem } from '../../src/connectors/cauc/itens.js';
+import { buscarTransferenciasCorrentes } from '../../src/connectors/ibge/transferencias-correntes.js';
 
 const COLETA = '2026-11-07T12:09:37.142Z';
 
@@ -37,14 +38,34 @@ function caucFalso() {
   };
 }
 
-function dependenciasDe({ nome = 'Tauá', uf = 'CE', ibge = true, siconfi = true, capag = true, cauc = true, textoDoMotivo } = {}) {
+/**
+ * Indicador A no formato REAL do conector (a funcao verdadeira roda com um fetch falso, sem rede).
+ * `transferencias`: true = valores de Taua em 2025 (412.518.643,81 / 478.576.619,30 = 86,2%); false = a API
+ * nao tem os componentes de 2025 para o municipio.
+ */
+export async function transferenciasFalsas(codigo, transferencias = true) {
+  const fetchFalso = async () => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      transferencias
+        ? [
+            { id: 28144, res: [{ localidade: String(codigo).slice(0, 6), res: { 2025: '478576619.3' }, notas: { 2025: null } }] },
+            { id: 165612, res: [{ localidade: String(codigo).slice(0, 6), res: { 2025: '412518643.81' }, notas: { 2025: null } }] },
+          ]
+        : [],
+  });
+  return buscarTransferenciasCorrentes(codigo, { fetch: fetchFalso, agora: () => new Date(COLETA) });
+}
+
+function dependenciasDe({ nome = 'Tauá', uf = 'CE', ibge = true, siconfi = true, capag = true, cauc = true, transferencias = true, textoDoMotivo } = {}) {
   return {
     consultarMunicipio: async (codigo) => {
       if (!ibge) throw new Error(textoDoMotivo ?? 'IBGE fora do ar');
       return {
         municipio: { codigoIbge: codigo, nome, uf: { sigla: uf, nome: uf }, fonte: 'IBGE', dataColeta: COLETA },
         populacao: { valor: 65035, ano: 2026, dataReferencia: '01/07/2026', fonte: 'IBGE - SIDRA, tabela 6579', dataColeta: COLETA, urlOrigem: 'http://exemplo.test/sem-https' },
-        indicadores: { percentualTransferenciasCorrentes: { status: 'aguardando confirmação da fonte e definição' } },
+        indicadores: { percentualTransferenciasCorrentes: await transferenciasFalsas(codigo, transferencias) },
       };
     },
     consultarIndicadoresFiscais: async () => {
@@ -92,7 +113,7 @@ const itemDoLote = (codigoIbge, nome, uf, estado, extras = {}) => ({
 export async function cenarioBase() {
   const resultados = {
     2313302: await resultadoFalso('2313302'),
-    5101837: await resultadoFalso('5101837', { nome: 'Boa Esperança do Norte', uf: 'MT', capag: false }),
+    5101837: await resultadoFalso('5101837', { nome: 'Boa Esperança do Norte', uf: 'MT', capag: false, transferencias: false }),
     2312908: await resultadoFalso('2312908', { nome: 'Sobral', uf: 'CE', siconfi: false, textoDoMotivo: undefined }),
   };
   const lote = {

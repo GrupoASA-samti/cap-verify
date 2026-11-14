@@ -1,10 +1,18 @@
 # Pendências: dois indicadores financeiros do IBGE (indicadores distintos)
 
-## Status: **registrados em 07/11/2026, a pedido do usuário. Nada foi implementado.**
+## Status
 
-Nenhuma fonte foi inspecionada ao registrar estas pendências. Os rótulos abaixo são
-**os que o usuário informou** e **não foram verificados por mim** no IBGE Cidades nem em
-outra fonte. Nenhum conector foi alterado.
+- **Item A: IMPLEMENTADO em 14/11/2026** (calculado a partir dos componentes oficiais do IBGE para 2025,
+  por autorização expressa do usuário). Detalhes, fórmula, evidências e validação em
+  [`docs/indicador-a-transferencias-correntes.md`](indicador-a-transferencias-correntes.md). Tauá 2025: 86,2 %.
+- **Item B: continua PENDENTE e independente.** Investigação de 14/11/2026: o rótulo "Percentual das receitas
+  oriundas de fontes externas" **não existe como indicador** nas 94 pesquisas da API do IBGE; a página atual do
+  IBGE Cidades chama o valor do A de "percentual de receitas externas" só no texto descritivo. A origem do rótulo
+  antigo **não foi localizada em fonte primária**. Nada o preenche e ele não tem campo nem coluna.
+
+*(Histórico: os dois itens foram registrados em 07/11/2026, a pedido do usuário, sem nenhuma fonte inspecionada;
+os rótulos abaixo são os que o usuário informou. O texto abaixo é o registro original e vale, para o item B, até
+nova ordem.)*
 
 ## Regra principal
 

@@ -40,7 +40,7 @@ um município sozinho se exporta como um lote de 1.
 ### O arquivo (6 abas)
 | Aba | Conteúdo |
 |---|---|
-| **Resumo** | Uma linha por município (inclui os com erro e os cancelados). Colunas agrupadas por fonte, cada uma com o **seu status**: IBGE (população, referência, `% transferências correntes` sempre vazia, pendente de definição); Siconfi (despesa com pessoal, DCL/RCL calculado, DCL/RCL ajustada, e o período de cada um); CAPAG (classificação, referência do arquivo, ano-base); CAUC (data da pesquisa e contagens: com validade, `!`, desabilitados, validade já passada); Transferegov e Rotas: só o status "pendente"; e a lista de fontes indisponíveis. |
+| **Resumo** | Uma linha por município (inclui os com erro e os cancelados). Colunas agrupadas por fonte, cada uma com o **seu status**: IBGE (população, referência, `% transferências correntes` sempre vazia, pendente de definição na etapa 4; **desde 14/11/2026** são 4 colunas do indicador A calculado, ver `docs/indicador-a-transferencias-correntes.md`); Siconfi (despesa com pessoal, DCL/RCL calculado, DCL/RCL ajustada, e o período de cada um); CAPAG (classificação, referência do arquivo, ano-base); CAUC (data da pesquisa e contagens: com validade, `!`, desabilitados, validade já passada); Transferegov e Rotas: só o status "pendente"; e a lista de fontes indisponíveis. |
 | **Detalhes** | Formato longo, uma linha por campo e por município: fonte, campo, valor, unidade, **status**, **motivo**, **referência**, descrição da fonte, **coleta (UTC, ISO 8601)** e **URL de origem** (só `https`). Uma fonte que falhou inteira vira a linha "(fonte inteira)" com o motivo. |
 | **CAUC itens** | Um município × um item (28 por município): grupo, requisito, **valor original**, tipo de valor, data de validade (data de verdade), validade já passada, data da pesquisa, atualização do arquivo, coleta e URL. Sem dados do CAUC: uma linha com o motivo, sem itens inventados. **Não conclui "regular/irregular".** |
 | **Transferegov (manual)** | 3 linhas por município (quantidade, situação, datas). Status **"pendente — conferência manual"**, motivo e como conferir. As colunas "valor informado", "fonte do dado manual", "data da conferência", "responsável" e "observações" saem **vazias e destacadas em amarelo**. **O CAUC não preenche nada aqui.** |
@@ -163,7 +163,8 @@ Etapa 5: campos manuais (irregularidades do Transferegov) dentro da aplicação,
 origem, data e responsável; reaproveita o formato da aba "Transferegov (manual)".
 
 **Trilha à parte (pendente, sem ordem de início):** os dois indicadores financeiros
-do IBGE, distintos, registrados em `docs/pendencias-indicadores-ibge.md`. A coluna
-"IBGE — % transferências correntes (pendente de definição)" do Resumo corresponde só
-ao **item A**; quando o **item B** ("Percentual das receitas oriundas de fontes
+do IBGE, distintos, registrados em `docs/pendencias-indicadores-ibge.md`. *(Atualização de
+14/11/2026: o **item A** foi implementado e a coluna "IBGE — % transferências correntes (pendente de
+definição)" do Resumo foi substituída por 4 colunas calculadas; ver
+`docs/indicador-a-transferencias-correntes.md`.)* Quando o **item B** ("Percentual das receitas oriundas de fontes
 externas") for confirmado, ele terá **coluna própria** no Excel, sem reaproveitar essa.
