@@ -76,8 +76,16 @@ detalhes em `docs/pendencias-indicadores-ibge.md`):
 - **B. PENDENTE e independente:** "Percentual das receitas oriundas de fontes externas". **Sem
   campo nem coluna.** Investigação de 14/11/2026: não existe como indicador nas pesquisas da API
   do IBGE; a página atual chama o valor do A de "percentual de receitas externas" só no texto.
-  Origem do rótulo antigo **não localizada**. **Não preencher com o valor do A** nem calcular a
-  partir dele.
+  Origem do rótulo antigo **não localizada em fonte primária**. **Não preencher com o valor do A** nem
+  calcular a partir dele. **Investigação de 16/11/2026:** o rótulo aparece associado a **2015** e à
+  citação do **BSPN 2015** só em **reprodução secundária** (não é evidência primária do Tesouro); a
+  planilha oficial "Planilhas BSPN 2017 - Série 2013-2017" (recurso CKAN
+  `b04f98b8-ca44-4652-a693-56c90dbcee30`, SHA-256
+  `ae9b5380146fac00b030a7d916163ba6f66120a48cec6ffc643740cf1f0d84e8`)
+  foi inspecionada e traz **só dados agregados por esfera**: sem o B, sem fórmula, sem memória de
+  cálculo, sem linha de Tauá. As planilhas individualizadas do BSPN 2015 **não foram localizadas**. Para
+  retomar: localizar "Indicadores Municipais – Parte 1 e 2" ou outra fonte primária com fórmula e dados
+  municipais (`docs/pendencias-indicadores-ibge.md`). O arquivo baixado fica fora do projeto e dos backups.
 
 ### Siconfi — conferido para Tauá (2026, 2º quadrimestre)
 - Despesa com pessoal: **38,02%** (sobre a RCL ajustada).

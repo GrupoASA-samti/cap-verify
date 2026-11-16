@@ -84,8 +84,11 @@ agendador. A distância até a capital existe só na tela (e desligada até a su
   percentual pronto para 2025. Sem dado de 2025, fica indisponível (nunca usa outro ano nem zero).
   Aparece na consulta, na interface e no Excel, com rótulo, ano, componentes, fórmula, fonte, URL e
   coleta. Veja [`docs/indicador-a-transferencias-correntes.md`](docs/indicador-a-transferencias-correntes.md).
-- **(B) pendente e independente** — "Percentual das receitas oriundas de fontes externas": a origem do
-  rótulo não foi localizada em fonte primária e nada o preenche com o valor do A. Veja
+- **(B) pendente e independente** — "Percentual das receitas oriundas de fontes externas": o rótulo aparece
+  associado a 2015 e ao BSPN 2015 só em reprodução secundária; a planilha oficial do Tesouro inspecionada
+  (16/11/2026) tem só dados agregados por esfera, sem o B, fórmula nem Tauá, e as planilhas individualizadas
+  do BSPN 2015 não foram localizadas. Nada o preenche com o valor do A. Para retomar: localizar
+  "Indicadores Municipais – Parte 1 e 2" ou outra fonte primária. Veja
   [`docs/pendencias-indicadores-ibge.md`](docs/pendencias-indicadores-ibge.md).
 
 ## Como rodar o que já existe
