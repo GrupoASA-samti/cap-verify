@@ -2,7 +2,7 @@
 
 ## Status: implementado em 14/11/2026 (autorizado explicitamente pelo usuário) — **calculado**, ano de referência **2025**
 
-Aguarda aprovação do usuário para o commit. **Não** houve push. O **indicador B** continua **pendente e independente** (ver o fim deste arquivo).
+**Commit e envio concluídos:** o código, os testes e a documentação do indicador A foram aprovados pelo usuário e entraram no commit local **`bc55696`** (14/11/2026), enviado ao repositório privado `GrupoASA-samti/cap-verify` junto com os commits das etapas 5 (`da8b894`) e 6 (`d5a9b19`); o GitHub recebeu o mesmo hash da `main` local. A planilha do indicador A foi **conferida visualmente no Excel pelo usuário em 14/11/2026** (ver "Validação"). O **indicador B** continua **pendente e independente** (ver o fim deste arquivo).
 
 ## O que é e como é obtido
 
@@ -58,11 +58,11 @@ Aguarda aprovação do usuário para o commit. **Não** houve push. O **indicado
 - `npm.cmd test`: **303** passando (eram 277): 26 testes novos entre o conector (cálculo, ausência, valores inválidos, ambiguidade, erros de API, sem troca de ano), o consolidador e o Excel.
 - `npm.cmd run test:rede`: **30** passando (eram 27): Tauá 2025 ≈ 86,2 %, Epitaciolândia (1200252, sem o numerador de 2025) como indisponível, e a fórmula contra o indicador publicado em 2024 (19 municípios da amostra). Só a API pública do IBGE; **nada do Google**.
 - Interface conferida no navegador do app com Tauá (valores, referências, fonte, URL, rótulos); Excel real gerado e relido (`read-excel-file`): Tauá 86,2 / R$ 412.518.643,81 / R$ 478.576.619,30; Epitaciolândia com células vazias e motivo.
+- **Excel conferido visualmente pelo usuário (confirmação informada em 14/11/2026):** o usuário abriu o arquivo exportado no Excel de verdade e confirmou as **4 colunas novas do Resumo** (percentual calculado, referência, numerador e denominador) e os **dados do indicador A na aba Detalhes** (percentual, numerador e denominador, com status, motivo, referência, fonte, URL e coleta). **Este registro vem da confirmação do usuário:** o assistente não abre o Excel e não registrou qual arquivo foi aberto nem os valores vistos; a conferência feita por código (releitura com `read-excel-file`) está na linha anterior.
 - `npm audit`: **0**. Nenhuma dependência instalada. CAPAG, CAUC, Siconfi e o conector do Google **não foram alterados**.
 
 ## Não verificado / atenção
 
-- O arquivo `.xlsx` **não foi aberto no Excel de verdade** (só relido pela biblioteca): conferir as 4 colunas novas do Resumo.
 - **Valores suspeitos na fonte**: Epitaciolândia (1200252) tem, no IBGE, total de receitas correntes de **R$ 132,01** em 2025 e nenhum valor de transferências. O aplicativo mostra o que a fonte informa e deixa o percentual indisponível; não corrige a fonte.
 - A página do IBGE Cidades mostra 2025, mas a API do Panorama (60048) só até 2024: a série pronta e a calculada podem divergir por revisões do IBGE. Não se compara 2025 com o indicador pronto porque ele não existe para 2025.
 - O IBGE pode revisar os componentes; o valor de Tauá foi conferido em 14/11/2026.

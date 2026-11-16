@@ -57,8 +57,12 @@ Localidades e população estimada. Tauá-CE, população 65.035 (2026, SIDRA
 
 **Indicadores financeiros do IBGE — DOIS, distintos** (registrados em 07/11/2026;
 detalhes em `docs/pendencias-indicadores-ibge.md`):
-- **A. IMPLEMENTADO em 14/11/2026** (autorização expressa do usuário; **commit só após
-  aprovação**): "Transferências correntes (Percentual em relação às receitas correntes
+- **A. IMPLEMENTADO em 14/11/2026** (autorização expressa do usuário; commit `bc55696`, já
+  enviado ao repositório privado). **A planilha do indicador A foi conferida visualmente no
+  Excel pelo usuário em 14/11/2026** (4 colunas novas do Resumo e dados do indicador A em
+  Detalhes; é confirmação do usuário, não conferência do assistente). Isso vale **só para a
+  planilha do indicador A**: não registra como conferidos os arquivos de outras etapas.
+  "Transferências correntes (Percentual em relação às receitas correntes
   brutas realizadas)", **CALCULADO** de dois componentes oficiais da API do IBGE para **2025**:
   `transferências correntes brutas realizadas ÷ total das receitas correntes brutas realizadas × 100`
   (pesquisa 21 "Finanças públicas", indicador 165612 ÷ indicador 28144; código municipal de
