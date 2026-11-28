@@ -2,10 +2,14 @@
 
 ## Status: implementado e validado com um "Google falso" em 09/11/2026 — **DESLIGADO por padrão**
 
-- **Nenhuma chamada real ao Google foi feita.** Nenhuma chave foi criada. Nenhuma cota do Google foi testada.
+- Na implementação (09/11/2026) nenhuma chamada real ao Google tinha sido feita. **Atualização:** em **14/11/2026** houve **uma
+  consulta real autorizada pelo usuário**, de **Tauá-CE (2313302) a Fortaleza-CE**, com resultado de **343,5 km** (**uma chamada**;
+  contador local em 1 de 300 no mês 2026-11). O resultado ficou só na tela. A chave usada foi criada pelo usuário. O custo dessa
+  chamada **não foi conferido no faturamento**: não se afirma que foi zero. Nenhuma cota do Google foi testada.
 - O recurso **só será ligado depois que você confirmar** a cota diária, a cota por minuto, a franquia disponível e a
   conta de faturamento (checklist abaixo). Este código não liga nada sozinho.
-- **Aguardando aprovação do usuário para o commit.** Não houve push.
+- **Commit e envio concluídos:** a etapa 6 foi aprovada pelo usuário, entrou no commit **`d5a9b19`** (14/11/2026) e foi enviada ao
+  GitHub (está na `main` remota).
 
 ## Decisões aprovadas (09/11/2026)
 
@@ -13,7 +17,7 @@
 |---|---|
 | Provedor | **Google Maps Routes API**, resultado **só na tela** |
 | Limite do aplicativo | **300 consultas por mês**, no horário do Pacífico (`America/Los_Angeles`) |
-| Cota rígida no Google Cloud | **60 por dia e 20 por minuto** (configuradas por você; o app não consegue conferi-las) |
+| Cota rígida no Google Cloud | **100 por dia e 100 por minuto** (configuradas por você; o app não consegue conferi-las). *Atualizado em 28/11/2026; antes eram 60 por dia e 20 por minuto.* As cotas são do **projeto do Google da empresa**, compartilhadas por todos os computadores dela (que usam a mesma chave da empresa); **não se separam por computador nem por chave**. O limite de 300 por mês é **de cada computador**, e a cota diária do projeto pode bloquear mesmo com saldo mensal (ver "Instalações independentes, cotas e ritmo") |
 | O que conta | **Toda tentativa**, contada e gravada em disco **antes** da chamada; **sem tentativas automáticas** |
 | Persistência | O contador permanece após reiniciar o servidor |
 | Criação do contador | Em zero **somente na configuração inicial, com o recurso desligado**. Depois de ligado, contador ausente, inválido ou sem cópia válida **bloqueia** as chamadas; nunca reinicia em zero sozinho |
@@ -61,10 +65,10 @@ Fontes: [Termos de Serviço](https://cloud.google.com/maps-platform/terms) ·
 
 Se qualquer item **não puder ser confirmado**, **não ligue** e avise. O assistente não faz chamadas reais sem sua autorização separada.
 
-1. **Cota diária de 60:** console → Google Maps Platform/APIs e serviços → **Cotas** → Routes API → a linha de **Compute Routes** por dia
-   → definir **60**. **Anote o nome exato** exibido. (A documentação pública só lista o padrão de 3.000 por minuto; o nome da cota diária
+1. **Cota diária de 100** (era 60 até 28/11/2026): console → Google Maps Platform/APIs e serviços → **Cotas** → Routes API → a linha de **Compute Routes** por dia
+   → definir **100**. **Anote o nome exato** exibido. (A documentação pública só lista o padrão de 3.000 por minuto; o nome da cota diária
    **não foi confirmado** por falta de acesso ao console. Se não houver linha diária editável, **pare**.)
-2. **Cota por minuto de 20** para a mesma API.
+2. **Cota por minuto de 100** para a mesma API (era 20 até 28/11/2026).
 3. **Que as cotas realmente bloqueiam:** o texto oficial diz que ao atingir a cota "your service stops responding". **Não foi testado.**
    Um teste controlado (baixar a cota para um valor mínimo e fazer poucas chamadas reais) **só será feito com sua autorização expressa
    e com a chave criada por você**.
@@ -92,7 +96,8 @@ npm.cmd run rotas:iniciar-contador
 - `GET /api/rotas-google/estado` · `POST /api/rotas-google/verificar-lote` · `POST /api/rotas-google/consulta/:codigo`
   (JSON, origem local, `Cache-Control: no-store`). **Nenhuma rota guarda o resultado.**
 - **Servidor sem estado** (`src/app/rotas-google.js`): valida o código, pega a sede e a capital **por código IBGE**, espera o ritmo
-  (**≥ 3,2 s entre chamadas**, para respeitar 20 por minuto), **reserva a tentativa no contador (gravada em disco)**, faz **uma** chamada
+  (**≥ 3,2 s entre chamadas por computador, provisório**, 18,75 por minuto; com 10 computadores ativos no projeto da empresa isso pode
+  exceder a cota compartilhada de 100 por minuto: ver "Instalações independentes, cotas e ritmo"), **reserva a tentativa no contador (gravada em disco)**, faz **uma** chamada
   e devolve o resultado só a quem pediu. O único "estado" é o instante da última chamada (ritmo).
 - **Conector do Google** (`src/connectors/google-rotas/`): uma chamada, chave **só no cabeçalho** `X-Goog-Api-Key`, motivos de erro
   **fixos** (nunca o texto do Google), resposta sem distância ou implausível vira "indisponível" (**nunca zero**), 15 s de limite,
@@ -107,6 +112,64 @@ npm.cmd run rotas:iniciar-contador
 - **Navegador** (`src/app/public/rotas.js`): painel separado "Rotas até a capital" com a atribuição "Google Maps"; confirmação antes de
   consultar; resultados só em uma estrutura da página (`resultadosRotas`), **nenhum armazenamento** do navegador; "Limpar resultados da tela".
 - **Chave:** lida do `.env`/ambiente, mantida só na memória do serviço e **apagada de `process.env`**; nunca devolvida, nem em log, URL ou arquivo.
+
+## Instalações independentes, cotas e ritmo (decisão do usuário em 28/11/2026)
+
+**Nenhum comportamento mudou:** só textos, comentários e testes foram alinhados a esta decisão. O intervalo no código continua
+**3,2 s** (`INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS`), agora marcado como **provisório**.
+
+### Uma instalação por computador, sem servidor central
+
+- O aplicativo é **instalado independentemente em cada computador** (`127.0.0.1`). **Não há servidor central.**
+- São **locais a cada instalação**: `dados/` (conferências manuais e seu histórico), `exportacoes/`, o lote/fila de consultas, o cache
+  e o **contador de 300 consultas por mês**. **Não há fila, histórico nem dados compartilhados pela empresa**: uma instalação não vê o
+  que a outra registrou.
+- **Limite local:** 300 por mês **por instalação**. Uma empresa com **dez instalações** pode chegar, pelo limite local, a **até 3.000
+  consultas no mês**. Nenhum contador enxerga os outros.
+- **Sem login, a identidade do operador não é verificada**: o "responsável" da conferência é autodeclarado em cada instalação.
+- **Sem cópia externa, uma falha no computador** (disco, roubo, formatação) **pode perder os dados daquela instalação.** As cópias
+  locais de recuperação **continuam como estão** (50 das conferências em `dados/copias/` e 20 do contador): protegem contra corrupção
+  acidental, **não** contra a perda do computador. A cópia externa fica a cargo de cada empresa.
+
+### Chave e projeto do Google de cada empresa
+
+- **Cada empresa cliente usa o próprio projeto e a própria conta de faturamento do Google Cloud.** **Todas as instalações daquela
+  empresa usam a mesma chave de API da empresa**, configurada no `.env` de cada computador dela.
+- **O instalador nunca inclui a chave de teste nem qualquer chave da nossa conta.** Instalação nova começa **desligada**
+  (`GOOGLE_ROTAS_ATIVO=nao`, como no `.env.example`).
+- **As cotas do Google são do projeto da empresa, compartilhadas por todos os computadores dela.** Elas **não se separam por
+  computador nem por chave** (mesmo que alguém criasse outra chave no mesmo projeto, as cotas continuariam as mesmas). Cada computador
+  continua **independente** só no que é local: dados, fila e contador de 300 por mês. (A franquia gratuita é agregada ainda acima,
+  **por conta de faturamento**: ver "Custo".)
+- **A cota diária do projeto pode bloquear chamadas mesmo quando um computador ainda tem saldo mensal.** O contador local de um
+  computador pode mostrar, por exemplo, 250 consultas restantes no mês, e mesmo assim o Google recusar a chamada porque o projeto da
+  empresa já usou as **100 do dia** (somando todos os computadores). Dez instalações somam até 3.000 por mês no limite local, mas o
+  projeto atende no máximo **100 por dia**: quatro lotes de 30 no mesmo dia já passam disso.
+- Quando a cota do Google é atingida, o Google recusa a chamada. **Como o aplicativo conta a tentativa antes de chamar, a tentativa
+  recusada também gasta o contador local** daquele computador, sem repetição automática, e o município aparece como "indisponível".
+
+### Ritmo: intervalo PROVISÓRIO de 3,2 s (o novo valor fica para uma etapa separada)
+
+- **Hoje (provisório):** 1 chamada a cada **3,2 s por computador** = 60 ÷ 3,2 = **18,75 por minuto**. O código não foi alterado.
+- Uma versão anterior deste texto (e do código e dos testes) presumia **5 computadores** (5 × 18,75 ≈ 94 por minuto, abaixo da cota).
+  **Com 10 instalações ativas ao mesmo tempo no projeto da empresa**, 10 × 18,75 = **187,5 por minuto**, o que **pode exceder a cota
+  compartilhada de 100 por minuto**. O excedente seria recusado pelo Google e ainda gastaria o contador local de cada computador.
+- **O novo intervalo será decidido numa etapa separada**, com autorização expressa, testes e documentação. Para essa decisão, as opções
+  calculadas com a premissa de **até 10 instalações ativas** e meta de usar **no máximo 80 % da cota por minuto** (sugestão de
+  28/11/2026: 7,5 s; **nada escolhido**):
+
+| Intervalo por computador | Por minuto (1 computador) | 10 computadores juntos | Margem sob 100/min | Lote de 30 leva |
+|---|---|---|---|---|
+| 3,2 s (provisório, atual) | 18,75 | 187,5 | **pode exceder** | cerca de 1 min 36 s |
+| 6,0 s | 10 | 100 | nenhuma | 3 min |
+| 7,5 s | 8 | 80 | 20 % | 3 min 45 s |
+| 10 s | 6 | 60 | 40 % | 5 min |
+
+- **Regra geral**: intervalo mínimo (s) ≥ 60 × computadores ativos ÷ (0,8 × cota por minuto do projeto). Se o número de computadores
+  ou a cota do cliente mudar, a conta muda (fase de configuração por cliente, `docs/kit-lgpd-produto.md`, Fase 9).
+- O ritmo **não protege a cota diária**: com qualquer intervalo, a cota de 100 por dia do projeto continua sendo o limite que acaba
+  primeiro.
+- O teste unitário de constantes agora só confere que o intervalo continua **3,2 s** (provisório) e cita o risco com 10 computadores.
 
 ## Pontos do IBGE e limitações (documentadas na tela e no Excel)
 
@@ -143,9 +206,9 @@ A aba **"Rotas"** (antes "Rotas (pendente)") tem **uma linha por município**: c
 
 ## Não feito / não verificado
 
-- **Nenhuma chamada real ao Google.** Resposta real, preço cobrado e SKU efetivo **não foram verificados** (conferir o SKU no relatório de
-  faturamento após as primeiras chamadas reais).
-- **Nome exato da cota diária e bloqueio efetivo** das cotas de 60/dia e 20/min: **não confirmados** (exigem o console).
+- **Uma única chamada real** até aqui (14/11/2026, autorizada: Tauá → Fortaleza, 343,5 km). **Preço cobrado e SKU efetivo não foram
+  verificados** no relatório de faturamento, e não se afirma custo zero (conferir lá o SKU "Compute Routes Essentials" e o valor).
+- **Nome exato da cota diária e bloqueio efetivo** das cotas de 100/dia e 100/min (antes 60/dia e 20/min): **não confirmados** (exigem o console).
 - **Franquia livre de outros projetos:** não verificável pelo app.
 - O significado e a precisão do ponto do IBGE seguem **não documentados** nas fontes lidas.
 - Captura de tela da interface não foi possível (janela sem renderizar); a validação foi por leitura do DOM.

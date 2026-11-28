@@ -67,10 +67,12 @@ const erroDe = (p) => p.then(() => null, (e) => e);
 const contagemNoDisco = async (pasta) => JSON.parse(await readFile(path.join(pasta, NOME_DO_ARQUIVO), 'utf8')).contagem;
 
 // --------------------------------------------------------------- constantes
-test('constantes decididas pelo usuario: cota do Google 60/dia e 20/min; ritmo >= 3 s; lote de ate 30', () => {
-  assert.equal(COTA_DIARIA_DO_GOOGLE, 60);
-  assert.equal(COTA_POR_MINUTO_DO_GOOGLE, 20);
-  assert.ok(INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS >= 60_000 / COTA_POR_MINUTO_DO_GOOGLE, 'o ritmo respeita 20 por minuto');
+test('constantes decididas pelo usuario: cota do Google 100/dia e 100/min do projeto (28/11/2026); ritmo provisorio de 3,2 s; lote de ate 30', () => {
+  assert.equal(COTA_DIARIA_DO_GOOGLE, 100);
+  assert.equal(COTA_POR_MINUTO_DO_GOOGLE, 100);
+  // PROVISORIO por computador: 18,75/min. As cotas sao compartilhadas pelo projeto da empresa; com 10 computadores
+  // ao mesmo tempo (187,5/min) a cota de 100/min pode ser excedida. O novo valor e decidido numa etapa separada.
+  assert.equal(INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS, 3_200, 'intervalo provisorio nao muda sem decisao do usuario');
   assert.equal(MAXIMO_POR_LOTE, 30);
 });
 
@@ -300,7 +302,7 @@ test('verificarLote com contador bloqueado: 503 (nao libera)', async () => {
 });
 
 // -------------------------------------------------------- ritmo e concorrencia
-test('ritmo: duas consultas seguidas esperam o intervalo minimo (cota de 20 por minuto)', async () => {
+test('ritmo: duas consultas seguidas esperam o intervalo minimo (3,2 s por computador)', async () => {
   const esperas = [];
   const relogio = { t: new Date('2026-11-09T12:00:00Z') };
   const { servico } = await criar({ relogio, esperar: async (ms) => { esperas.push(ms); relogio.t = new Date(relogio.t.getTime() + ms); } });
@@ -326,8 +328,8 @@ test('estado(): mostra limites e cotas do Google, e NUNCA a chave', async () => 
   assert.equal(e.situacao, 'pronto');
   assert.equal(e.limiteMensal, 300);
   assert.equal(e.chaveConfigurada, true);
-  assert.deepEqual([e.cotasDoGoogle.porDia, e.cotasDoGoogle.porMinuto], [60, 20]);
-  assert.match(e.cotasDoGoogle.nota, /não substitui essas cotas, nem elas o substituem/);
+  assert.deepEqual([e.cotasDoGoogle.porDia, e.cotasDoGoogle.porMinuto], [100, 100]);
+  assert.match(e.cotasDoGoogle.nota, /projeto do Google da empresa.*não se separam por computador nem por chave.*deste computador.*cota diária do projeto pode bloquear.*Um não substitui o outro/);
   assert.equal(e.contador.restantes, 300);
   assert.equal(JSON.stringify(e).includes(CHAVE_FALSA), false);
 });

@@ -3,14 +3,22 @@
  *
  * REGRAS (decisoes do usuario, 09/11/2026; termos do Google conferidos em 06-09/11/2026):
  *   - DESLIGADO por padrao. Liga so com GOOGLE_ROTAS_ATIVO=sim no .env, e o usuario so liga depois de
- *     confirmar no console do Google a cota diaria de 60, a de 20 por minuto, a franquia disponivel e a
- *     conta de faturamento. Este codigo nao liga nada sozinho.
+ *     confirmar no console do Google a cota diaria (100) e a por minuto (100), a franquia disponivel e a
+ *     conta de faturamento. (Cotas informadas pelo usuario em 28/11/2026; antes eram 60 por dia e 20 por minuto.) Este codigo nao liga nada sozinho.
  *   - SEM ESTADO: nao ha cache, historico, arquivo, JSON, log, mapa de resultados nem nada em memoria alem
  *     do instante da ultima chamada (para respeitar o ritmo). O resultado vai so ao navegador de quem pediu
  *     e se perde ao recarregar a pagina. Nao entra no lote, nem em /api/lotes, nem no Excel.
  *   - Limite mensal de 300 tentativas (Pacifico), contado e gravado ANTES de cada chamada, sem repeticao
  *     automatica. Lote maior que o saldo e recusado por inteiro.
- *   - Ritmo: no maximo 1 chamada a cada 3,2 s (a cota do Google e de 20 por minuto).
+ *   - Cada empresa usa o PROPRIO projeto e conta de faturamento do Google; todos os computadores dela usam a
+ *     MESMA chave da empresa. As cotas (100/dia e 100/min) sao do PROJETO, compartilhadas por todos esses
+ *     computadores: nao se separam por computador nem por chave. Cada computador e independente (dados, fila e
+ *     contador local de 300/mes proprios).
+ *   - Ritmo PROVISORIO: no maximo 1 chamada a cada 3,2 s POR COMPUTADOR (18,75 por minuto). Com 10 computadores
+ *     em lote ao mesmo tempo isso soma 187,5/min e PODE EXCEDER a cota compartilhada de 100/min; o novo
+ *     intervalo sera decidido numa etapa separada (docs/app-web-etapa-06.md).
+ *   - A cota DIARIA do projeto (100) pode bloquear chamadas mesmo quando este computador ainda tem saldo no
+ *     limite mensal local; a tentativa recusada pelo Google ja foi contada aqui (conta antes de chamar).
  *   - A chave vive so aqui (no servidor); nunca e devolvida, nem registrada.
  *   - Pontos: sede municipal e capital do IBGE (Localidades do Brasil 2022), sempre por CODIGO.
  *
@@ -22,8 +30,13 @@
 import { ErroDeContador, LIMITE_MENSAL } from './rotas-contador.js';
 import { capitalDaUf, distanciaEmLinhaRetaEmMetros, FONTE as FONTE_DOS_PONTOS, DATUM } from '../connectors/localidades-ibge/index.js';
 
-export const COTA_DIARIA_DO_GOOGLE = 60;
-export const COTA_POR_MINUTO_DO_GOOGLE = 20;
+// Cotas configuradas pelo usuario no Google Cloud (informadas em 28/11/2026). Sao do PROJETO do Google da
+// empresa, compartilhadas por todos os computadores dela (nao se separam por computador nem por chave).
+// So aparecem na tela: o aplicativo nao consegue conferi-las.
+export const COTA_DIARIA_DO_GOOGLE = 100;
+export const COTA_POR_MINUTO_DO_GOOGLE = 100;
+// PROVISORIO (por computador): com 10 computadores pode exceder a cota compartilhada por minuto. Novo valor
+// so em etapa separada, com autorizacao.
 export const INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS = 3_200;
 export const MAXIMO_POR_LOTE = 30;
 export const PROVEDOR = 'Google Maps (Routes API)';
@@ -122,7 +135,7 @@ export function criarServicoRotasGoogle({
         cotasDoGoogle: {
           porDia: COTA_DIARIA_DO_GOOGLE,
           porMinuto: COTA_POR_MINUTO_DO_GOOGLE,
-          nota: 'Configuradas por você no Google Cloud; o aplicativo não consegue conferi-las. O limite mensal do aplicativo não substitui essas cotas, nem elas o substituem.',
+          nota: 'Configuradas por você no Google Cloud; o aplicativo não consegue conferi-las. São do projeto do Google da empresa e compartilhadas por todos os computadores dela: não se separam por computador nem por chave. O limite mensal do aplicativo é deste computador; a cota diária do projeto pode bloquear consultas mesmo com saldo mensal aqui. Um não substitui o outro.',
         },
         intervaloMinimoSegundos: intervaloMinimoMs / 1000,
         maximoPorLote: MAXIMO_POR_LOTE,
@@ -170,7 +183,8 @@ export function criarServicoRotasGoogle({
           return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'O IBGE não tem um ponto seguro para a sede ou para a capital (pelo código). Nenhuma consulta ao Google foi feita.', contabilizada: false });
         }
 
-        // Ritmo: respeita o intervalo minimo desde a ultima chamada (cota do Google: 20 por minuto).
+        // Ritmo PROVISORIO: intervalo minimo desde a ultima chamada (18,75 por minuto neste computador; a cota por minuto do
+        // Google e compartilhada pelo projeto da empresa e pode ser excedida com muitos computadores ao mesmo tempo).
         const decorrido = agora().getTime() - ultimaChamadaEm;
         if (ultimaChamadaEm > 0 && decorrido < intervaloMinimoMs) await esperar(intervaloMinimoMs - decorrido);
 

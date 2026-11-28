@@ -104,7 +104,7 @@ test('DESLIGADO por padrao: estado "desligado", consulta e lote recusados (403),
   assert.equal(e.situacao, 'desligado');
   assert.equal(e.ativo, false);
   assert.equal(e.limiteMensal, 300);
-  assert.deepEqual([e.cotasDoGoogle.porDia, e.cotasDoGoogle.porMinuto], [60, 20]);
+  assert.deepEqual([e.cotasDoGoogle.porDia, e.cotasDoGoogle.porMinuto], [100, 100]);
   const r = await consulta('2313302');
   assert.equal(r.status, 403);
   assert.equal((await r.json()).codigo, 'DESLIGADO');

@@ -144,6 +144,22 @@ Plano das próximas etapas (as 2, 3, 4, 5 e 6 já foram feitas): 7
 histórico e mais testes; 8 publicação (opcional, só com login e HTTPS). **Trilha própria, fora dessa numeração: os 2 indicadores
 financeiros do IBGE (A e B)**, pendentes, sem ordem de início; só começam por
 ordem do usuário e a refatoração de conector exige autorização expressa.
+**Produto para venda (decisão do usuário em 28/11/2026): Modelo A, instalado no computador do cliente
+(localhost), sem nuvem.** Uso interno agora, venda depois. O roteiro (aviso nos campos livres, login e perfis,
+responsável vindo do login, retenção configurável, localizar/exportar dados de uma pessoa, anonimização,
+"nenhuma telemetria", instalador e configuração por cliente) e o kit LGPD estão em `docs/kit-lgpd-produto.md`.
+**Instalação independente em cada computador, sem servidor central (decisão do usuário em 28/11/2026):** dados,
+histórico, exportações, lote/fila e o contador de 300/mês são **locais a cada instalação** (dez instalações podem
+chegar a 3.000 consultas no mês pelo limite local); não há fila nem dados compartilhados pela empresa. Sem login, o
+operador não é verificado; sem cópia externa, a falha do computador pode perder os dados (as cópias locais de
+recuperação continuam). Cada empresa cliente usa **o próprio projeto e conta de faturamento do Google**, e
+**todas as instalações dela usam a mesma chave da empresa**; o instalador **nunca** leva a chave de teste nem chave
+nossa. **As cotas (100/dia e 100/min) são do projeto da empresa, compartilhadas por todos os computadores dela**, não
+separadas por computador nem por chave; a **cota diária do projeto pode bloquear chamadas mesmo quando um computador
+ainda tem saldo mensal**. Intervalo **provisório** de 3,2 s por computador (18,75/min): com 10 instalações (187,5/min)
+**pode exceder** a cota compartilhada de 100/min; o novo intervalo fica para **etapa separada** (opções calculadas
+em `docs/app-web-etapa-06.md`). A etapa 8 (publicação em servidor) não faz parte do plano atual.
+**Nada desse roteiro foi implementado**; cada fase só começa com autorização expressa, uma por vez.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;
@@ -210,7 +226,8 @@ ordem do usuário e a refatoração de conector exige autorização expressa.
 - **Etapa 6 (rotas até a capital pelo Google, só na tela) implementada em 09/11/2026**
   (`docs/app-web-etapa-06.md`); **commit só após aprovação do usuário**; **DESLIGADA por padrão e
   nenhuma chamada real ao Google foi feita** (validada com "Google falso"). **Só liga** depois
-  que o usuário confirmar, no Google Cloud, a cota diária de **60**, a de **20 por minuto**, a
+  que o usuário confirmar, no Google Cloud, a cota diária de **100**, a de **100 por minuto** (atualizadas em
+  28/11/2026; antes 60 e 20; valem para o projeto inteiro, enquanto o limite de 300/mês é de cada computador), a
   franquia disponível (compartilhada entre projetos da mesma conta de faturamento) e a conta de
   faturamento; **se não der para confirmar as cotas, parar antes de qualquer chamada real e avisar**.
   Regras: limite do app de **300 consultas por mês, no horário do Pacífico**, contadas e gravadas
@@ -226,6 +243,11 @@ ordem do usuário e a refatoração de conector exige autorização expressa.
   sede da localidade, **não necessariamente o endereço da prefeitura**. Atribuição "Google Maps"
   (texto, `translate="no"`), sem mapa. A aba "Rotas" do Excel não tem valor do Google. `.env.example`
   traz o modelo (sem valores). Nenhuma dependência instalada.
+  **Estado em 28/11/2026 (o texto acima é o histórico da etapa):** uma chamada real autorizada foi feita
+  em 14/11/2026 (Tauá → Fortaleza, 343,5 km; contador 1 de 300 em 2026-11). O `.env` **local** está com
+  `GOOGLE_ROTAS_ATIVO=sim` desde 17/11/2026, e em 28/11/2026 o usuário pediu para mantê-lo ligado para os
+  testes internos ("não tem problema se gastar"). O assistente **continua sem fazer chamadas reais por conta
+  própria**: quem consulta é o usuário, pela tela. O `.env.example` segue `nao` (instalação nova começa desligada).
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.

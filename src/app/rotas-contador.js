@@ -16,7 +16,8 @@
  *
  * Limite conhecido: a serializacao e dentro de UM processo (a porta do servidor impede dois servidores).
  * O contador local so conta as chamadas deste aplicativo; o Google continua sendo o freio de verdade
- * (cota diaria de 60 e 20 por minuto, configuradas no console) e nao enxerga uso de outros projetos.
+ * (cota diaria de 100 e 100 por minuto, configuradas no console em 28/11/2026, para o PROJETO inteiro) e nao
+ * enxerga uso de outros computadores nem de outros projetos: cada computador tem o seu contador de 300.
  */
 
 import { createHash } from 'node:crypto';

@@ -45,7 +45,7 @@ function rotasMensagemDoEstado(e) {
   if (!e) return 'Carregando o estado da consulta de rotas…';
   switch (e.situacao) {
     case 'desligado':
-      return 'A consulta de rotas pelo Google está DESLIGADA. Ela só é ligada depois de você confirmar, no Google Cloud, as cotas de 60 consultas por dia e de 20 por minuto, a franquia disponível e a conta de faturamento (veja docs/app-web-etapa-06.md).';
+      return 'A consulta de rotas pelo Google está DESLIGADA. Ela só é ligada depois de você confirmar, no Google Cloud, as cotas de 100 consultas por dia e de 100 por minuto (do projeto inteiro), a franquia disponível e a conta de faturamento (veja docs/app-web-etapa-06.md).';
     case 'sem-chave':
       return 'A consulta de rotas está ligada, mas a chave de API do Google não está configurada no servidor. Nenhuma consulta será feita.';
     case 'bloqueado':
@@ -101,7 +101,7 @@ function rotasDesenhar() {
 
   const uso = $('rotas-uso');
   if (e?.contador?.situacao === 'ok') {
-    uso.textContent = `Uso neste mês (horário do Pacífico): ${e.contador.contagem} de ${e.limiteMensal} · restam ${e.contador.restantes}. Cotas no Google: ${e.cotasDoGoogle.porDia} por dia e ${e.cotasDoGoogle.porMinuto} por minuto (configuradas por você no Google Cloud; o aplicativo não consegue conferi-las).`;
+    uso.textContent = `Uso neste mês (horário do Pacífico): ${e.contador.contagem} de ${e.limiteMensal} · restam ${e.contador.restantes}. Cotas no Google: ${e.cotasDoGoogle.porDia} por dia e ${e.cotasDoGoogle.porMinuto} por minuto, compartilhadas por todos os computadores da empresa no mesmo projeto do Google (configuradas por você no Google Cloud; o aplicativo não consegue conferi-las). A cota diária do projeto pode bloquear consultas mesmo com saldo mensal neste computador.`;
   } else {
     uso.textContent = '';
   }

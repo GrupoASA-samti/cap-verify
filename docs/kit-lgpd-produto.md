@@ -1,0 +1,143 @@
+# Kit LGPD do produto e roteiro para virar um aplicativo vendável
+
+> **Documento de planejamento.** Criado em 28/11/2026 a pedido do usuário. **Não é parecer jurídico**: a redação final dos documentos
+> legais (licença, termos, cláusulas) deve passar por advogado antes da primeira venda. **Nada do roteiro abaixo foi implementado**:
+> cada fase só começa com **autorização expressa do usuário**, uma de cada vez, com testes, backup e commit sob aprovação, como
+> mandam as regras do projeto.
+
+## 1. Decisões já tomadas
+
+| Data | Decisão |
+|---|---|
+| 28/11/2026 | **Modelo de entrega A: instalado no computador do cliente** (como hoje, `127.0.0.1`). Nada de nuvem por enquanto. |
+| 28/11/2026 | **Uso interno agora, venda depois.** Hoje a resposta de LGPD é a de uso interno; a política será revista antes de vender. |
+| 28/11/2026 | **Implementar aos poucos** as funcionalidades da seção 4, para o projeto virar um aplicativo vendável. |
+| 28/11/2026 | Cotas do Google no console do projeto interno: **100 por dia e 100 por minuto** (são do projeto, compartilhadas por todos os computadores da empresa; o limite de 300/mês é de cada computador). |
+| 28/11/2026 | **Instalação independente em cada computador, sem servidor central.** Dados, histórico, exportações, lote/fila e contador de 300/mês são **locais a cada instalação**; dez instalações podem chegar a **3.000 consultas no mês** pelo limite local. |
+| 28/11/2026 | **Cada empresa cliente usa o próprio projeto e a própria conta de faturamento do Google Cloud**, e **todas as instalações dela usam a mesma chave da empresa**. **O instalador não inclui a chave de teste nem qualquer chave da nossa conta.** |
+
+### 1.1 Consequências da instalação independente
+
+- **Nada é compartilhado pela empresa:** cada instalação tem **o seu histórico e a sua fila**; uma não vê as conferências da outra.
+- **Sem login, a identidade do operador não é verificada** (o responsável é autodeclarado). A Fase 2 resolve isso **em cada instalação**.
+- **Sem cópia externa, a falha do computador pode perder os dados** daquela instalação. As **cópias locais de recuperação** (50 das
+  conferências, 20 do contador) **continuam**, mas não substituem a cópia externa (guia D2).
+- **Cotas do Google são do projeto da empresa**, compartilhadas por todos os computadores dela (que usam a mesma chave); **não se
+  separam por computador nem por chave**. A **cota diária do projeto pode bloquear chamadas mesmo quando um computador ainda tem saldo
+  mensal** no contador local.
+- **Ritmo provisório:** o intervalo atual (3,2 s, 18,75 por minuto por computador) pode somar 187,5 por minuto com 10 instalações e
+  **exceder** a cota compartilhada de 100. O novo intervalo fica para **etapa separada**; opções calculadas em `docs/app-web-etapa-06.md`.
+
+## 2. Quem é quem na LGPD no Modelo A
+
+- **O cliente é o controlador** dos dados que ele registra no aplicativo (conferências, nomes de responsáveis, exportações).
+- **Nós somos fornecedores do software** e **não recebemos nenhum dado**: o aplicativo roda no computador do cliente e não envia nada
+  para nós.
+- **Suporte:** por padrão, **sem acesso aos dados do cliente**. Se algum dia houver suporte com acesso remoto aos dados, passamos a ser
+  **operadores** durante esse acesso e será preciso uma **cláusula de tratamento de dados** no contrato (documento D4 abaixo).
+- **Uso interno (hoje):** a LGPD vale também para a nossa empresa (a exceção de "uso pessoal" é só para pessoa física, com fins
+  particulares e não econômicos). O risco é baixo: o único dado pessoal é o nome de quem conferiu.
+
+## 3. Documentos do kit (acompanham o produto)
+
+| # | Documento | Para quê | Situação | Depende de |
+|---|---|---|---|---|
+| D1 | **Ficha de dados** (o que o sistema guarda, onde e por quanto tempo) | O cliente saber o que controla | **Rascunho pronto**: `docs/lgpd-rascunho-inventario-de-dados.md` (precisa virar versão para cliente) | Fases 1 a 6 mudam o conteúdo |
+| D2 | **Guia de configuração segura** | HTTPS (se usar em rede), backup de `dados/`, permissões, chave do Google, cotas | A escrever | Fase 8 (instalador) |
+| D3 | **Licença e termos de uso** | Direitos de uso, limites, **isenção sobre a exatidão das fontes públicas**, regra do Google | A escrever **com advogado** | Decisão comercial |
+| D4 | **Cláusula de tratamento de dados** | Só se houver suporte com acesso aos dados | Só se necessário | Decisão sobre suporte |
+| D5 | **Segurança e incidentes** | Como o produto protege os dados e como o cliente nos avisa de uma falha | A escrever | Fases 2 e 7 |
+
+## 4. Roteiro das funcionalidades (aos poucos)
+
+Tamanho relativo: **P** (pequena, uma etapa curta), **M** (média), **G** (grande, várias etapas). Não há datas: a ordem e o ritmo são
+decisão do usuário. Cada fase termina com testes unitários, documentação, backup e commit aprovado.
+
+### Fase 1 — Aviso nos campos livres (P)
+- **O quê:** nos campos "observações", "motivo da alteração" e descrições de ocorrência, mostrar "Não registre dados pessoais de terceiros
+  (nome, CPF, telefone, e-mail)". Opcional depois: alerta (não bloqueio) se o texto parecer CPF, e-mail ou telefone.
+- **Por quê:** minimização (guardar só o necessário).
+- **Pronto quando:** o aviso aparece na tela e na aba "Fontes e notas" do Excel; testes da tela e do validador.
+
+### Fase 2 — Login e perfis (G)
+- **O quê:** contas locais (senha com hash `scrypt` do `node:crypto`, sem dependência nova), sessão com cookie seguro, perfis
+  **consulta**, **conferência** e **administrador**. **Configurável:** um cliente com uma pessoa só pode deixar desligado.
+- **Por quê:** controle de acesso e responsabilização.
+- **Pronto quando:** sem login não se lê nem grava conferência nem se baixa exportação (quando ligado); só administrador liga o Google;
+  testes de acesso negado.
+- **Observação:** com a instalação independente (28/11/2026), as contas e o login são **de cada instalação**; não há acesso pela rede
+  nem servidor central no plano atual. Se um dia houver acesso de outro computador, será preciso HTTPS (guia D2).
+
+### Fase 3 — Responsável vindo do login (M) — depende da Fase 2
+- **O quê:** a conferência grava o usuário autenticado, não um texto digitado. Registros antigos continuam marcados "autodeclarado".
+- **Pronto quando:** não dá para gravar em nome de outra pessoa; o Excel mostra a origem do nome.
+
+### Fase 4 — Retenção configurável (M)
+- **O quê:** o cliente define por quanto tempo guarda exportações, arquivos em quarentena e (quando existirem) logs; limpeza só por ação
+  do administrador ou em rotina configurada, sempre com registro do que foi apagado. **Nunca apaga conferências sozinho.**
+- **Por quê:** a LGPD pede guardar só pelo tempo necessário. Hoje as exportações nunca são apagadas.
+
+### Fase 5 — Localizar e exportar os dados de uma pessoa (M)
+- **O quê:** o administrador busca um nome e recebe onde ele aparece (conferências e revisões) e um arquivo com esses registros.
+- **Por quê:** o cliente precisa atender pedidos de titulares (acesso e correção).
+
+### Fase 6 — Anonimizar um nome sem quebrar o histórico (G) — depende da Fase 5
+- **O quê:** trocar o nome de uma pessoa (ex.: quem saiu da empresa) por um código, em todas as revisões, mantendo o histórico válido:
+  recalcular a verificação, gravar o evento de anonimização (quem, quando, motivo) e manter as cópias de recuperação coerentes.
+- **Por quê:** hoje o histórico só cresce e é verificado por hash; apagar ou trocar um nome **não é possível** sem esse mecanismo.
+- **Atenção:** precisa da opinião do advogado sobre **quando** anonimizar (pode haver interesse em manter quem conferiu o quê).
+
+### Fase 7 — Nenhuma telemetria: formalizar (P)
+- **Hoje:** o aplicativo só fala com fontes públicas (IBGE, Tesouro/Siconfi/CKAN) e, quando ligado, com o Google. Não envia nada
+  para nós.
+- **O quê:** um teste automático que falha se o código passar a chamar outro endereço, e uma frase no D1/D5. Vira argumento de venda.
+
+### Trilha "virar um aplicativo" (além do tópico de LGPD, também aos poucos)
+
+#### Fase 8 — Instalação para o cliente (G)
+- **O quê:** instalador ou pacote para Windows, assistente de configuração (chave do Google **do cliente**, contador inicial, recurso
+  **desligado por padrão**), atalho para abrir, atualização de versão sem perder `dados/`.
+- **Regra:** o instalador **nunca** inclui a chave de teste nem qualquer chave da nossa conta; a chave é a **única chave da empresa
+  cliente**, a mesma em todas as instalações dela, digitada na configuração de cada uma. Cada instalação é independente (dados, fila e contador próprios).
+- **Depende de:** escolher a ferramenta de empacotamento (pode exigir dependência nova, que precisa de aprovação).
+
+#### Fase 9 — Configuração por cliente (M)
+- **O quê:** tirar do código os valores que são nossos (limite de 300/mês, cotas exibidas de 100/100, intervalo entre consultas) e
+  passar para uma configuração do cliente, com valores padrão seguros.
+- **Por quê:** cada cliente terá a **própria chave, a própria conta de faturamento e as próprias cotas** no Google.
+- **Ritmo por instalação:** calcular o intervalo a partir da cota por minuto do projeto do cliente e do número de instalações ativas
+  (intervalo ≥ 60 × instalações ÷ (0,8 × cota por minuto)). Hoje o código usa **3,2 s, provisório**; o novo valor é decidido numa
+  etapa separada (com 10 instalações e cota de 100/min, a conta dá 7,5 s; nada escolhido).
+
+## 5. Outros pontos da venda (não são LGPD, mas travam a venda)
+
+- **Google:** cada cliente usa **o próprio projeto, a própria chave e a própria conta de faturamento**; não revender com a nossa chave.
+  Todas as instalações da empresa usam a mesma chave, e as cotas são **do projeto**, compartilhadas por todos os computadores dela.
+  Continua valendo a
+  regra dos termos: **distâncias só na tela, nunca guardadas nem exportadas**. Conferir os termos do Google Maps Platform para
+  revenda/uso por terceiros com o advogado.
+- **Licenças das bibliotecas** (conferidas em 28/11/2026 nos `package.json` instalados): `write-excel-file` 4.1.1 **MIT**,
+  `read-excel-file` 9.3.12 **MIT**, e as dependências internas `fflate`, `node-int64`, `saxen`, `unzipper-esm`, `worker-f` **MIT** e
+  `graceful-fs` **ISC**. Licenças permissivas: em geral exigem manter o aviso de copyright e a licença junto do software.
+- **Dados abertos** (IBGE, Tesouro Transparente/CKAN, Siconfi): **termos de uso e exigência de citação da fonte não verificados**.
+  Conferir antes de vender.
+- **Conferências do Transferegov:** são dados comerciais **do cliente**. O produto deve deixar claro que ficam com ele, no computador
+  dele.
+- **Indicadores:** o indicador B continua **pendente e independente** do A; não entra no produto até haver fonte primária.
+
+## 6. Decisões que ainda dependem do usuário
+
+1. A ordem e o ritmo das fases (sugestão: 1, 7, 2, 3, 4, 5, 6; e 8 e 9 quando a venda se aproximar).
+2. Se haverá suporte com acesso aos dados do cliente (define o D4).
+3. Quem será o advogado e o encarregado de dados.
+4. Preço, forma de licença (por computador, por empresa, assinatura) e atualização.
+5. Ferramenta do instalador (Fase 8).
+6. Em etapa separada: confirmar a premissa de **até 10 instalações ativas** por projeto do Google e escolher o novo intervalo por
+   computador (hoje 3,2 s, provisório); a mudança no código e nos testes é uma etapa própria.
+
+## 7. Estado em 28/11/2026
+
+- **Google rotas:** `GOOGLE_ROTAS_ATIVO=sim` no `.env` **local** (já estava assim desde 17/11/2026; conferido só o interruptor, sem
+  ler a chave). Contador local: **1 de 300** em 2026-11. O `.env.example` continua com `nao`: **todo cliente novo começa desligado**.
+- **Nada da seção 4 foi implementado.** O intervalo entre consultas no código continua **3,2 s** (provisório); o novo valor
+  depende de decisão em etapa separada.
