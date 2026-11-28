@@ -1,8 +1,8 @@
 # Kit LGPD do produto e roteiro para virar um aplicativo vendável
 
 > **Documento de planejamento.** Criado em 28/11/2026 a pedido do usuário. **Não é parecer jurídico**: a redação final dos documentos
-> legais (licença, termos, cláusulas) deve passar por advogado antes da primeira venda. **Do roteiro abaixo, só a Fase 1 foi
-> implementada** (aviso nos campos livres); as demais não. Cada fase só começa com **autorização expressa do usuário**, uma de cada vez,
+> legais (licença, termos, cláusulas) deve passar por advogado antes da primeira venda. **Do roteiro abaixo, só as Fases 1 e 7
+> foram implementadas** (aviso nos campos livres; nenhuma telemetria, formalizada em teste); as demais não. Cada fase só começa com **autorização expressa do usuário**, uma de cada vez,
 > com testes, backup e commit sob aprovação, como mandam as regras do projeto.
 
 ## 1. Decisões já tomadas
@@ -102,10 +102,35 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 - **Por quê:** hoje o histórico só cresce e é verificado por hash; apagar ou trocar um nome **não é possível** sem esse mecanismo.
 - **Atenção:** precisa da opinião do advogado sobre **quando** anonimizar (pode haver interesse em manter quem conferiu o quê).
 
-### Fase 7 — Nenhuma telemetria: formalizar (P)
+### Fase 7 — Nenhuma telemetria: formalizar (P) — **IMPLEMENTADA em 28/11/2026**
 - **Hoje:** o aplicativo só fala com fontes públicas (IBGE, Tesouro/Siconfi/CKAN) e, quando ligado, com o Google. Não envia nada
   para nós.
 - **O quê:** um teste automático que falha se o código passar a chamar outro endereço, e uma frase no D1/D5. Vira argumento de venda.
+- **Como ficou:** `tests/unitarios/sem-telemetria.test.js` (8 testes, isolados, **sem nenhuma chamada real**).
+  - **Destinos previstos** (só o servidor local os chama, sempre por https):
+
+    | Destino | Para quê |
+    |---|---|
+    | `servicodados.ibge.gov.br` | IBGE: Localidades, SIDRA (população) e Pesquisas (indicador A) |
+    | `geoftp.ibge.gov.br` | IBGE: "Localidades do Brasil 2022" (sede e capital para as rotas) |
+    | `apidatalake.tesouro.gov.br` | Tesouro: API do Siconfi (RGF) |
+    | `www.tesourotransparente.gov.br` | Tesouro Transparente (CKAN): metadados e arquivos de CAPAG e CAUC |
+    | `routes.googleapis.com` | Google Routes, só sob demanda e só com o recurso ligado |
+
+  - **O navegador** só fala com o próprio servidor (`127.0.0.1`): sem URL absoluta nos scripts, `fetch` só para `/api/...`,
+    CSP com `connect-src 'self'` e sem domínio externo, nenhum script, imagem, fonte, CSS, beacon, socket ou rastreador de fora.
+    Os únicos endereços externos da página são **dois links clicáveis** exigidos pela atribuição do Google (termos e privacidade).
+  - **Código do servidor:** todo endereço externo escrito no código tem de estar na lista; só `fetch` faz chamadas de saída (sem
+    `node:https`, `net`, `tls`, `dgram`, `http2`, `child_process` nem `http.request`); `node:http` só no servidor local.
+  - **Dependências:** só `read-excel-file` e `write-excel-file`, sem scripts de instalação que acessem a rede.
+  - **Em execução:** um "guarda" troca o `fetch` por respostas simuladas para os destinos previstos e **recusa** qualquer outro.
+    A consulta de um município (IBGE, Siconfi, CAPAG, CAUC e localidades) tentou só os quatro destinos públicos (e não o Google);
+    a rota tentou só o Google, uma vez, com chave falsa. O guarda recusa telemetria, domínio parecido
+    (`servicodados.ibge.gov.br.exemplo.com`), `http` sem "s" e os links de navegação.
+  - **Limite conhecido (não alterado):** os arquivos de CAPAG e CAUC são baixados pela URL que o próprio CKAN do Tesouro informa nos
+    metadados; o código não restringe esse endereço. O teste estático não enxerga essa URL (ela vem dos dados), e o teste em
+    execução usa respostas simuladas. Restringir o host desses downloads exigiria mudar os conectores CAPAG e CAUC (pedido à parte).
+  - **Para incluir uma fonte nova:** acrescentar o host na lista do teste, de propósito, e nesta tabela.
 
 ### Trilha "virar um aplicativo" (além do tópico de LGPD, também aos poucos)
 
@@ -154,5 +179,5 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 
 - **Google rotas:** `GOOGLE_ROTAS_ATIVO=sim` no `.env` **local** (já estava assim desde 17/11/2026; conferido só o interruptor, sem
   ler a chave). Contador local: **1 de 300** em 2026-11. O `.env.example` continua com `nao`: **todo cliente novo começa desligado**.
-- **Da seção 4, só a Fase 1 foi implementada** (aviso nos campos livres, 28/11/2026). O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
+- **Da seção 4, só as Fases 1 e 7 foram implementadas** (aviso nos campos livres; nenhuma telemetria formalizada em teste; ambas em 28/11/2026). O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
   usuário; fora do roteiro da seção 4).

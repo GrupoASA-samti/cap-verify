@@ -9,6 +9,10 @@
 - **Dados comerciais** (conferências manuais do Transferegov e planilhas exportadas) pedem **sigilo e controle de acesso**, mas não são, por si, dados pessoais.
 - **Dados pessoais** são os ligados a uma pessoa física identificável: no aplicativo, sobretudo o **nome do responsável** pela conferência (e, no futuro, login, e-mail, hora das ações e IP nos logs).
 - Dados de prefeituras vindos de IBGE, Siconfi, CAPAG e CAUC são de **entes públicos** (pessoas jurídicas) e **não são dados pessoais**.
+- **Nenhuma telemetria** *(registrado em 28/11/2026)*: o aplicativo não envia dados para o fornecedor nem para serviços de análise,
+  erro, anúncio ou estatística. O servidor local só chama as fontes públicas (IBGE e Tesouro) e, sob demanda e só quando ligado, o
+  Google Routes; o navegador só fala com o servidor local. Isso é conferido por um teste automático
+  (`tests/unitarios/sem-telemetria.test.js`; lista de destinos em `docs/kit-lgpd-produto.md`, Fase 7).
 
 ## 2. Inventário (o que existe no código hoje)
 
