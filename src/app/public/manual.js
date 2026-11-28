@@ -11,6 +11,13 @@ const ROTULOS_MANUAIS = {
   nao_foi_possivel_confirmar: 'não foi possível confirmar',
 };
 const CHAVE_RESPONSAVEL = 'manualUltimoResponsavel.v1';
+
+// Avisos junto aos campos de texto livre (roteiro do produto, Fase 1). So orientam: NAO bloqueiam o
+// preenchimento, NAO alteram nem apagam registros ja gravados e NAO afirmam conformidade legal.
+const AVISO_DADOS_PESSOAIS = 'Não registre dados pessoais de terceiros (nome, CPF, telefone, e-mail, endereço) nem dados sensíveis (saúde, religião, opinião política etc.). Escreva só o necessário para a conferência.';
+const AVISO_DO_RESPONSAVEL = 'Informe só o nome de quem conferiu. Não inclua CPF, telefone, e-mail nem outros dados pessoais.';
+const AVISO_DA_URL = 'Não guarde endereços que tragam dados pessoais (por exemplo, CPF ou nome de pessoa no endereço).';
+const AVISO_CURTO = 'Não inclua dados pessoais (nome, CPF, telefone, e-mail).'; // campos curtos e estreitos
 const SITUACOES_DE_OCORRENCIA = [['desconhecida', 'desconhecida'], ['vigente', 'vigente'], ['encerrada', 'encerrada']];
 
 const cacheManual = new Map(); // codigo -> resumo vindo do servidor
@@ -167,8 +174,15 @@ function manualFechar() {
   $('manual-municipio').textContent = '';
 }
 
-function rotuloCampo(texto, controle, ajuda = null) {
-  return el('div', {}, el('label', { for: controle.id }, texto), controle, ajuda ? el('p', { class: 'dica' }, ajuda) : null);
+function rotuloCampo(texto, controle, ajuda = null, avisoDeDados = null) {
+  let aviso = null;
+  if (avisoDeDados) {
+    // Aviso visivel logo abaixo do campo e ligado a ele para leitores de tela (aria-describedby).
+    aviso = el('p', { class: 'aviso-dados', id: `${controle.id}-aviso-dados` }, avisoDeDados);
+    const descritos = (controle.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    controle.setAttribute('aria-describedby', [...descritos, aviso.id].join(' '));
+  }
+  return el('div', {}, el('label', { for: controle.id }, texto), controle, aviso, ajuda ? el('p', { class: 'dica' }, ajuda) : null);
 }
 
 function manualDesenharEditor(rascunho = null) {
@@ -230,11 +244,11 @@ function manualDesenharEditor(rascunho = null) {
   observacoes.value = base.observacoes ?? '';
 
   const comuns = el('div', { class: 'manual-campos' },
-    rotuloCampo('Responsável pela conferência *', responsavel, 'Nome de quem conferiu (informado por você; o aplicativo não tem login).'),
+    rotuloCampo('Responsável pela conferência *', responsavel, 'Nome de quem conferiu (informado por você; o aplicativo não tem login).', AVISO_DO_RESPONSAVEL),
     el('div', {}, el('label', { for: data.id }, 'Data da conferência *'), el('div', { class: 'linha' }, data, hoje)),
-    el('div', { class: 'largo' }, rotuloCampo('Fonte ou página consultada', fonte, 'Obrigatória quando a conferência foi feita (com ou sem ocorrência).')),
-    el('div', { class: 'largo' }, rotuloCampo('Endereço (URL) da página, se quiser guardar', url, 'Opcional. Só https://, sem usuário nem senha.')),
-    el('div', { class: 'largo' }, rotuloCampo('Observações', observacoes))
+    el('div', { class: 'largo' }, rotuloCampo('Fonte ou página consultada', fonte, 'Obrigatória quando a conferência foi feita (com ou sem ocorrência).', AVISO_DADOS_PESSOAIS)),
+    el('div', { class: 'largo' }, rotuloCampo('Endereço (URL) da página, se quiser guardar', url, 'Opcional. Só https://, sem usuário nem senha.', AVISO_DA_URL)),
+    el('div', { class: 'largo' }, rotuloCampo('Observações', observacoes, null, AVISO_DADOS_PESSOAIS))
   );
 
   // ---- secao "com ocorrencia"
@@ -261,9 +275,9 @@ function manualDesenharEditor(rascunho = null) {
     const no = el('div', { class: 'ocorrencia' },
       el('strong', {}, `Ocorrência ${i + 1}`),
       el('div', { class: 'manual-campos' },
-        rotuloCampo('Tipo', tipo), rotuloCampo('Situação da ocorrência', sit),
+        rotuloCampo('Tipo', tipo, null, AVISO_CURTO), rotuloCampo('Situação da ocorrência', sit),
         rotuloCampo('Data de início', inicio), rotuloCampo('Data de fim', fim),
-        el('div', { class: 'largo' }, rotuloCampo('Descrição', descricao))),
+        el('div', { class: 'largo' }, rotuloCampo('Descrição', descricao, null, AVISO_DADOS_PESSOAIS))),
       remover);
     remover.addEventListener('click', () => {
       marcarSujo();
@@ -298,7 +312,7 @@ function manualDesenharEditor(rascunho = null) {
   // ---- secao "nao foi possivel confirmar"
   const motivo = campo('motivoNaoConfirmado', 'textarea', { rows: '3', maxlength: '500' });
   motivo.value = base.motivoNaoConfirmado ?? '';
-  const secaoNao = el('div', { class: 'manual-bloco', id: idc('secao-nao') }, el('h3', {}, 'Motivo'), rotuloCampo('Por que não foi possível confirmar? *', motivo));
+  const secaoNao = el('div', { class: 'manual-bloco', id: idc('secao-nao') }, el('h3', {}, 'Motivo'), rotuloCampo('Por que não foi possível confirmar? *', motivo, null, AVISO_DADOS_PESSOAIS));
 
   function situacaoEscolhida() {
     return radios.map((l) => l.querySelector('input')).find((r) => r.checked)?.value ?? '';
@@ -327,7 +341,7 @@ function manualDesenharEditor(rascunho = null) {
   const caixaDeRetirada = el('div', { class: 'manual-bloco', id: idc('retirada') },
     el('h3', {}, 'Retirar a conferência'),
     el('p', { class: 'dica' }, 'Volta o município a “não conferido”. O histórico das revisões é mantido; nada é apagado.'),
-    el('div', { class: 'manual-campos' }, rotuloCampo('Quem está retirando? *', retirarResponsavel), rotuloCampo('Motivo *', retirarMotivo)),
+    el('div', { class: 'manual-campos' }, rotuloCampo('Quem está retirando? *', retirarResponsavel, null, AVISO_DO_RESPONSAVEL), rotuloCampo('Motivo *', retirarMotivo, null, AVISO_DADOS_PESSOAIS)),
     el('div', { class: 'acoes' }, confirmarRetirada, cancelarRetirada));
   caixaDeRetirada.hidden = true;
   const abrirRetirada = el('button', { type: 'button', class: 'secundario' }, 'Retirar conferência…');

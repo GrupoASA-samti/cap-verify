@@ -286,3 +286,16 @@ test('os dados validados sao um ponto fixo: validar de novo o que foi gravado na
     assert.deepEqual(segunda.valor.dados, primeira.valor.dados);
   }
 });
+
+// ------------------------------------------- avisos de dados pessoais (Fase 1)
+test('os avisos de dados pessoais so orientam: o validador NAO bloqueia nem altera texto livre que pareca dado pessoal', () => {
+  const observacoes = 'Contato informado pela prefeitura: (88) 3437-0000, gabinete@exemplo.gov.br';
+  const descricao = 'Pendência citada no ofício 12/2026';
+  const r = validar(comOcorrencia({ observacoes, ocorrencias: [{ tipo: 'Lei de Transparência', descricao, dataInicio: '2026-03-01', dataFim: null, situacaoDaOcorrencia: 'vigente' }], quantidadeOcorrencias: 1 }));
+  assert.equal(r.ok, true, JSON.stringify(r.erros));
+  assert.equal(r.valor.dados.observacoes, observacoes);
+  assert.equal(r.valor.dados.ocorrencias[0].descricao, descricao);
+  const retirada = validar(retirar({ motivoDaAlteracao: 'Pedido de Maria (maria@exemplo.gov.br): município errado.' }));
+  assert.equal(retirada.ok, true);
+  assert.equal(retirada.valor.motivoDaAlteracao, 'Pedido de Maria (maria@exemplo.gov.br): município errado.');
+});

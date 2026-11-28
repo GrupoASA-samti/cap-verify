@@ -1,9 +1,9 @@
 # Kit LGPD do produto e roteiro para virar um aplicativo vendável
 
 > **Documento de planejamento.** Criado em 28/11/2026 a pedido do usuário. **Não é parecer jurídico**: a redação final dos documentos
-> legais (licença, termos, cláusulas) deve passar por advogado antes da primeira venda. **Nada do roteiro abaixo foi implementado**:
-> cada fase só começa com **autorização expressa do usuário**, uma de cada vez, com testes, backup e commit sob aprovação, como
-> mandam as regras do projeto.
+> legais (licença, termos, cláusulas) deve passar por advogado antes da primeira venda. **Do roteiro abaixo, só a Fase 1 foi
+> implementada** (aviso nos campos livres); as demais não. Cada fase só começa com **autorização expressa do usuário**, uma de cada vez,
+> com testes, backup e commit sob aprovação, como mandam as regras do projeto.
 
 ## 1. Decisões já tomadas
 
@@ -54,11 +54,25 @@
 Tamanho relativo: **P** (pequena, uma etapa curta), **M** (média), **G** (grande, várias etapas). Não há datas: a ordem e o ritmo são
 decisão do usuário. Cada fase termina com testes unitários, documentação, backup e commit aprovado.
 
-### Fase 1 — Aviso nos campos livres (P)
+### Fase 1 — Aviso nos campos livres (P) — **IMPLEMENTADA em 28/11/2026**
 - **O quê:** nos campos "observações", "motivo da alteração" e descrições de ocorrência, mostrar "Não registre dados pessoais de terceiros
   (nome, CPF, telefone, e-mail)". Opcional depois: alerta (não bloqueio) se o texto parecer CPF, e-mail ou telefone.
 - **Por quê:** minimização (guardar só o necessário).
 - **Pronto quando:** o aviso aparece na tela e na aba "Fontes e notas" do Excel; testes da tela e do validador.
+- **Como ficou:**
+  - Aviso visível logo abaixo de **cada campo de texto livre gravado** na conferência manual do Transferegov (9 controles), ligado ao
+    campo para leitores de tela (`aria-describedby`), em `src/app/public/manual.js` (estilo `.aviso-dados` em `estilo.css`):
+    observações, fonte ou página consultada, endereço (URL), tipo e descrição de cada ocorrência, motivo de não ter confirmado,
+    motivo da retirada, e os dois campos de responsável (conferência e retirada, com aviso próprio: "só o nome de quem conferiu").
+  - Texto principal: "Não registre dados pessoais de terceiros (nome, CPF, telefone, e-mail, endereço) nem dados sensíveis (saúde,
+    religião, opinião política etc.). Escreva só o necessário para a conferência." Versões curtas para o tipo da ocorrência e a URL.
+  - **Só orienta:** não bloqueia o preenchimento nem o envio, o validador não mudou, e **registros já gravados não foram alterados,
+    apagados nem anonimizados**; o histórico e os quatro estados continuam iguais.
+  - Excel: linha "Dados pessoais nos textos livres" na seção da conferência manual da aba "Fontes e notas".
+  - Testes: `tests/unitarios/manual-avisos.test.js` (novo: cada campo livre tem aviso, aviso visível e ligado ao campo, texto sem
+    afirmação legal e sem bloqueio), um teste do validador (texto que parece CPF/e-mail/telefone continua aceito e igual) e a nota do
+    Excel. Conferido também na tela, com servidor isolado (Google desligado, dados em pasta temporária).
+  - **Não feito (opcional, fica para depois):** alerta automático quando o texto parecer CPF, e-mail ou telefone.
 
 ### Fase 2 — Login e perfis (G)
 - **O quê:** contas locais (senha com hash `scrypt` do `node:crypto`, sem dependência nova), sessão com cookie seguro, perfis
@@ -140,5 +154,5 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 
 - **Google rotas:** `GOOGLE_ROTAS_ATIVO=sim` no `.env` **local** (já estava assim desde 17/11/2026; conferido só o interruptor, sem
   ler a chave). Contador local: **1 de 300** em 2026-11. O `.env.example` continua com `nao`: **todo cliente novo começa desligado**.
-- **Nada da seção 4 foi implementado.** O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
+- **Da seção 4, só a Fase 1 foi implementada** (aviso nos campos livres, 28/11/2026). O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
   usuário; fora do roteiro da seção 4).

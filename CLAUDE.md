@@ -160,7 +160,9 @@ ainda tem saldo mensal**. **Intervalo de 7,5 s entre consultas em cada computado
 uma de cada vez (fila): premissa de **até 10 instalações ativas por empresa** no mesmo projeto = 8/min cada, 80/min no
 projeto, com margem sob a cota de 100/min. **Não controla a cota diária compartilhada** (100/dia), que deve ser
 acompanhada no Google Cloud (`docs/app-web-etapa-06.md`). A etapa 8 (publicação em servidor) não faz parte do plano atual.
-**Nada desse roteiro foi implementado**; cada fase só começa com autorização expressa, uma por vez.
+**Desse roteiro, só a Fase 1 foi implementada (28/11/2026):** aviso visível junto a cada campo de texto livre da
+conferência manual (e nota no Excel), sem bloqueio e sem alterar registros já gravados; o resto não foi
+implementado. Cada fase só começa com autorização expressa, uma por vez.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;

@@ -676,6 +676,7 @@ function abaNotas(lote, resultados, opcoes) {
     par('Origem dos dados', 'Registrados à mão por pessoas neste aplicativo (arquivo local dados/transferegov-manual.json). O responsável é autodeclarado: o aplicativo não tem login. Esta planilha é uma fotografia da conferência vigente de cada município na hora da exportação; o histórico de revisões fica só no arquivo local.'),
     par('Municípios por situação', Object.values(ROTULOS_DOS_ESTADOS).map((rotuloDoEstado) => `${rotuloDoEstado}: ${conferencias.filter((m) => m.rotulo === rotuloDoEstado).length}`).join('; ')),
     par('Conferências antigas', `${conferencias.filter((m) => m.antiga).length} município(s) com conferência de mais de ${LIMITES.diasParaConferenciaAntiga} dias. É só um aviso visual: não altera o estado e não indica regularidade nem irregularidade.`),
+    par('Dados pessoais nos textos livres', 'Na tela, os campos de texto livre da conferência (responsável, fonte, endereço da página, observações, tipo e descrição das ocorrências e os motivos) trazem um aviso para não registrar dados pessoais de terceiros nem dados sensíveis desnecessários. O aviso só orienta: não bloqueia o preenchimento e não altera registros gravados antes dele.'),
     [null],
     secao('Municípios do lote'),
     linhaDeCabecalho(['Código IBGE', 'Município', 'UF', 'Situação', 'Duração (s)', 'Início (UTC)', 'Fim (UTC)', 'Observação']),

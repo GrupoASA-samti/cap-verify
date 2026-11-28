@@ -436,6 +436,7 @@ test('Fontes e notas explica a conferência manual: origem, contagens por situa�
     'não conferido: 2; conferido sem ocorrência: 1; conferido com ocorrência: 1; não foi possível confirmar: 1',
     '1 município(s) com conferência de mais de 30 dias', 'não altera o estado e não indica regularidade nem irregularidade',
     'este aplicativo não consulta o Transferegov',
+    'não registrar dados pessoais de terceiros nem dados sensíveis desnecessários', 'não bloqueia o preenchimento',
   ]) assert.ok(texto.includes(trecho), `falta: ${trecho}`);
 });
 

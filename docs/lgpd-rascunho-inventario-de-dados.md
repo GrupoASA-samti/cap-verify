@@ -38,7 +38,7 @@
 ## 3. Pontos de atenção (o que mais pesa nas decisões)
 
 1. **Histórico imutável vs. eliminação/anonimização.** Como o histórico só cresce e é verificado por hash, apagar ou anonimizar um nome gravado exige um **mecanismo próprio** que hoje não existe.
-2. **Campos de texto livre.** `observações` e `motivo da alteração` podem receber dados pessoais de terceiros sem querer (contato de servidor, prefeito etc.). Hoje **não há bloqueio nem aviso**.
+2. **Campos de texto livre.** `observações` e `motivo da alteração` podem receber dados pessoais de terceiros sem querer (contato de servidor, prefeito etc.). *(Atualização de 28/11/2026: há **aviso** visível junto a cada campo de texto livre da conferência, e uma nota no Excel; **não há bloqueio**, e os registros gravados antes não foram alterados. Ver `docs/kit-lgpd-produto.md`, Fase 1.)*
 3. **Responsável autodeclarado.** Qualquer nome pode ser digitado; o registro **não prova** quem agiu. Com login, isso muda.
 4. **Exportações sem retenção** e sem controle de acesso por arquivo.
 5. **Cópias no mesmo disco**; backup externo ainda não existe.
@@ -93,7 +93,7 @@ Quem identifica, quem decide, quem comunica o encarregado, a ANPD e os titulares
 
 - Responsável **vir da sessão** (login) em vez de texto livre.
 - Mecanismo de **anonimização** do nome no histórico.
-- **Aviso e/ou bloqueio** de padrões como CPF, e-mail e telefone nos campos livres.
+- **Aviso e/ou bloqueio** de padrões como CPF, e-mail e telefone nos campos livres. *(O aviso fixo junto aos campos foi feito em 28/11/2026; detecção automática e bloqueio não.)*
 - **Limpeza ou arquivamento** das exportações.
 - **Trilha de auditoria** sem valores do Google, e logs de acesso com retenção definida.
 - Acesso às exportações **por perfil**.

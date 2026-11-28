@@ -170,6 +170,8 @@ th, td { border-bottom: 1px solid var(--borda); padding: 4px 8px; text-align: le
 [hidden] { display: none !important; }
 code { font-size: 0.9em; }
 .aviso-guarda { font-size: 0.85rem; margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: var(--parcial-fundo); color: var(--parcial-texto); }
+/* Aviso junto aos campos de texto livre: so orienta, nao bloqueia o preenchimento. */
+.aviso-dados { font-size: 0.82rem; margin: 4px 0 0; padding: 4px 8px; border-left: 3px solid var(--parcial-texto); background: var(--parcial-fundo); color: var(--parcial-texto); }
 .selo { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; background: var(--pend-fundo); color: var(--pend-texto); }
 .selo-conferido_sem_ocorrencia { background: var(--ok-fundo); color: var(--ok-texto); }
 .selo-conferido_com_ocorrencia { background: var(--indisp-fundo); color: var(--indisp-texto); }
