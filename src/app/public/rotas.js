@@ -170,7 +170,7 @@ async function rotasConsultarSelecionados() {
     for (const m of selecionados) {
       if (rotasCancelar) break;
       rotasLinhasEmAndamento.set(m.codigoIbge, 'consultando');
-      estado.textContent = `Consultando ${m.nome} (${feitas + 1} de ${codigos.length})… o servidor respeita o ritmo de uma consulta a cada ${(rotasEstado?.intervaloMinimoSegundos ?? 3.2).toLocaleString('pt-BR')} s.`;
+      estado.textContent = `Consultando ${m.nome} (${feitas + 1} de ${codigos.length})… o servidor respeita o ritmo de uma consulta a cada ${(rotasEstado?.intervaloMinimoSegundos ?? 7.5).toLocaleString('pt-BR')} s.`;
       rotasDesenhar();
       const r = await rotasPost(`/api/rotas-google/consulta/${encodeURIComponent(m.codigoIbge)}`, {});
       rotasLinhasEmAndamento.delete(m.codigoIbge);

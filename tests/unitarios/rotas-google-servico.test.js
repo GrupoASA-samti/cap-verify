@@ -67,12 +67,14 @@ const erroDe = (p) => p.then(() => null, (e) => e);
 const contagemNoDisco = async (pasta) => JSON.parse(await readFile(path.join(pasta, NOME_DO_ARQUIVO), 'utf8')).contagem;
 
 // --------------------------------------------------------------- constantes
-test('constantes decididas pelo usuario: cota do Google 100/dia e 100/min do projeto (28/11/2026); ritmo provisorio de 3,2 s; lote de ate 30', () => {
+test('constantes decididas pelo usuario: cota do Google 100/dia e 100/min do projeto; ritmo de 7,5 s por computador; lote de ate 30', () => {
   assert.equal(COTA_DIARIA_DO_GOOGLE, 100);
   assert.equal(COTA_POR_MINUTO_DO_GOOGLE, 100);
-  // PROVISORIO por computador: 18,75/min. As cotas sao compartilhadas pelo projeto da empresa; com 10 computadores
-  // ao mesmo tempo (187,5/min) a cota de 100/min pode ser excedida. O novo valor e decidido numa etapa separada.
-  assert.equal(INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS, 3_200, 'intervalo provisorio nao muda sem decisao do usuario');
+  assert.equal(INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS, 7_500, 'intervalo por computador decidido pelo usuario');
+  // Premissa: ate 10 instalacoes ativas por empresa no mesmo projeto. 8/min cada = 80/min, ate 80% da cota de 100/min.
+  const porMinutoPorComputador = 60_000 / INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS;
+  assert.equal(porMinutoPorComputador, 8);
+  assert.ok(10 * porMinutoPorComputador <= 0.8 * COTA_POR_MINUTO_DO_GOOGLE, '10 instalacoes ficam com margem sob a cota compartilhada por minuto');
   assert.equal(MAXIMO_POR_LOTE, 30);
 });
 
@@ -302,7 +304,7 @@ test('verificarLote com contador bloqueado: 503 (nao libera)', async () => {
 });
 
 // -------------------------------------------------------- ritmo e concorrencia
-test('ritmo: duas consultas seguidas esperam o intervalo minimo (3,2 s por computador)', async () => {
+test('ritmo: duas consultas seguidas esperam o intervalo minimo (7,5 s por computador)', async () => {
   const esperas = [];
   const relogio = { t: new Date('2026-11-09T12:00:00Z') };
   const { servico } = await criar({ relogio, esperar: async (ms) => { esperas.push(ms); relogio.t = new Date(relogio.t.getTime() + ms); } });
@@ -319,6 +321,27 @@ test('consultas simultaneas sao serializadas: nunca ha duas chamadas ao Google a
   await Promise.all(['2313302', '2312908', '5101837'].map((c) => ctx.servico.consultar(c)));
   assert.equal(ctx.chamadas.length, 3);
   assert.equal(ctx.maximoSimultaneo(), 1);
+});
+
+test('ritmo: pedidos simultaneos na mesma instalacao saem um de cada vez, com pelo menos 7,5 s entre os inicios', async () => {
+  const relogio = { t: new Date('2026-11-09T12:00:00Z') };
+  const inicios = [];
+  const ctx = await criar({
+    relogio,
+    esperar: async (ms) => { relogio.t = new Date(relogio.t.getTime() + ms); },
+    resposta: () => { inicios.push(relogio.t.getTime()); return { status: 'ok', distanciaMetros: 330_480 }; },
+  });
+  await Promise.all(['2313302', '2312908', '5101837'].map((c) => ctx.servico.consultar(c)));
+  assert.equal(inicios.length, 3);
+  assert.equal(ctx.maximoSimultaneo(), 1);
+  for (let i = 1; i < inicios.length; i++) {
+    assert.ok(inicios[i] - inicios[i - 1] >= INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS, `intervalo entre a chamada ${i} e a ${i + 1}`);
+  }
+});
+
+test('estado(): informa o intervalo de 7,5 s por computador', async () => {
+  const { servico } = await criar();
+  assert.equal((await servico.estado()).intervaloMinimoSegundos, 7.5);
 });
 
 // ------------------------------------------------------------------- estado

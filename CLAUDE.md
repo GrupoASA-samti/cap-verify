@@ -156,9 +156,10 @@ recuperação continuam). Cada empresa cliente usa **o próprio projeto e conta 
 **todas as instalações dela usam a mesma chave da empresa**; o instalador **nunca** leva a chave de teste nem chave
 nossa. **As cotas (100/dia e 100/min) são do projeto da empresa, compartilhadas por todos os computadores dela**, não
 separadas por computador nem por chave; a **cota diária do projeto pode bloquear chamadas mesmo quando um computador
-ainda tem saldo mensal**. Intervalo **provisório** de 3,2 s por computador (18,75/min): com 10 instalações (187,5/min)
-**pode exceder** a cota compartilhada de 100/min; o novo intervalo fica para **etapa separada** (opções calculadas
-em `docs/app-web-etapa-06.md`). A etapa 8 (publicação em servidor) não faz parte do plano atual.
+ainda tem saldo mensal**. **Intervalo de 7,5 s entre consultas em cada computador** (decisão do usuário; antes 3,2 s),
+uma de cada vez (fila): premissa de **até 10 instalações ativas por empresa** no mesmo projeto = 8/min cada, 80/min no
+projeto, com margem sob a cota de 100/min. **Não controla a cota diária compartilhada** (100/dia), que deve ser
+acompanhada no Google Cloud (`docs/app-web-etapa-06.md`). A etapa 8 (publicação em servidor) não faz parte do plano atual.
 **Nada desse roteiro foi implementado**; cada fase só começa com autorização expressa, uma por vez.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código

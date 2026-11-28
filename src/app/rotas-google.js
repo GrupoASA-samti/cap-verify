@@ -14,9 +14,10 @@
  *     MESMA chave da empresa. As cotas (100/dia e 100/min) sao do PROJETO, compartilhadas por todos esses
  *     computadores: nao se separam por computador nem por chave. Cada computador e independente (dados, fila e
  *     contador local de 300/mes proprios).
- *   - Ritmo PROVISORIO: no maximo 1 chamada a cada 3,2 s POR COMPUTADOR (18,75 por minuto). Com 10 computadores
- *     em lote ao mesmo tempo isso soma 187,5/min e PODE EXCEDER a cota compartilhada de 100/min; o novo
- *     intervalo sera decidido numa etapa separada (docs/app-web-etapa-06.md).
+ *   - Ritmo (decisao do usuario): no maximo 1 chamada a cada 7,5 s POR COMPUTADOR (8 por minuto), uma de cada
+ *     vez (fila: nunca duas chamadas simultaneas nesta instalacao). Premissa: ate 10 instalacoes ativas por
+ *     empresa no mesmo projeto = 80/min, com margem sob a cota compartilhada de 100/min. O ritmo NAO controla
+ *     a cota diaria compartilhada (100/dia): ela deve ser acompanhada no Google Cloud (docs/app-web-etapa-06.md).
  *   - A cota DIARIA do projeto (100) pode bloquear chamadas mesmo quando este computador ainda tem saldo no
  *     limite mensal local; a tentativa recusada pelo Google ja foi contada aqui (conta antes de chamar).
  *   - A chave vive so aqui (no servidor); nunca e devolvida, nem registrada.
@@ -35,9 +36,9 @@ import { capitalDaUf, distanciaEmLinhaRetaEmMetros, FONTE as FONTE_DOS_PONTOS, D
 // So aparecem na tela: o aplicativo nao consegue conferi-las.
 export const COTA_DIARIA_DO_GOOGLE = 100;
 export const COTA_POR_MINUTO_DO_GOOGLE = 100;
-// PROVISORIO (por computador): com 10 computadores pode exceder a cota compartilhada por minuto. Novo valor
-// so em etapa separada, com autorizacao.
-export const INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS = 3_200;
+// Por computador (decisao do usuario): 7,5 s = 8 por minuto. Com ate 10 instalacoes ativas no mesmo projeto,
+// 80 por minuto: margem de 20% sob a cota compartilhada de 100/min. Nao protege a cota diaria compartilhada.
+export const INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS = 7_500;
 export const MAXIMO_POR_LOTE = 30;
 export const PROVEDOR = 'Google Maps (Routes API)';
 export const CRITERIO = 'Rota de carro (DRIVE), sem trânsito em tempo real (TRAFFIC_UNAWARE)';
@@ -183,8 +184,8 @@ export function criarServicoRotasGoogle({
           return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'O IBGE não tem um ponto seguro para a sede ou para a capital (pelo código). Nenhuma consulta ao Google foi feita.', contabilizada: false });
         }
 
-        // Ritmo PROVISORIO: intervalo minimo desde a ultima chamada (18,75 por minuto neste computador; a cota por minuto do
-        // Google e compartilhada pelo projeto da empresa e pode ser excedida com muitos computadores ao mesmo tempo).
+        // Ritmo: intervalo minimo desde o inicio da ultima chamada (7,5 s; 8 por minuto neste computador). Isto roda dentro
+        // da fila (serializar), entao as consultas desta instalacao nunca sao simultaneas.
         const decorrido = agora().getTime() - ultimaChamadaEm;
         if (ultimaChamadaEm > 0 && decorrido < intervaloMinimoMs) await esperar(intervaloMinimoMs - decorrido);
 

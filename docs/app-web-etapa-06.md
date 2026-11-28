@@ -96,8 +96,8 @@ npm.cmd run rotas:iniciar-contador
 - `GET /api/rotas-google/estado` · `POST /api/rotas-google/verificar-lote` · `POST /api/rotas-google/consulta/:codigo`
   (JSON, origem local, `Cache-Control: no-store`). **Nenhuma rota guarda o resultado.**
 - **Servidor sem estado** (`src/app/rotas-google.js`): valida o código, pega a sede e a capital **por código IBGE**, espera o ritmo
-  (**≥ 3,2 s entre chamadas por computador, provisório**, 18,75 por minuto; com 10 computadores ativos no projeto da empresa isso pode
-  exceder a cota compartilhada de 100 por minuto: ver "Instalações independentes, cotas e ritmo"), **reserva a tentativa no contador (gravada em disco)**, faz **uma** chamada
+  (**≥ 7,5 s entre o início de uma chamada e o da seguinte, por computador**, 8 por minuto, **uma de cada vez**: as consultas passam
+  por uma fila e nunca são simultâneas na mesma instalação; ver "Instalações independentes, cotas e ritmo"), **reserva a tentativa no contador (gravada em disco)**, faz **uma** chamada
   e devolve o resultado só a quem pediu. O único "estado" é o instante da última chamada (ritmo).
 - **Conector do Google** (`src/connectors/google-rotas/`): uma chamada, chave **só no cabeçalho** `X-Goog-Api-Key`, motivos de erro
   **fixos** (nunca o texto do Google), resposta sem distância ou implausível vira "indisponível" (**nunca zero**), 15 s de limite,
@@ -115,8 +115,9 @@ npm.cmd run rotas:iniciar-contador
 
 ## Instalações independentes, cotas e ritmo (decisão do usuário em 28/11/2026)
 
-**Nenhum comportamento mudou:** só textos, comentários e testes foram alinhados a esta decisão. O intervalo no código continua
-**3,2 s** (`INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS`), agora marcado como **provisório**.
+A decisão de instalação independente (28/11/2026) não mudou o comportamento. Depois, por decisão do usuário, o intervalo entre
+consultas por computador passou de **3,2 s para 7,5 s** (`INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS = 7_500`; ver "Ritmo", abaixo).
+Cotas, limite mensal de 300 e resultado das rotas **não mudaram**.
 
 ### Uma instalação por computador, sem servidor central
 
@@ -148,28 +149,29 @@ npm.cmd run rotas:iniciar-contador
 - Quando a cota do Google é atingida, o Google recusa a chamada. **Como o aplicativo conta a tentativa antes de chamar, a tentativa
   recusada também gasta o contador local** daquele computador, sem repetição automática, e o município aparece como "indisponível".
 
-### Ritmo: intervalo PROVISÓRIO de 3,2 s (o novo valor fica para uma etapa separada)
+### Ritmo: 7,5 s entre consultas em cada computador (decisão do usuário)
 
-- **Hoje (provisório):** 1 chamada a cada **3,2 s por computador** = 60 ÷ 3,2 = **18,75 por minuto**. O código não foi alterado.
-- Uma versão anterior deste texto (e do código e dos testes) presumia **5 computadores** (5 × 18,75 ≈ 94 por minuto, abaixo da cota).
-  **Com 10 instalações ativas ao mesmo tempo no projeto da empresa**, 10 × 18,75 = **187,5 por minuto**, o que **pode exceder a cota
-  compartilhada de 100 por minuto**. O excedente seria recusado pelo Google e ainda gastaria o contador local de cada computador.
-- **O novo intervalo será decidido numa etapa separada**, com autorização expressa, testes e documentação. Para essa decisão, as opções
-  calculadas com a premissa de **até 10 instalações ativas** e meta de usar **no máximo 80 % da cota por minuto** (sugestão de
-  28/11/2026: 7,5 s; **nada escolhido**):
+- **Implementado:** no máximo **1 chamada a cada 7,5 s por computador** = 60 ÷ 7,5 = **8 por minuto**. O intervalo conta do início
+  de uma chamada ao início da seguinte. As consultas de uma instalação passam por **uma fila**: mesmo que cheguem pedidos ao mesmo
+  tempo (duas abas, por exemplo), elas saem **uma de cada vez**, nunca simultâneas. Antes era 3,2 s (18,75 por minuto).
+- **Premissa:** **até 10 instalações ativas por empresa**, todas no **mesmo projeto do Google Cloud** (mesma chave). Nesse cenário,
+  10 × 8 = **80 consultas por minuto no projeto**, uma **margem de 20 %** sob a **cota compartilhada de 100 por minuto**.
+- **O que o ritmo NÃO faz:** não controla nem garante a **cota diária compartilhada de 100 consultas** do projeto. Cada instalação
+  continua com o **seu contador mensal local** (300), e nenhuma enxerga as outras. O **limite diário deve ser acompanhado no Google
+  Cloud** (console → Cotas da Routes API, e relatório de uso). Com 10 instalações, 100 consultas no dia se esgotam em cerca de
+  **1 min 15 s** de lotes simultâneos a 80 por minuto.
+- **Se a premissa mudar** (mais de 10 instalações ativas no mesmo projeto, ou outra cota por minuto), a margem deixa de valer. Conta:
+  intervalo mínimo (s) ≥ 60 × instalações ativas ÷ (0,8 × cota por minuto do projeto). Exemplos para referência:
 
-| Intervalo por computador | Por minuto (1 computador) | 10 computadores juntos | Margem sob 100/min | Lote de 30 leva |
+| Intervalo por computador | Por minuto (1 computador) | 10 computadores juntos | Margem sob 100/min | Lote de 30 leva (aprox.) |
 |---|---|---|---|---|
-| 3,2 s (provisório, atual) | 18,75 | 187,5 | **pode exceder** | cerca de 1 min 36 s |
-| 6,0 s | 10 | 100 | nenhuma | 3 min |
-| 7,5 s | 8 | 80 | 20 % | 3 min 45 s |
-| 10 s | 6 | 60 | 40 % | 5 min |
+| 3,2 s (anterior) | 18,75 | 187,5 | **excede** | 1 min 33 s |
+| **7,5 s (atual)** | **8** | **80** | **20 %** | **3 min 38 s** |
+| 10 s | 6 | 60 | 40 % | 4 min 50 s |
 
-- **Regra geral**: intervalo mínimo (s) ≥ 60 × computadores ativos ÷ (0,8 × cota por minuto do projeto). Se o número de computadores
-  ou a cota do cliente mudar, a conta muda (fase de configuração por cliente, `docs/kit-lgpd-produto.md`, Fase 9).
-- O ritmo **não protege a cota diária**: com qualquer intervalo, a cota de 100 por dia do projeto continua sendo o limite que acaba
-  primeiro.
-- O teste unitário de constantes agora só confere que o intervalo continua **3,2 s** (provisório) e cita o risco com 10 computadores.
+  *(Tempo do lote = 29 intervalos entre 30 chamadas, sem contar a resposta do Google.)*
+- **Testes:** os testes unitários conferem o valor de 7,5 s, a conta 10 × 8 ≤ 80 % de 100, a espera entre duas consultas seguidas e
+  que pedidos simultâneos na mesma instalação saem um de cada vez, com pelo menos 7,5 s entre os inícios (com relógio falso, sem Google).
 
 ## Pontos do IBGE e limitações (documentadas na tela e no Excel)
 

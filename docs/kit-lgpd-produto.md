@@ -25,8 +25,9 @@
 - **Cotas do Google são do projeto da empresa**, compartilhadas por todos os computadores dela (que usam a mesma chave); **não se
   separam por computador nem por chave**. A **cota diária do projeto pode bloquear chamadas mesmo quando um computador ainda tem saldo
   mensal** no contador local.
-- **Ritmo provisório:** o intervalo atual (3,2 s, 18,75 por minuto por computador) pode somar 187,5 por minuto com 10 instalações e
-  **exceder** a cota compartilhada de 100. O novo intervalo fica para **etapa separada**; opções calculadas em `docs/app-web-etapa-06.md`.
+- **Ritmo:** **7,5 s entre consultas em cada computador** (8 por minuto, uma de cada vez). Premissa: até 10 instalações ativas por
+  empresa no mesmo projeto = 80 por minuto, com margem sob a cota compartilhada de 100. **Não controla a cota diária compartilhada**
+  (100/dia), que deve ser acompanhada no Google Cloud. Detalhes em `docs/app-web-etapa-06.md`.
 
 ## 2. Quem é quem na LGPD no Modelo A
 
@@ -106,8 +107,8 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
   passar para uma configuração do cliente, com valores padrão seguros.
 - **Por quê:** cada cliente terá a **própria chave, a própria conta de faturamento e as próprias cotas** no Google.
 - **Ritmo por instalação:** calcular o intervalo a partir da cota por minuto do projeto do cliente e do número de instalações ativas
-  (intervalo ≥ 60 × instalações ÷ (0,8 × cota por minuto)). Hoje o código usa **3,2 s, provisório**; o novo valor é decidido numa
-  etapa separada (com 10 instalações e cota de 100/min, a conta dá 7,5 s; nada escolhido).
+  (intervalo ≥ 60 × instalações ÷ (0,8 × cota por minuto)). Hoje o código usa **7,5 s fixo** (premissa de 10 instalações e cota de
+  100/min); tornar isso configurável por cliente é desta fase.
 
 ## 5. Outros pontos da venda (não são LGPD, mas travam a venda)
 
@@ -132,12 +133,12 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 3. Quem será o advogado e o encarregado de dados.
 4. Preço, forma de licença (por computador, por empresa, assinatura) e atualização.
 5. Ferramenta do instalador (Fase 8).
-6. Em etapa separada: confirmar a premissa de **até 10 instalações ativas** por projeto do Google e escolher o novo intervalo por
-   computador (hoje 3,2 s, provisório); a mudança no código e nos testes é uma etapa própria.
+6. *(Decidido: 7,5 s por computador, com a premissa de até 10 instalações ativas por projeto.)* Falta decidir como acompanhar a
+   cota diária compartilhada no Google Cloud (quem olha e com que frequência).
 
 ## 7. Estado em 28/11/2026
 
 - **Google rotas:** `GOOGLE_ROTAS_ATIVO=sim` no `.env` **local** (já estava assim desde 17/11/2026; conferido só o interruptor, sem
   ler a chave). Contador local: **1 de 300** em 2026-11. O `.env.example` continua com `nao`: **todo cliente novo começa desligado**.
-- **Nada da seção 4 foi implementado.** O intervalo entre consultas no código continua **3,2 s** (provisório); o novo valor
-  depende de decisão em etapa separada.
+- **Nada da seção 4 foi implementado.** O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
+  usuário; fora do roteiro da seção 4).
