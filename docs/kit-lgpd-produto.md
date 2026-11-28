@@ -15,6 +15,7 @@
 | 28/11/2026 | Cotas do Google no console do projeto interno: **100 por dia e 100 por minuto** (são do projeto, compartilhadas por todos os computadores da empresa; o limite de 300/mês é de cada computador). |
 | 28/11/2026 | **Instalação independente em cada computador, sem servidor central.** Dados, histórico, exportações, lote/fila e contador de 300/mês são **locais a cada instalação**; dez instalações podem chegar a **3.000 consultas no mês** pelo limite local. |
 | 28/11/2026 | **Cada empresa cliente usa o próprio projeto e a própria conta de faturamento do Google Cloud**, e **todas as instalações dela usam a mesma chave da empresa**. **O instalador não inclui a chave de teste nem qualquer chave da nossa conta.** |
+| 28/11/2026 | **Não usar backup externo.** Consequência: falha, roubo ou perda do computador pode causar **perda irreversível** dos dados daquela instalação. Textos antigos que recomendam cópia em outro local ainda não foram revistos (ver Fase 4, "Divergência a resolver"). |
 
 ### 1.1 Consequências da instalação independente
 
@@ -91,6 +92,78 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 - **O quê:** o cliente define por quanto tempo guarda exportações, arquivos em quarentena e (quando existirem) logs; limpeza só por ação
   do administrador ou em rotina configurada, sempre com registro do que foi apagado. **Nunca apaga conferências sozinho.**
 - **Por quê:** a LGPD pede guardar só pelo tempo necessário. Hoje as exportações nunca são apagadas.
+- **Situação:** **não implementada.** Há só o rascunho para decisão abaixo.
+
+#### Retenção dos dados locais — RASCUNHO PARA DECISÃO (28/11/2026)
+
+> **Nada aqui foi aprovado nem implementado.** É uma análise feita só pela leitura do código e dos documentos (os dados reais de
+> `dados/` e `exportacoes/` **não** foram lidos). Os prazos de **90 dias** (exportações e aviso de quarentena) e a ideia de guardar
+> **uma cópia por dia durante 30 dias** são **sugestões do Claude**: **não foram aprovados pelo usuário** e **não são orientação
+> jurídica**. Os prazos finais devem passar pelo advogado/encarregado de dados. Nenhuma limpeza ou exclusão foi implementada.
+
+**Premissas (decisões do usuário):** cada computador é uma instalação independente; não há login; **não haverá backup externo**.
+
+**Decisão atual de não usar backup externo e sua consequência:** sem cópia fora do computador, **falha de disco, roubo, formatação ou
+perda do computador podem causar perda irreversível** das conferências, do histórico e das exportações daquela instalação. As cópias
+locais de recuperação ficam **no mesmo disco**: protegem contra corrupção acidental, **não** contra a perda do computador. Além disso,
+o aplicativo apaga arquivos com `fs.rm`, que **não passa pela Lixeira do Windows**: toda exclusão é definitiva.
+
+**Divergência a resolver (textos NÃO alterados nesta etapa):** estes textos ainda recomendam guardar cópia em outro local, o que
+contradiz a decisão acima:
+- a tela da conferência manual (`src/app/public/index.html`, aviso `manual-aviso-geral`: "Guarde uma cópia separada dessa pasta em
+  local seguro da empresa") e o aviso de arquivo grande (`src/app/public/manual.js`: "Considere guardar uma cópia");
+- o comentário de `src/app/manual-armazenamento.js` ("deve guardar uma copia separada em local seguro da empresa");
+- `CLAUDE.md` (etapa 5: "o usuário deve guardar uma cópia separada em local seguro da empresa"), `README.md` (etapa 5),
+  `docs/app-web-etapa-05.md` ("Você precisa guardar uma cópia separada da pasta `dados/`");
+- `docs/app-web-etapa-06.md` e a seção 1.1 deste documento ("A cópia externa fica a cargo de cada empresa"; "não substituem a cópia
+  externa (guia D2)"); o documento D2 da seção 3 ("backup de `dados/`");
+- `docs/lgpd-rascunho-inventario-de-dados.md` (seções 3, 4 e 7: "cópia externa de `dados/` e `exportacoes/` com restauração testada").
+
+**Comportamento atual, por categoria (conferido no código):**
+
+| Categoria | Onde fica | O que o código faz hoje | Dado pessoal? |
+|---|---|---|---|
+| Conferências manuais (situação vigente) | `dados/transferegov-manual.json` | Nunca apaga. "Retirar" volta a "não conferido" e mantém o histórico. Aviso na tela se o arquivo passar de 5 MB. | Sim (responsável e textos livres) |
+| Histórico de revisões | mesmo arquivo | Só cresce. Com **1.000 revisões** num município, novas gravações são **recusadas** (422); nada é podado. O hash impede editar o histórico por fora. | Sim |
+| Cópias de recuperação das conferências | `dados/copias/` | Cópia **inteira** após cada gravação; ficam as **50 mais recentes** (limite por **quantidade**, não por tempo). | Sim |
+| Quarentena das conferências | `dados/transferegov-manual.corrompido-*.json` | Criada quando o arquivo principal está inválido. **Nunca é limpa.** | Sim |
+| Exportações Excel | `exportacoes/*.xlsx` | **Nunca apagadas** nem sobrescritas. Nome só com data e id do lote; o conteúdo traz responsável e observações. | Sim |
+| Contador do Google e cópias | `dados/rotas-google-contador.json`, `dados/rotas-google-contador-copias/` | Só números; 20 cópias; histórico mensal cresce 1 linha por mês; quarentena (`*.corrompido-*`) nunca limpa. | Não |
+| Cache de fontes públicas | `cache/municipios.json` (7 dias), `cache/localidades-ibge-2022.json` (30 dias) | Sobrescrito ao renovar. | Não |
+| Navegador | `localStorage` | Último responsável digitado e seleção de municípios, até limpar o navegador. | Sim (nome) |
+| Memória e logs | RAM e console | Lotes somem ao reiniciar; não há arquivo de log. | Não |
+| Temporários e trava | `dados/.tmp-*`, arquivo de trava | Apagados automaticamente (temporários após 60 s; trava ao fim da gravação). | Não |
+
+**Opções por categoria (para decisão; nada implementado):**
+
+1. **Conferências manuais:** manter enquanto o município for de interesse; nada é apagado sozinho. Remoção de nomes, se um dia for
+   necessária, pela Fase 6 (anonimização), não por exclusão automática.
+2. **Histórico de revisões:** manter (é a trilha de quem conferiu o quê, e o hash depende dela). A decidir: por quanto tempo a trilha é
+   útil e o que fazer ao chegar a 1.000 revisões (aceitar o bloqueio, como hoje; ou arquivar/compactar as revisões antigas, o que
+   exige um mecanismo novo).
+3. **Exportações:** prazo configurável com **limpeza só por ação da pessoa** (listar as antigas, confirmar, registrar nome e data do
+   que foi apagado, nunca o conteúdo). *Sugestão do Claude, não aprovada: 90 dias.* Limite: o aplicativo só controla `exportacoes/`;
+   cópias baixadas, enviadas por e-mail ou abertas no Excel ficam fora do alcance dele (exige orientação à equipe).
+4. **Cópias de recuperação:** manter as 50 por quantidade; opcionalmente acrescentar um piso por tempo. *Sugestão do Claude, não
+   aprovada: guardar também 1 cópia por dia dos últimos 30 dias.* Sem backup externo, essas cópias são a única forma de recuperação
+   (e não cobrem a perda do disco). Custo: cada cópia é o arquivo inteiro (perto de 5 MB, 80 cópias ≈ 400 MB).
+5. **Quarentena (conferências e contador):** manter até alguém analisar; apagar só por ação da pessoa, com registro. *Sugestão do
+   Claude, não aprovada: aviso na tela depois de 90 dias, sem apagar sozinho* (a quarentena pode ser a única cópia de algo perdido).
+6. **Contador do Google:** manter indefinidamente (só números, necessário para o limite mensal, cresce 1 linha por mês).
+7. **Navegador:** decidir se o nome do último responsável continua sendo lembrado (em computador compartilhado ele fica até limpar o
+   navegador); opções: botão "esquecer meu nome" ou não lembrar.
+8. **Registro das exclusões** (se a Fase 4 for implementada): arquivo local só com data, tipo, nome do arquivo e quantidade, nunca o
+   conteúdo. Sem login, ele **não identifica com segurança quem apagou** (no máximo um nome autodeclarado).
+
+**Decisões pendentes (do usuário):**
+1. Prazo das exportações e se a limpeza é manual ou por rotina configurada.
+2. Prazo do aviso de quarentena e se pode haver exclusão.
+3. Cópias: só as 50 por quantidade, ou também um piso por tempo.
+4. Histórico: tempo de utilidade e o que fazer ao chegar a 1.000 revisões.
+5. Navegador: lembrar ou não o nome do responsável.
+6. Registro de exclusões: existir ou não, por quanto tempo, aceitando que não identifica a pessoa.
+7. Validação dos prazos com o advogado/encarregado de dados.
+8. Resolver a divergência entre a decisão de não usar backup externo e os textos listados acima (tela, código e documentos).
 
 ### Fase 5 — Localizar e exportar os dados de uma pessoa (M)
 - **O quê:** o administrador busca um nome e recebe onde ele aparece (conferências e revisões) e um arquivo com esses registros.
