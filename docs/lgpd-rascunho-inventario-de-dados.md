@@ -55,7 +55,7 @@
 | Histórico das conferências (1 e 2) | Indefinido, sem exclusão | Manter pelo tempo de utilidade comercial/contratual; definir se o nome é anonimizado quando a pessoa sai | Pendente |
 | Cópias de recuperação (2) | 50 mais recentes | Manter a regra; **sem cópia externa** (decisão do usuário: não haverá backup externo; as cópias ficam no mesmo disco e não protegem contra a perda do computador) | Decidido em 28/11/2026: 50 mais recentes + 1 por dia dos últimos 30 dias (`docs/kit-lgpd-produto.md`, Fase 4; não implementado) |
 | Quarentena de arquivos inválidos (2) | Sem limpeza | Apagar depois da análise, com registro | Pendente |
-| Exportações (3) | Nunca apagadas | Apagar após N dias (exemplo: 90) ou após uso; ou mover para pasta com acesso restrito | Pendente |
+| Exportações (3) | Nunca apagadas; desde 30/11/2026 a tela **avisa** as que têm mais de 90 dias (só aviso, sem apagar) | Apagar após N dias (exemplo: 90) ou após uso; ou mover para pasta com acesso restrito | Decidido em 28/11/2026: aviso aos 90 dias (feito) e exclusão só manual e confirmada (não implementada; aguarda revisão jurídica). Ver `docs/kit-lgpd-produto.md`, Fase 4 |
 | `localStorage` (4) | Até limpar o navegador | Manter só o necessário; orientar em computadores compartilhados | Pendente |
 | Logs com IP/usuário (futuro) | Não existem | Prazo curto e finalidade de segurança | Pendente |
 | Contas de usuários (futuro) | Não existem | Desativar ao desligamento; apagar ou anonimizar depois de N meses | Pendente |

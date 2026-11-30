@@ -10,7 +10,7 @@
  * - Download: so por nome, validado por um padrao estrito, dentro da pasta.
  */
 
-import { open, mkdir, stat, readFile } from 'node:fs/promises';
+import { open, mkdir, stat, readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -86,4 +86,56 @@ export async function caminhoSeguroDeExportacao(nome, pasta = pastaDasExportacoe
 export async function lerExportacao(nome, pasta = pastaDasExportacoes()) {
   const caminho = await caminhoSeguroDeExportacao(nome, pasta);
   return caminho ? readFile(caminho) : null;
+}
+
+// ------------------------------------------------ aviso de exportacoes antigas
+// Kit LGPD, Fase 4, decisao 1: depois de 90 dias o aplicativo LISTA e AVISA. E so informativo: nada aqui
+// apaga, move ou abre arquivos (a exclusao manual aguarda a revisao juridica).
+export const PRAZO_DE_AVISO_DAS_EXPORTACOES_EM_DIAS = 90;
+const UM_DIA_EM_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Lista SO os metadados das exportacoes da pasta: nome e data do arquivo (data de modificacao, que e a da
+ * criacao, porque o aplicativo nunca reescreve uma exportacao). Usa so `readdir` e `stat`: o conteudo dos
+ * arquivos Excel nunca e aberto nem lido.
+ * "Antiga" = MAIS de 90 dias. Exatamente 90 dias ainda esta dentro do prazo.
+ *
+ * @param {string} [pasta]
+ * @param {{ agora?: Date }} [opcoes]
+ * @returns {Promise<{ prazoEmDias: number, total: number, antigas: number, arquivos: Array<{ nome: string, modificadoEm: string, idadeEmDias: number, antiga: boolean }> }>}
+ */
+export async function listarExportacoes(pasta = pastaDasExportacoes(), { agora = new Date() } = {}) {
+  const limiteMs = PRAZO_DE_AVISO_DAS_EXPORTACOES_EM_DIAS * UM_DIA_EM_MS;
+  let entradas;
+  try {
+    entradas = await readdir(pasta, { withFileTypes: true });
+  } catch (erro) {
+    if (erro.code === 'ENOENT') return { prazoEmDias: PRAZO_DE_AVISO_DAS_EXPORTACOES_EM_DIAS, total: 0, antigas: 0, arquivos: [] };
+    throw erro;
+  }
+  const arquivos = [];
+  for (const entrada of entradas) {
+    // So arquivos comuns com nome de exportacao (o mesmo padrao do download); pastas, atalhos e outros arquivos ficam de fora.
+    if (!entrada.isFile() || !NOME_VALIDO.test(entrada.name)) continue;
+    let info;
+    try {
+      info = await stat(path.join(pasta, entrada.name));
+    } catch {
+      continue; // sumiu entre a listagem e o stat
+    }
+    const idadeMs = agora.getTime() - info.mtimeMs;
+    arquivos.push({
+      nome: entrada.name,
+      modificadoEm: new Date(info.mtimeMs).toISOString(),
+      idadeEmDias: Math.max(0, Math.floor(idadeMs / UM_DIA_EM_MS)),
+      antiga: idadeMs > limiteMs,
+    });
+  }
+  arquivos.sort((a, b) => a.modificadoEm.localeCompare(b.modificadoEm) || a.nome.localeCompare(b.nome));
+  return {
+    prazoEmDias: PRAZO_DE_AVISO_DAS_EXPORTACOES_EM_DIAS,
+    total: arquivos.length,
+    antigas: arquivos.filter((a) => a.antiga).length,
+    arquivos,
+  };
 }

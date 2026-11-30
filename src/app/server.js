@@ -24,7 +24,7 @@ import { obterMunicipios, buscar, listarUfs, aquecerCache, LIMITE_MAXIMO, SEM_PR
 import { criarGerenciadorDeLotes, ErroDeLote } from './lote.js';
 import { estadoDosCaches } from './cache-fontes.js';
 import { montarPlanilhas, gerarBuffer } from './exportar-excel.js';
-import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, pastaDasExportacoes, TIPO_XLSX } from './exportacoes.js';
+import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, listarExportacoes, pastaDasExportacoes, TIPO_XLSX } from './exportacoes.js';
 import { readFileSync } from 'node:fs';
 import { criarArmazenamento } from './manual-armazenamento.js';
 import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
@@ -274,6 +274,12 @@ const servidor = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/lotes') {
       return responderJson(res, 200, { limites: gerenciadorDeLotes.limites(), atual: gerenciadorDeLotes.atual() });
+    }
+
+    // Lista SO metadados (nome e data) das exportacoes, para o aviso das que tem mais de 90 dias.
+    // So leitura (GET): nao ha rota para apagar, e o conteudo dos arquivos nao e aberto.
+    if (url.pathname === '/api/exportacoes') {
+      return responderJson(res, 200, await listarExportacoes());
     }
 
     // Download de uma exportacao ja gravada: so por nome, validado de forma estrita.

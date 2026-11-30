@@ -499,6 +499,39 @@ function atualizarBotaoExportar() {
     !ultimoLote.itens.some((i) => i.estado === 'concluido');
 }
 
+// Aviso de exportacoes com MAIS de 90 dias (Kit LGPD, Fase 4, decisao 1). So informativo: lista nome e data,
+// nao abre os arquivos e NAO oferece botao para apagar (a exclusao manual aguarda a revisao juridica).
+const MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS = 20;
+
+async function verificarExportacoesAntigas() {
+  const alvo = $('exportacoes-antigas');
+  let lista;
+  try {
+    const resposta = await fetch('/api/exportacoes');
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    lista = await resposta.json();
+  } catch {
+    alvo.replaceChildren(el('p', { class: 'dica' }, 'Não foi possível verificar se há exportações antigas nesta pasta.'));
+    return;
+  }
+  if (!lista.total) { alvo.replaceChildren(); return; }
+  const prazo = lista.prazoEmDias;
+  if (!lista.antigas) {
+    alvo.replaceChildren(el('p', { class: 'dica' }, `${lista.total} exportação(ões) do Excel neste computador; nenhuma com mais de ${prazo} dias.`));
+    return;
+  }
+  const antigas = lista.arquivos.filter((a) => a.antiga);
+  const itens = antigas.slice(0, MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS).map((a) =>
+    el('li', {}, `${a.nome} — ${new Date(a.modificadoEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`));
+  const resto = antigas.length - itens.length;
+  alvo.replaceChildren(el('div', { class: 'aviso-guarda', role: 'note' },
+    el('strong', {}, `${antigas.length} exportação(ões) do Excel com mais de ${prazo} dias nesta pasta (de ${lista.total} no total).`),
+    el('p', {}, 'Esses arquivos ficam neste computador, na pasta exportacoes/, e podem conter informação comercial e nomes de responsáveis. ' +
+      'O aplicativo não apaga nada sozinho e ainda não oferece exclusão. Cópias baixadas, enviadas por e-mail ou guardadas em outro lugar não aparecem nesta lista.'),
+    el('ul', { class: 'lista-simples' }, ...itens),
+    resto > 0 ? el('p', {}, `E mais ${resto} arquivo(s) antigo(s).`) : null));
+}
+
 async function exportarLote() {
   if (!ultimoLote || exportando) return;
   exportando = true;
@@ -522,6 +555,7 @@ async function exportarLote() {
       partes.push(el('a', { href: corpo.download, download: corpo.arquivo }, 'Baixar de novo'));
     }
     aviso.replaceChildren(...partes);
+    verificarExportacoesAntigas();
   } catch (erro) {
     aviso.textContent = `Não foi possível exportar: ${erro.message}`;
   } finally {
@@ -702,6 +736,7 @@ selecionados = carregarSelecao();
 renderSelecionados();
 carregarUfs();
 carregarLoteInicial();
+verificarExportacoesAntigas();
 
 // Rotas pelo Google (so na tela; os resultados nao sao guardados em lugar nenhum).
 rotasIniciar(() => selecionados);

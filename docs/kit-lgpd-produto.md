@@ -95,10 +95,10 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
   do administrador ou em rotina configurada, sempre com registro do que foi apagado. **Nunca apaga conferências sozinho.**
 - **Por quê:** a LGPD pede guardar só pelo tempo necessário. Hoje as exportações nunca são apagadas.
 - **Situação:** **não implementada.** As decisões de retenção foram **aprovadas pelo usuário em 28/11/2026** para orientar a
-  implementação (abaixo). **Foram implementados só** o aviso da decisão 4 (mensagem clara quando o limite de 1.000 revisões bloqueia
-  uma nova revisão) e a decisão 5 (o navegador não lembra mais o último responsável), ambos em 30/11/2026. As demais decisões
-  continuam **não implementadas**: nenhuma exclusão, aviso de prazo ou controle de exportações, quarentena ou cópias (aguardam a
-  revisão jurídica).
+  implementação (abaixo). **Foram implementados só:** o aviso da decisão 4 (mensagem clara quando o limite de 1.000 revisões bloqueia
+  uma nova revisão), a decisão 5 (o navegador não lembra mais o último responsável) e o **aviso** da decisão 1 (lista e avisa as
+  exportações com mais de 90 dias, sem apagar), todos em 30/11/2026. As demais decisões continuam **não implementadas**: nenhuma
+  exclusão (nem de exportações), nenhum aviso de quarentena e nenhuma regra nova de cópias (aguardam a revisão jurídica).
 
 #### Retenção dos dados locais — DECISÕES APROVADAS PELO USUÁRIO (28/11/2026)
 
@@ -108,6 +108,19 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 
 1. **Exportações (`exportacoes/*.xlsx`):** depois de **90 dias**, o aplicativo **lista e avisa** quais estão antigas. A exclusão é
    **só manual**, por ação da pessoa e **com confirmação**. **Nunca apagar automaticamente** (não haverá rotina de limpeza).
+   - **Aviso IMPLEMENTADO em 30/11/2026** (só o aviso; **a exclusão manual NÃO foi implementada** e aguarda a revisão jurídica).
+     `listarExportacoes()` em `src/app/exportacoes.js` lê **só metadados** (nome e data do arquivo, com `readdir` e `stat`; o conteúdo
+     dos arquivos Excel **nunca é aberto**) e marca como antiga a exportação com **mais de 90 dias**; **exatamente 90 dias ainda está
+     no prazo**. A data usada é a de modificação do arquivo, que é a da criação, porque o aplicativo nunca reescreve uma exportação.
+     Considera só arquivos com nome de exportação (o mesmo padrão do download); pastas e outros arquivos ficam de fora.
+   - Rota **só de leitura** `GET /api/exportacoes` (nome, data, idade em dias e marcação). **Não há rota nem botão para apagar.**
+   - Tela (painel do lote): ao abrir a página e depois de cada exportação, mostra "N exportação(ões) do Excel com mais de 90 dias
+     nesta pasta", a lista (nome, data e idade; até 20) e o aviso de que os arquivos ficam no computador, podem ter informação
+     comercial e nomes, que o aplicativo não apaga nada sozinho e ainda não oferece exclusão, e que cópias baixadas, enviadas por e-mail
+     ou guardadas em outro lugar não aparecem na lista. Sem antigas, só uma linha discreta com o total.
+   - Testes: `tests/unitarios/exportacoes-antigas.test.js` (pasta temporária: arquivo recente, **exatamente 90 dias**, 90 dias e 1
+     segundo e 200 dias; só metadados; ignora outros arquivos e pastas; pasta inexistente; listar não altera nada; o código não abre o
+     conteúdo nem tem caminho para apagar; a tela só faz GET e não tem botão).
 2. **Quarentena** (`dados/transferegov-manual.corrompido-*.json` e a do contador): **avisar depois de 90 dias**; **manter até a
    revisão**; exclusão **só por ação explícita e confirmada**. **Nunca apagar automaticamente por prazo.**
 3. **Cópias locais de recuperação das conferências (`dados/copias/`):** manter as **50 mais recentes** e, **além disso, pelo menos uma
@@ -149,9 +162,9 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 
 **O que ainda falta (nada disto foi feito):**
 - A revisão jurídica da decisão 8, antes de qualquer exclusão.
-- Implementar, cada item em etapa autorizada: o aviso de exportações antigas e a exclusão manual confirmada; o aviso de quarentena e a
-  exclusão confirmada; a regra de cópias diárias. *(Parar de lembrar o nome no navegador foi feito em 30/11/2026: ver decisão 5.)* *(A mensagem de bloqueio ao atingir 1.000
-  revisões foi feita em 30/11/2026: ver decisão 4.)*
+- Implementar, cada item em etapa autorizada: a exclusão manual confirmada das exportações; o aviso de quarentena e a exclusão
+  confirmada; a regra de cópias diárias. *(Já feitos em 30/11/2026: o aviso de exportações antigas, ver decisão 1; parar de lembrar o
+  nome no navegador, ver decisão 5; a mensagem de bloqueio ao atingir 1.000 revisões, ver decisão 4.)*
 - Decidir depois: arquivamento ou aumento do limite quando um município chegar a 1.000 revisões.
 - ~~Rever os textos que ainda recomendam cópia externa~~ — **feito em 30/11/2026** (ver "Divergência a resolver", abaixo).
 
