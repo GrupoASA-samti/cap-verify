@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import {
-  criarArmazenamento, ErroDeArmazenamento, ErroDeVersao, validarConteudo, calcularHash,
+  criarArmazenamento, ErroDeArmazenamento, ErroDeVersao, ErroDeLimiteDeRevisoes, CODIGO_LIMITE_DE_REVISOES, validarConteudo, calcularHash,
   NOME_DO_ARQUIVO, NOME_DA_TRAVA, NOME_DA_PASTA_DE_COPIAS, TAMANHO_DE_AVISO_EM_BYTES, DESCRICAO_DA_VERIFICACAO,
 } from '../../src/app/manual-armazenamento.js';
 import { validarEntrada, LIMITES } from '../../src/app/manual-modelo.js';
@@ -516,8 +516,24 @@ test('limite de 1000 revisoes por municipio: a 1001a e recusada com 422 e o arqu
   await writeFile(arquivoDe(pasta), JSON.stringify({ formato: 1, atualizadoEm: 'x', verificacao: { algoritmo: 'sha256', valor: calcularHash(registros), descricao: DESCRICAO_DA_VERIFICACAO }, registros }));
   const antes = await lerBytes(pasta);
   const a = abrirArmazenamento(pasta);
-  await assert.rejects(a.salvar('2313302', valorDe(), LIMITES.revisoesMaximas), (e) => e instanceof ErroDeArmazenamento && e.status === 422);
+  const copiasAntes = await readdir(path.join(pasta, NOME_DA_PASTA_DE_COPIAS)).catch(() => []);
+  let erro = null;
+  await assert.rejects(a.salvar('2313302', valorDe(), LIMITES.revisoesMaximas), (e) => { erro = e; return e instanceof ErroDeArmazenamento && e.status === 422; });
+  // Erro proprio, com mensagem clara: nada foi salvo, nada foi apagado, e e preciso decidir como seguir.
+  assert.ok(erro instanceof ErroDeLimiteDeRevisoes);
+  assert.equal(erro.codigo, CODIGO_LIMITE_DE_REVISOES);
+  assert.equal(erro.limite, 1000);
+  assert.match(erro.message, /limite de 1\.000 revisões/);
+  assert.match(erro.message, /NÃO foi salva/);
+  assert.match(erro.message, /histórico foi preservado/);
+  assert.match(erro.message, /nenhuma revisão foi apagada/);
+  assert.match(erro.message, /é preciso decidir como proceder/);
+  // O bloqueio nao mexe em nada: arquivo identico, historico com as mesmas 1.000 revisoes e nenhuma copia nova.
   assert.deepEqual(await lerBytes(pasta), antes);
+  assert.equal((await a.obterRegistro('2313302')).historico.length, LIMITES.revisoesMaximas);
+  assert.deepEqual(await readdir(path.join(pasta, NOME_DA_PASTA_DE_COPIAS)).catch(() => []), copiasAntes);
+  // Tentar de novo continua bloqueado (nada foi "liberado" pelo erro).
+  await assert.rejects(a.salvar('2313302', valorDe(), LIMITES.revisoesMaximas), (e) => e instanceof ErroDeLimiteDeRevisoes);
   assert.equal((await a.salvar('2312908', valorDe(), 0)).versao, 1, 'outros municipios continuam podendo gravar');
 });
 

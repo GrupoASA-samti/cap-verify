@@ -268,3 +268,40 @@ test('o serviço não importa conectores nem faz requisições de rede', async (
     assert.doesNotMatch(fonte, /connectors|fetch\(|node:https?|node:net|node:dns|transferegov\.gov|api\.transferegov/i, arquivo);
   }
 });
+
+// ------------------------------------------- limite de 1.000 revisoes (Fase 4, so o aviso)
+test('limite de revisões: o serviço devolve 422 com código próprio e mensagem clara (registrar ou retirar)', async () => {
+  const { ErroDeLimiteDeRevisoes } = await import('../../src/app/manual-armazenamento.js');
+  const tentativas = [];
+  const armazenamento = {
+    salvar: async (codigo, valor, versao) => { tentativas.push({ codigo, acao: valor.acao, versao }); throw new ErroDeLimiteDeRevisoes(1000); },
+    obterRegistro: async () => { throw new Error('não deveria ler o registro depois do bloqueio'); },
+  };
+  const servico = criarServicoManual({ armazenamento, obterMunicipios: async () => MUNICIPIOS, hoje: () => '2026-11-07' });
+  for (const corpo of [
+    { versaoEsperada: 1000, dados: dados() },
+    { versaoEsperada: 1000, dados: { situacao: 'nao_conferido', responsavel: 'Ana Souza', motivoDaAlteracao: 'Conferência feita no município errado.' } },
+  ]) {
+    const e = await erroDe(servico.salvar('2313302', corpo));
+    assert.ok(e instanceof ErroManual);
+    assert.equal(e.status, 422);
+    assert.equal(e.extra.codigo, 'LIMITE_DE_REVISOES');
+    assert.equal(e.extra.limite, 1000);
+    assert.equal(e.extra.erros, undefined, 'não é erro de campo: a tela não deve apontar campos');
+    for (const trecho of [/limite de 1\.000 revisões/, /NÃO foi salva/, /histórico foi preservado/, /nenhuma revisão foi apagada/, /é preciso decidir como proceder/]) {
+      assert.match(e.message, trecho);
+    }
+  }
+  assert.deepEqual(tentativas.map((t) => t.acao), ['registrar', 'retirar']);
+});
+
+test('limite de revisões: a tela mostra o aviso próprio, diz que nada foi salvo e não apaga nada', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const js = await readFile(new URL('../../src/app/public/manual.js', import.meta.url), 'utf8');
+  const trecho = /if \(status === 422 && corpo\.codigo === 'LIMITE_DE_REVISOES'\) \{([\s\S]*?)\n    \}/.exec(js)?.[1] ?? '';
+  assert.ok(trecho, 'tratamento próprio do limite de revisões');
+  assert.match(trecho, /Limite de revisões atingido: a nova revisão não foi salva\./);
+  assert.match(trecho, /corpo\.erro/, 'mostra a mensagem do servidor (histórico preservado, decidir como proceder)');
+  assert.match(trecho, /Nada foi salvo/);
+  assert.doesNotMatch(trecho, /fetch|DELETE|method/, 'o aviso não dispara nenhuma ação');
+});

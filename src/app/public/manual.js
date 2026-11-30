@@ -411,6 +411,16 @@ function manualDesenharEditor(rascunho = null) {
     if (status === 422 && Array.isArray(corpo.erros)) { mostrarErros(corpo.erros); return; }
     if (status === 409) { mostrarConflito(corpo, dados); return; }
     caixaDeErros.className = 'erros-manual';
+    if (status === 422 && corpo.codigo === 'LIMITE_DE_REVISOES') {
+      // Bloqueio da revisao 1.001: o servidor nao apagou nada; a pessoa precisa saber que nada foi salvo e por que.
+      caixaDeErros.replaceChildren(
+        el('strong', {}, 'Limite de revisões atingido: a nova revisão não foi salva.'),
+        el('p', {}, corpo.erro ?? 'Este município chegou ao limite de revisões.'),
+        el('p', {}, 'Nada foi salvo, e o que você digitou continua nesta tela.'));
+      caixaDeErros.hidden = false;
+      caixaDeErros.focus();
+      return;
+    }
     caixaDeErros.replaceChildren(el('strong', {}, corpo.erro ?? `Erro ${status}.`), el('p', {}, 'Nada foi salvo.'));
     caixaDeErros.hidden = false;
     caixaDeErros.focus();

@@ -9,7 +9,7 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { ESTADOS, ROTULOS_DOS_ESTADOS, LIMITES, validarEntrada, dataLocalIso, diasEntre } from './manual-modelo.js';
-import { ErroDeArmazenamento, ErroDeVersao } from './manual-armazenamento.js';
+import { ErroDeArmazenamento, ErroDeLimiteDeRevisoes, ErroDeVersao } from './manual-armazenamento.js';
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const PASTA_PADRAO_DOS_DADOS = path.join(RAIZ, 'dados');
@@ -72,6 +72,8 @@ export function resumoDe(registro, hojeIso = dataLocalIso()) {
 export function criarServicoManual({ armazenamento, obterMunicipios, semPrefeitura = {}, hoje = () => dataLocalIso() }) {
   const traduzir = (erro) => {
     if (erro instanceof ErroManual) return erro;
+    // Limite de revisoes: a tela recebe um codigo proprio para mostrar o aviso certo (nada foi apagado).
+    if (erro instanceof ErroDeLimiteDeRevisoes) return new ErroManual(erro.status, erro.message, { codigo: erro.codigo, limite: erro.limite });
     if (erro instanceof ErroDeArmazenamento) return new ErroManual(erro.status, erro.message);
     return erro;
   };

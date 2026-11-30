@@ -45,6 +45,26 @@ export class ErroDeArmazenamento extends Error {
   }
 }
 
+/**
+ * Bloqueio da revisao 1.001 de um municipio (decisao do usuario, Fase 4 do kit LGPD): nada e apagado,
+ * arquivado nem compactado; a nova revisao simplesmente nao e salva ate alguem decidir como proceder.
+ */
+export const CODIGO_LIMITE_DE_REVISOES = 'LIMITE_DE_REVISOES';
+export const mensagemDoLimiteDeRevisoes = (limite) =>
+  `Este município chegou ao limite de ${limite.toLocaleString('pt-BR')} revisões e a nova revisão NÃO foi salva. ` +
+  'O histórico foi preservado: nenhuma revisão foi apagada, arquivada ou alterada. ' +
+  'Antes de continuar, é preciso decidir como proceder (por exemplo, arquivar o histórico ou aumentar o limite). ' +
+  'Avise quem mantém o aplicativo.';
+
+export class ErroDeLimiteDeRevisoes extends ErroDeArmazenamento {
+  constructor(limite) {
+    super(mensagemDoLimiteDeRevisoes(limite), 422);
+    this.name = 'ErroDeLimiteDeRevisoes';
+    this.codigo = CODIGO_LIMITE_DE_REVISOES;
+    this.limite = limite;
+  }
+}
+
 export class ErroDeVersao extends Error {
   constructor(versaoAtual) {
     super(`O registro foi alterado por outra pessoa ou aba (versão atual: ${versaoAtual}).`);
@@ -470,7 +490,8 @@ export function criarArmazenamento({
           const atual = memoria.registros[codigo] ?? registroVazio();
           if (versaoEsperada !== atual.versao) throw new ErroDeVersao(atual.versao);
           if (atual.historico.length >= LIMITES.revisoesMaximas) {
-            throw new ErroDeArmazenamento(`Limite de ${LIMITES.revisoesMaximas} revisões por município atingido.`, 422);
+            // Bloqueia ANTES de gravar: o arquivo, as copias e o historico ficam exatamente como estavam.
+            throw new ErroDeLimiteDeRevisoes(LIMITES.revisoesMaximas);
           }
 
           const entrada = {

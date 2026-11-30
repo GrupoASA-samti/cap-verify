@@ -88,7 +88,9 @@ adulteração precisa de outro mecanismo (controle de acesso à pasta, assinatur
 - **Limitação conhecida**: no Windows não se consegue forçar a gravação do diretório
   (`fsync` de pasta dá `EPERM`); numa queda de energia no exato instante, a **última
   gravação** pode se perder. O arquivo anterior continua íntegro.
-- Aviso quando o arquivo passa de 5 MB. Limite de 1.000 revisões por município (422).
+- Aviso quando o arquivo passa de 5 MB. Limite de 1.000 revisões por município (422). *(Desde 30/11/2026, a resposta traz o
+  código `LIMITE_DE_REVISOES` e uma mensagem clara: a nova revisão não foi salva, o histórico foi preservado, nenhuma revisão foi
+  apagada e é preciso decidir como proceder. Ver `docs/kit-lgpd-produto.md`, Fase 4, decisão 4.)*
 
 ## API (só `127.0.0.1`)
 

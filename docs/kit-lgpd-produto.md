@@ -95,7 +95,8 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
   do administrador ou em rotina configurada, sempre com registro do que foi apagado. **Nunca apaga conferências sozinho.**
 - **Por quê:** a LGPD pede guardar só pelo tempo necessário. Hoje as exportações nunca são apagadas.
 - **Situação:** **não implementada.** As decisões de retenção foram **aprovadas pelo usuário em 28/11/2026** para orientar a
-  implementação (abaixo). Nenhuma exclusão, aviso ou controle novo foi implementado ainda.
+  implementação (abaixo). **Só o aviso da decisão 4** (mensagem clara quando o limite de 1.000 revisões bloqueia uma nova revisão)
+  foi implementado, em 30/11/2026. As demais decisões continuam **não implementadas**: nenhuma exclusão, aviso de prazo ou controle novo.
 
 #### Retenção dos dados locais — DECISÕES APROVADAS PELO USUÁRIO (28/11/2026)
 
@@ -112,8 +113,20 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
    **ocupa espaço local**: cada cópia é o arquivo inteiro, então com o arquivo perto de 5 MB seriam cerca de 400 MB. (As 20 cópias do
    contador do Google não mudam.)
 4. **Histórico de revisões:** **não apagar nem compactar automaticamente.** Ao chegar a **1.000 revisões** num município, **bloquear
-   novas revisões** até uma decisão posterior sobre **arquivamento ou aumento do limite**. (O código já recusa a 1.001ª revisão com erro
-   422; o que falta é decidir o que fazer depois.)
+   novas revisões** até uma decisão posterior sobre **arquivamento ou aumento do limite**. (O código já recusava a 1.001ª revisão com
+   erro 422; o que falta é decidir o que fazer depois.)
+   - **Aviso IMPLEMENTADO em 30/11/2026** (só o aviso; o bloqueio continua igual). Quando uma nova revisão é bloqueada, o servidor
+     responde 422 com o código `LIMITE_DE_REVISOES` e a mensagem: "Este município chegou ao limite de 1.000 revisões e a nova revisão
+     NÃO foi salva. O histórico foi preservado: nenhuma revisão foi apagada, arquivada ou alterada. Antes de continuar, é preciso decidir
+     como proceder (por exemplo, arquivar o histórico ou aumentar o limite). Avise quem mantém o aplicativo." A tela mostra "Limite de
+     revisões atingido: a nova revisão não foi salva.", essa mensagem e "Nada foi salvo, e o que você digitou continua nesta tela."
+     Vale para registrar e para retirar a conferência; os outros municípios continuam gravando normalmente.
+   - Código: `ErroDeLimiteDeRevisoes` em `src/app/manual-armazenamento.js` (bloqueia **antes** de gravar: arquivo, cópias e histórico
+     ficam como estavam), repasse do código em `src/app/manual-servico.js` e aviso próprio em `src/app/public/manual.js`.
+   - Testes: `tests/unitarios/manual-armazenamento.test.js` (bloqueio, mensagem, arquivo idêntico, histórico com as mesmas 1.000
+     revisões, nenhuma cópia nova, segunda tentativa também bloqueada) e `tests/unitarios/manual-servico.test.js` (422 com código e
+     mensagem, para registrar e retirar; tratamento próprio na tela).
+   - **Não implementado:** arquivamento, compactação, aumento do limite ou qualquer exclusão.
 5. **Nome do responsável no navegador:** **deixar de lembrar automaticamente** o último nome digitado, para ele não ficar salvo no
    navegador de um computador compartilhado. (Hoje `src/app/public/manual.js` guarda o nome em `localStorage`; a mudança ainda não foi
    feita, nem a limpeza do nome já guardado nos navegadores.)
@@ -127,8 +140,8 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 **O que ainda falta (nada disto foi feito):**
 - A revisão jurídica da decisão 8, antes de qualquer exclusão.
 - Implementar, cada item em etapa autorizada: o aviso de exportações antigas e a exclusão manual confirmada; o aviso de quarentena e a
-  exclusão confirmada; a regra de cópias diárias; a mensagem de bloqueio ao atingir 1.000 revisões; parar de lembrar o nome no
-  navegador.
+  exclusão confirmada; a regra de cópias diárias; parar de lembrar o nome no navegador. *(A mensagem de bloqueio ao atingir 1.000
+  revisões foi feita em 30/11/2026: ver decisão 4.)*
 - Decidir depois: arquivamento ou aumento do limite quando um município chegar a 1.000 revisões.
 - ~~Rever os textos que ainda recomendam cópia externa~~ — **feito em 30/11/2026** (ver "Divergência a resolver", abaixo).
 
