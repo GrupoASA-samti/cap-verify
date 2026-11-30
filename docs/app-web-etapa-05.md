@@ -117,7 +117,9 @@ recusadas (sem prefeitura).
   manual)"** em "Ver detalhes" / consulta única.
 - Formulário com as seções que aparecem conforme o estado, erros mapeados por campo,
   histórico, "Retirar conferência…" com confirmação. Todo texto entra por `textContent`
-  (nunca HTML); `localStorage` guarda só o último responsável digitado (conveniência).
+  (nunca HTML). *(Até 30/11/2026, o `localStorage` guardava o último responsável digitado, por
+  conveniência; desde então o nome não é mais lembrado no navegador e a chave antiga é removida ao
+  abrir o aplicativo. Ver `docs/kit-lgpd-produto.md`, Fase 4, decisão 5.)*
 
 ## Exportação para Excel (agora 7 abas)
 

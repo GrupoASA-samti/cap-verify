@@ -164,8 +164,9 @@ acompanhada no Google Cloud (`docs/app-web-etapa-06.md`). A etapa 8 (publicaçã
 livre da conferência manual (e nota no Excel), sem bloqueio e sem alterar registros já gravados; e "nenhuma
 telemetria" formalizada em `tests/unitarios/sem-telemetria.test.js` (só IBGE, Tesouro e Google Routes sob demanda;
 o navegador só fala com o servidor local). O resto não foi implementado. Cada fase só começa com autorização expressa, uma por vez.
-**Retenção local (Fase 4): decisões aprovadas pelo usuário em 28/11/2026; só o aviso do bloqueio a 1.000 revisões foi
-implementado (30/11/2026: mensagem clara, código `LIMITE_DE_REVISOES`, bloqueio igual), o resto NÃO** (`docs/kit-lgpd-produto.md`):
+**Retenção local (Fase 4): decisões aprovadas pelo usuário em 28/11/2026; implementados só o aviso do bloqueio a 1.000
+revisões (mensagem clara, código `LIMITE_DE_REVISOES`, bloqueio igual) e o navegador não lembrar mais o último responsável
+(a chave antiga `manualUltimoResponsavel.v1` é removida ao abrir), ambos em 30/11/2026; o resto NÃO** (`docs/kit-lgpd-produto.md`):
 exportações e quarentena com aviso aos 90 dias e exclusão **só manual e confirmada** (nunca automática); cópias de recuperação:
 50 mais recentes + 1 por dia dos últimos 30 dias (cerca de 80 arquivos); histórico sem poda nem compactação, com bloqueio a
 1.000 revisões até decisão posterior; deixar de lembrar o nome do responsável no navegador; sem registro de exclusões nesta fase

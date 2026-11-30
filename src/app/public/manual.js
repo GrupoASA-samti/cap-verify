@@ -10,7 +10,14 @@ const ROTULOS_MANUAIS = {
   conferido_com_ocorrencia: 'conferido com ocorrência',
   nao_foi_possivel_confirmar: 'não foi possível confirmar',
 };
-const CHAVE_RESPONSAVEL = 'manualUltimoResponsavel.v1';
+// Decisao do usuario (Fase 4 do kit LGPD): o navegador NAO lembra mais o ultimo responsavel. A chave antiga,
+// gravada por versoes anteriores, e removida ao abrir o aplicativo (computador compartilhado). O nome continua
+// sendo digitado no formulario e salvo como parte da conferencia, no servidor local, como antes.
+const CHAVE_ANTIGA_DO_RESPONSAVEL = 'manualUltimoResponsavel.v1';
+
+function esquecerResponsavelLembrado() {
+  try { localStorage.removeItem(CHAVE_ANTIGA_DO_RESPONSAVEL); } catch { /* sem armazenamento local: nada a remover */ }
+}
 
 // Avisos junto aos campos de texto livre (roteiro do produto, Fase 1). So orientam: NAO bloqueiam o
 // preenchimento, NAO alteram nem apagam registros ja gravados e NAO afirmam conformidade legal.
@@ -98,6 +105,7 @@ function manualGarantirResumos(codigos) {
 }
 
 async function manualIniciar(obterCodigos, aoMudar) {
+  esquecerResponsavelLembrado(); // primeira coisa ao abrir: apaga o nome que versoes antigas guardavam no navegador
   manualAoMudar = aoMudar;
   const { ok, corpo } = await manualFetch('/api/transferegov-manual/estado');
   if (!ok) manualIndisponivel = corpo.erro ?? 'Armazenamento das conferências indisponível.';
@@ -229,9 +237,8 @@ function manualDesenharEditor(rascunho = null) {
 
   // ---- campos comuns
   const responsavel = campo('responsavel', 'input', { type: 'text', maxlength: '80', autocomplete: 'off', 'aria-required': 'true' });
-  let lembrado = '';
-  try { lembrado = localStorage.getItem(CHAVE_RESPONSAVEL) ?? ''; } catch { /* sem armazenamento local */ }
-  responsavel.value = base.responsavel ?? lembrado;
+  // Sem lembranca no navegador: so o responsavel da propria conferencia (vinda do servidor) ou do rascunho desta tela.
+  responsavel.value = base.responsavel ?? '';
   const data = campo('dataConferencia', 'input', { type: 'date', max: hojeLocalIso(), 'aria-required': 'true' });
   data.value = base.dataConferencia ?? '';
   const hoje = el('button', { type: 'button', class: 'secundario' }, 'Hoje');
@@ -334,7 +341,7 @@ function manualDesenharEditor(rascunho = null) {
 
   // Retirar conferencia (volta a "nao conferido"; o historico e mantido)
   const retirarResponsavel = el('input', { type: 'text', id: idc('retirar-responsavel'), maxlength: '80', autocomplete: 'off' });
-  retirarResponsavel.value = lembrado;
+  retirarResponsavel.value = '';
   const retirarMotivo = el('textarea', { id: idc('retirar-motivo'), rows: '2', maxlength: '500' });
   const confirmarRetirada = el('button', { type: 'button', class: 'perigo' }, 'Confirmar: retirar conferência');
   const cancelarRetirada = el('button', { type: 'button', class: 'secundario' }, 'Cancelar');
@@ -396,7 +403,6 @@ function manualDesenharEditor(rascunho = null) {
     });
     salvar.disabled = false; confirmarRetirada.disabled = false;
     if (ok) {
-      try { if (dados.responsavel) localStorage.setItem(CHAVE_RESPONSAVEL, dados.responsavel); } catch { /* ok */ }
       manualEditor.registro = corpo.registro;
       manualEditor.sujo = false;
       cacheManual.set(municipio.codigoIbge, corpo.registro.resumo);

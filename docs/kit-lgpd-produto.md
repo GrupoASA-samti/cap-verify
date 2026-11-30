@@ -95,8 +95,10 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
   do administrador ou em rotina configurada, sempre com registro do que foi apagado. **Nunca apaga conferências sozinho.**
 - **Por quê:** a LGPD pede guardar só pelo tempo necessário. Hoje as exportações nunca são apagadas.
 - **Situação:** **não implementada.** As decisões de retenção foram **aprovadas pelo usuário em 28/11/2026** para orientar a
-  implementação (abaixo). **Só o aviso da decisão 4** (mensagem clara quando o limite de 1.000 revisões bloqueia uma nova revisão)
-  foi implementado, em 30/11/2026. As demais decisões continuam **não implementadas**: nenhuma exclusão, aviso de prazo ou controle novo.
+  implementação (abaixo). **Foram implementados só** o aviso da decisão 4 (mensagem clara quando o limite de 1.000 revisões bloqueia
+  uma nova revisão) e a decisão 5 (o navegador não lembra mais o último responsável), ambos em 30/11/2026. As demais decisões
+  continuam **não implementadas**: nenhuma exclusão, aviso de prazo ou controle de exportações, quarentena ou cópias (aguardam a
+  revisão jurídica).
 
 #### Retenção dos dados locais — DECISÕES APROVADAS PELO USUÁRIO (28/11/2026)
 
@@ -128,8 +130,16 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
      mensagem, para registrar e retirar; tratamento próprio na tela).
    - **Não implementado:** arquivamento, compactação, aumento do limite ou qualquer exclusão.
 5. **Nome do responsável no navegador:** **deixar de lembrar automaticamente** o último nome digitado, para ele não ficar salvo no
-   navegador de um computador compartilhado. (Hoje `src/app/public/manual.js` guarda o nome em `localStorage`; a mudança ainda não foi
-   feita, nem a limpeza do nome já guardado nos navegadores.)
+   navegador de um computador compartilhado. (Até 30/11/2026, `src/app/public/manual.js` guardava o nome em `localStorage`.)
+   - **IMPLEMENTADO em 30/11/2026.** `src/app/public/manual.js` **não grava nem lê** mais o nome no navegador. Ao abrir o aplicativo, a
+     primeira coisa que `manualIniciar` faz é **remover a chave antiga** `manualUltimoResponsavel.v1` (se o navegador tiver bloqueado o
+     armazenamento, nada quebra). Os campos "Responsável pela conferência" e "Quem está retirando?" começam vazios; o de responsável só
+     vem preenchido com o nome **da própria conferência**, que vem do servidor local, como antes.
+   - A pessoa continua digitando o nome e ele é **salvo como parte da conferência**, como antes. **Nomes já registrados** em
+     conferências, histórico, cópias e exportações **não foram alterados**. A seleção de municípios no navegador não mudou.
+   - Testes: `tests/unitarios/manual-responsavel-navegador.test.js` (nenhuma gravação ou leitura no navegador; o único uso é remover a
+     chave antiga; a remoção é a primeira coisa ao abrir; os campos começam sem nome lembrado; a função de limpeza, executada com um
+     armazenamento simulado, apaga só a chave antiga e não quebra sem armazenamento).
 6. **Registro de exclusões:** **não criar nesta fase.** Sem login, o aplicativo **não consegue comprovar quem excluiu**; o ponto fica
    **fora do escopo atual**. (Isto substitui o "sempre com registro do que foi apagado" do texto original da Fase 4.)
 7. **Backup externo:** **não será configurado.** **Perda, roubo ou falha do computador pode causar perda irreversível** dos dados
@@ -140,7 +150,7 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 **O que ainda falta (nada disto foi feito):**
 - A revisão jurídica da decisão 8, antes de qualquer exclusão.
 - Implementar, cada item em etapa autorizada: o aviso de exportações antigas e a exclusão manual confirmada; o aviso de quarentena e a
-  exclusão confirmada; a regra de cópias diárias; parar de lembrar o nome no navegador. *(A mensagem de bloqueio ao atingir 1.000
+  exclusão confirmada; a regra de cópias diárias. *(Parar de lembrar o nome no navegador foi feito em 30/11/2026: ver decisão 5.)* *(A mensagem de bloqueio ao atingir 1.000
   revisões foi feita em 30/11/2026: ver decisão 4.)*
 - Decidir depois: arquivamento ou aumento do limite quando um município chegar a 1.000 revisões.
 - ~~Rever os textos que ainda recomendam cópia externa~~ — **feito em 30/11/2026** (ver "Divergência a resolver", abaixo).
