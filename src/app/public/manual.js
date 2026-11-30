@@ -114,7 +114,7 @@ function mostrarEstadoDoArmazenamento(estado = null) {
   if (estado) {
     if (estado.aviso) partes.push(estado.aviso);
     if (estado.avisoDeCopia) partes.push(estado.avisoDeCopia);
-    if (estado.avisoDeTamanho) partes.push('O arquivo de conferências está grande (mais de 5 MB). Considere guardar uma cópia e avisar quem mantém o aplicativo.');
+    if (estado.avisoDeTamanho) partes.push('O arquivo de conferências está grande (mais de 5 MB). O aplicativo continua funcionando; avise quem mantém o aplicativo.');
   }
   alvo.textContent = partes.join(' ');
   alvo.classList.toggle('erros-manual', Boolean(manualIndisponivel));

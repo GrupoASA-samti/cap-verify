@@ -151,8 +151,8 @@ responsável vindo do login, retenção configurável, localizar/exportar dados 
 **Instalação independente em cada computador, sem servidor central (decisão do usuário em 28/11/2026):** dados,
 histórico, exportações, lote/fila e o contador de 300/mês são **locais a cada instalação** (dez instalações podem
 chegar a 3.000 consultas no mês pelo limite local); não há fila nem dados compartilhados pela empresa. Sem login, o
-operador não é verificado; sem cópia externa, a falha do computador pode perder os dados (as cópias locais de
-recuperação continuam). Cada empresa cliente usa **o próprio projeto e conta de faturamento do Google**, e
+operador não é verificado; sem backup externo, falha, roubo ou perda do computador pode perder os dados (as cópias
+locais de recuperação ficam no mesmo disco e não protegem contra isso). Cada empresa cliente usa **o próprio projeto e conta de faturamento do Google**, e
 **todas as instalações dela usam a mesma chave da empresa**; o instalador **nunca** leva a chave de teste nem chave
 nossa. **As cotas (100/dia e 100/min) são do projeto da empresa, compartilhadas por todos os computadores dela**, não
 separadas por computador nem por chave; a **cota diária do projeto pode bloquear chamadas mesmo quando um computador
@@ -224,8 +224,10 @@ jurídica antes de implementar qualquer exclusão ou retenção automatizada**.
   preserva o histórico. Registros com **mais de 30 dias** só ganham **aviso visual**: não
   altera o estado nem presume regularidade/irregularidade. Responsável **autodeclarado**
   (sem login). Dados em **`dados/transferegov-manual.json`** (`DADOS_DIR` nos testes) e
-  cópias em `dados/copias/`: **fora do Git e dos backups de código; o usuário deve guardar
-  uma cópia separada em local seguro da empresa**. O hash SHA-256 do arquivo é só
+  cópias em `dados/copias/`: **fora do Git e dos backups de código**. **Não há backup externo**
+  (decisão do usuário de 28/11/2026; até então se pedia uma cópia separada): dados e cópias ficam só
+  neste computador, e falha, roubo ou perda do equipamento pode causar a perda dos dados da
+  instalação (as cópias locais não protegem contra isso). O hash SHA-256 do arquivo é só
   **verificação de corrupção acidental, não proteção contra adulteração**. Arquivo
   inválido nunca é sobrescrito (quarentena, restauração da cópia válida ou bloqueio 503;
   a exportação falha em vez de mostrar "não conferido" por engano). Conflito de versão =

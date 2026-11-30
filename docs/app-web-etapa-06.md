@@ -130,7 +130,8 @@ Cotas, limite mensal de 300 e resultado das rotas **não mudaram**.
 - **Sem login, a identidade do operador não é verificada**: o "responsável" da conferência é autodeclarado em cada instalação.
 - **Sem cópia externa, uma falha no computador** (disco, roubo, formatação) **pode perder os dados daquela instalação.** As cópias
   locais de recuperação **continuam como estão** (50 das conferências em `dados/copias/` e 20 do contador): protegem contra corrupção
-  acidental, **não** contra a perda do computador. A cópia externa fica a cargo de cada empresa.
+  acidental, **não** contra a perda do computador. **Não será configurado backup externo** (decisão do usuário de 28/11/2026): os
+  dados e as cópias ficam só neste computador, e falha, roubo ou perda do equipamento pode causar a perda dos dados desta instalação.
 
 ### Chave e projeto do Google de cada empresa
 

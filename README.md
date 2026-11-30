@@ -62,8 +62,9 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   ocorrência, conferido com ocorrência, não foi possível confirmar), com histórico,
   controle de versão e aviso visual para conferência com mais de 30 dias (só aviso: não
   altera o estado). **O aplicativo não consulta o Transferegov** e o CAUC não preenche
-  esses dados. Os registros ficam em `dados/` (fora do Git e dos backups de código;
-  **guarde uma cópia separada em local seguro da empresa**). Excel com 7 abas. Veja
+  esses dados. Os registros e as cópias de recuperação ficam em `dados/`, só neste computador (fora
+  do Git e dos backups de código). **Não há backup externo:** falha, roubo ou perda do equipamento
+  pode causar a perda dos dados desta instalação; as cópias locais não protegem contra isso. Excel com 7 abas. Veja
   [`docs/app-web-etapa-05.md`](docs/app-web-etapa-05.md).
 
 - **Aplicação web, etapa 6** — **rotas até a capital pelo Google Maps, só na tela**:

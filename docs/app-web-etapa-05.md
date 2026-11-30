@@ -54,9 +54,11 @@ irregularidade.**
 - **`dados/` está no `.gitignore`** (nunca vai ao Git) **e fica fora dos backups de código**
   (`backups/`): não copiei registros manuais para nenhum backup do projeto.
 - **Esses dados podem conter informação comercial.**
-- **Você precisa guardar uma cópia separada da pasta `dados/` em um local seguro da
-  empresa.** As cópias de recuperação ficam **no mesmo disco**: protegem de um arquivo
-  corrompido, não de perder o computador.
+- *(Atualizado em 30/11/2026, decisão do usuário de 28/11/2026: **não será configurado backup
+  externo.**)* Os dados e as cópias de recuperação ficam **neste computador, no mesmo disco**:
+  as cópias protegem de um arquivo corrompido, **não** de falha, roubo ou perda do computador.
+  Se isso acontecer, os dados desta instalação **podem ser perdidos**. (Antes, este texto pedia
+  para guardar uma cópia separada de `dados/` em outro local.)
 
 ### Verificação de integridade — o que o hash é e o que não é
 
@@ -106,7 +108,8 @@ recusadas (sem prefeitura).
 ## Interface
 
 - Painel **"Transferegov — conferência manual"** (aviso permanente de que nada é consultado
-  e de que é preciso guardar uma cópia separada de `dados/`).
+  e de que os dados e as cópias de recuperação ficam só neste computador, sem proteção contra
+  falha, roubo ou perda do equipamento; até 30/11/2026 o aviso pedia uma cópia separada de `dados/`).
 - Botão **Conferência** e **selo** de estado em cada município selecionado, coluna
   **"Transferegov (manual)"** na tabela do lote e bloco **"Transferegov (conferência
   manual)"** em "Ver detalhes" / consulta única.

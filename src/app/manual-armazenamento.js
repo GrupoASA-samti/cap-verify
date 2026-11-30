@@ -3,7 +3,9 @@
  *
  * Arquivo: <pasta>/transferegov-manual.json (pasta = dados/ ou DADOS_DIR absoluto). A pasta
  * dados/ fica FORA do Git e fora dos backups de codigo (os dados podem ter informacao
- * comercial): quem usa deve guardar uma copia separada em local seguro da empresa.
+ * comercial). Decisao do usuario (28/11/2026): NAO ha backup externo. Dados e copias de
+ * recuperacao ficam so neste computador; falha, roubo ou perda do equipamento pode causar a
+ * perda dos dados desta instalacao (as copias locais nao protegem contra isso).
  *
  * Protecoes (ver docs/app-web-etapa-05.md):
  *   - Gravacao ATOMICA: escreve em arquivo temporario (com fsync), depois renomeia por cima do

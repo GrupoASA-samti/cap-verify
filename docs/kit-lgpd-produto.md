@@ -15,15 +15,16 @@
 | 28/11/2026 | Cotas do Google no console do projeto interno: **100 por dia e 100 por minuto** (são do projeto, compartilhadas por todos os computadores da empresa; o limite de 300/mês é de cada computador). |
 | 28/11/2026 | **Instalação independente em cada computador, sem servidor central.** Dados, histórico, exportações, lote/fila e contador de 300/mês são **locais a cada instalação**; dez instalações podem chegar a **3.000 consultas no mês** pelo limite local. |
 | 28/11/2026 | **Cada empresa cliente usa o próprio projeto e a própria conta de faturamento do Google Cloud**, e **todas as instalações dela usam a mesma chave da empresa**. **O instalador não inclui a chave de teste nem qualquer chave da nossa conta.** |
-| 28/11/2026 | **Não usar backup externo.** Consequência: falha, roubo ou perda do computador pode causar **perda irreversível** dos dados daquela instalação. Textos antigos que recomendam cópia em outro local ainda não foram revistos (ver Fase 4, "Divergência a resolver"). |
+| 28/11/2026 | **Não usar backup externo.** Consequência: falha, roubo ou perda do computador pode causar **perda irreversível** dos dados daquela instalação. Os textos que recomendavam cópia em outro local foram revistos em 30/11/2026 (ver Fase 4, "Divergência a resolver"). |
 | 28/11/2026 | **Retenção local aprovada para orientar a implementação** (Fase 4): exportações e quarentena com aviso aos 90 dias e exclusão só manual e confirmada; 50 cópias + 1 por dia por 30 dias; histórico sem poda e bloqueio a 1.000 revisões; não lembrar o nome no navegador; sem registro de exclusões nesta fase; revisão jurídica antes de qualquer exclusão. **Nada implementado.** |
 
 ### 1.1 Consequências da instalação independente
 
 - **Nada é compartilhado pela empresa:** cada instalação tem **o seu histórico e a sua fila**; uma não vê as conferências da outra.
 - **Sem login, a identidade do operador não é verificada** (o responsável é autodeclarado). A Fase 2 resolve isso **em cada instalação**.
-- **Sem cópia externa, a falha do computador pode perder os dados** daquela instalação. As **cópias locais de recuperação** (50 das
-  conferências, 20 do contador) **continuam**, mas não substituem a cópia externa (guia D2).
+- **Sem backup externo** (decisão do usuário), **falha, roubo ou perda do computador pode causar a perda dos dados** daquela
+  instalação. As **cópias locais de recuperação** (50 das conferências, 20 do contador) ficam no mesmo disco: ajudam se um arquivo for
+  corrompido, mas **não protegem contra a perda do equipamento**.
 - **Cotas do Google são do projeto da empresa**, compartilhadas por todos os computadores dela (que usam a mesma chave); **não se
   separam por computador nem por chave**. A **cota diária do projeto pode bloquear chamadas mesmo quando um computador ainda tem saldo
   mensal** no contador local.
@@ -46,7 +47,7 @@
 | # | Documento | Para quê | Situação | Depende de |
 |---|---|---|---|---|
 | D1 | **Ficha de dados** (o que o sistema guarda, onde e por quanto tempo) | O cliente saber o que controla | **Rascunho pronto**: `docs/lgpd-rascunho-inventario-de-dados.md` (precisa virar versão para cliente) | Fases 1 a 6 mudam o conteúdo |
-| D2 | **Guia de configuração segura** | HTTPS (se usar em rede), backup de `dados/`, permissões, chave do Google, cotas | A escrever | Fase 8 (instalador) |
+| D2 | **Guia de configuração segura** | HTTPS (se usar em rede), permissões, chave do Google, cotas; e o aviso de que **não há backup externo** (os dados e as cópias ficam só no computador, sem proteção contra perda do equipamento) | A escrever | Fase 8 (instalador) |
 | D3 | **Licença e termos de uso** | Direitos de uso, limites, **isenção sobre a exatidão das fontes públicas**, regra do Google | A escrever **com advogado** | Decisão comercial |
 | D4 | **Cláusula de tratamento de dados** | Só se houver suporte com acesso aos dados | Só se necessário | Decisão sobre suporte |
 | D5 | **Segurança e incidentes** | Como o produto protege os dados e como o cliente nos avisa de uma falha | A escrever | Fases 2 e 7 |
@@ -129,7 +130,7 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
   exclusão confirmada; a regra de cópias diárias; a mensagem de bloqueio ao atingir 1.000 revisões; parar de lembrar o nome no
   navegador.
 - Decidir depois: arquivamento ou aumento do limite quando um município chegar a 1.000 revisões.
-- Rever os textos que ainda recomendam cópia externa (lista em "Divergência a resolver", abaixo), que contradizem a decisão 7.
+- ~~Rever os textos que ainda recomendam cópia externa~~ — **feito em 30/11/2026** (ver "Divergência a resolver", abaixo).
 
 #### Retenção dos dados locais — análise que embasou as decisões (rascunho de 28/11/2026)
 
@@ -144,8 +145,10 @@ perda do computador podem causar perda irreversível** das conferências, do his
 locais de recuperação ficam **no mesmo disco**: protegem contra corrupção acidental, **não** contra a perda do computador. Além disso,
 o aplicativo apaga arquivos com `fs.rm`, que **não passa pela Lixeira do Windows**: toda exclusão é definitiva.
 
-**Divergência a resolver (textos NÃO alterados nesta etapa):** estes textos ainda recomendam guardar cópia em outro local, o que
-contradiz a decisão acima:
+**Divergência a resolver — RESOLVIDA em 30/11/2026:** os textos abaixo recomendavam guardar cópia em outro local. Foram reescritos
+(só texto, nada implementado) para dizer que **não há backup externo**, que os dados e as cópias de recuperação ficam **neste
+computador** e que **falha, roubo ou perda do equipamento pode causar a perda dos dados** daquela instalação, sem dar a entender que
+as cópias locais protegem contra isso. Lista dos textos revistos (com a frase antiga):
 - a tela da conferência manual (`src/app/public/index.html`, aviso `manual-aviso-geral`: "Guarde uma cópia separada dessa pasta em
   local seguro da empresa") e o aviso de arquivo grande (`src/app/public/manual.js`: "Considere guardar uma cópia");
 - o comentário de `src/app/manual-armazenamento.js` ("deve guardar uma copia separada em local seguro da empresa");
@@ -192,7 +195,7 @@ contradiz a decisão acima:
    conteúdo. Sem login, ele **não identifica com segurança quem apagou** (no máximo um nome autodeclarado).
 
 **Decisões pendentes na época do rascunho** *(os itens 1 a 7 foram respondidos em 28/11/2026 nas decisões aprovadas acima; o item 8
-continua pendente)*:
+foi resolvido em 30/11/2026, com a revisão dos textos)*:
 1. Prazo das exportações e se a limpeza é manual ou por rotina configurada.
 2. Prazo do aviso de quarentena e se pode haver exclusão.
 3. Cópias: só as 50 por quantidade, ou também um piso por tempo.
@@ -285,7 +288,8 @@ continua pendente)*:
 6. *(Decidido: 7,5 s por computador, com a premissa de até 10 instalações ativas por projeto.)* Falta decidir como acompanhar a
    cota diária compartilhada no Google Cloud (quem olha e com que frequência).
 7. *(Retenção decidida em 28/11/2026, ver Fase 4.)* Falta: a revisão jurídica antes de implementar exclusões; o que fazer quando um
-   município chegar a 1.000 revisões (arquivamento ou aumento do limite); e rever os textos que ainda recomendam cópia externa.
+   município chegar a 1.000 revisões (arquivamento ou aumento do limite). (Os textos que recomendavam cópia externa foram revistos em
+   30/11/2026.)
 
 ## 7. Estado em 28/11/2026
 

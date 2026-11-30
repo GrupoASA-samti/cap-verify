@@ -45,7 +45,7 @@
 2. **Campos de texto livre.** `observações` e `motivo da alteração` podem receber dados pessoais de terceiros sem querer (contato de servidor, prefeito etc.). *(Atualização de 28/11/2026: há **aviso** visível junto a cada campo de texto livre da conferência, e uma nota no Excel; **não há bloqueio**, e os registros gravados antes não foram alterados. Ver `docs/kit-lgpd-produto.md`, Fase 1.)*
 3. **Responsável autodeclarado.** Qualquer nome pode ser digitado; o registro **não prova** quem agiu. Com login, isso muda.
 4. **Exportações sem retenção** e sem controle de acesso por arquivo.
-5. **Cópias no mesmo disco**; backup externo ainda não existe.
+5. **Cópias no mesmo disco**; **não será configurado backup externo** (decisão do usuário de 28/11/2026). Falha, roubo ou perda do computador pode causar a perda dos dados daquela instalação; as cópias locais não protegem contra isso.
 6. **Sem log de acesso** hoje: não é possível saber quem leu ou baixou o quê.
 
 ## 4. Retenção: proposta de partida (decisão pendente de cada linha)
@@ -53,7 +53,7 @@
 | Item | Hoje | Opções a discutir (exemplos, não recomendação jurídica) | Decisão |
 |---|---|---|---|
 | Histórico das conferências (1 e 2) | Indefinido, sem exclusão | Manter pelo tempo de utilidade comercial/contratual; definir se o nome é anonimizado quando a pessoa sai | Pendente |
-| Cópias de recuperação (2) | 50 mais recentes | Manter a regra; definir também a cópia **externa** e quanto tempo guardá-la | Pendente |
+| Cópias de recuperação (2) | 50 mais recentes | Manter a regra; **sem cópia externa** (decisão do usuário: não haverá backup externo; as cópias ficam no mesmo disco e não protegem contra a perda do computador) | Decidido em 28/11/2026: 50 mais recentes + 1 por dia dos últimos 30 dias (`docs/kit-lgpd-produto.md`, Fase 4; não implementado) |
 | Quarentena de arquivos inválidos (2) | Sem limpeza | Apagar depois da análise, com registro | Pendente |
 | Exportações (3) | Nunca apagadas | Apagar após N dias (exemplo: 90) ou após uso; ou mover para pasta com acesso restrito | Pendente |
 | `localStorage` (4) | Até limpar o navegador | Manter só o necessário; orientar em computadores compartilhados | Pendente |
@@ -75,7 +75,7 @@ Quem pode ser titular: **funcionários** cujo nome aparece como responsável e *
 
 ## 7. Segurança (ligação com a análise de prontidão)
 
-HTTPS; login e perfis (consulta, conferência, administrador); disco criptografado; cópia externa de `dados/` e `exportacoes/` com restauração testada; chave do Google só no servidor, com permissão de arquivo; instância única do servidor (o contador só serializa dentro de um processo).
+HTTPS; login e perfis (consulta, conferência, administrador); disco criptografado; chave do Google só no servidor, com permissão de arquivo; instância única do servidor (o contador só serializa dentro de um processo). *(Atualizado em 30/11/2026: **não haverá cópia externa** de `dados/` e `exportacoes/`, por decisão do usuário; os dados e as cópias de recuperação ficam só no computador, e falha, roubo ou perda do equipamento pode causar a perda dos dados daquela instalação.)*
 
 ## 8. Incidentes (a preencher)
 
