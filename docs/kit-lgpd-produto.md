@@ -16,6 +16,7 @@
 | 28/11/2026 | **Instalação independente em cada computador, sem servidor central.** Dados, histórico, exportações, lote/fila e contador de 300/mês são **locais a cada instalação**; dez instalações podem chegar a **3.000 consultas no mês** pelo limite local. |
 | 28/11/2026 | **Cada empresa cliente usa o próprio projeto e a própria conta de faturamento do Google Cloud**, e **todas as instalações dela usam a mesma chave da empresa**. **O instalador não inclui a chave de teste nem qualquer chave da nossa conta.** |
 | 28/11/2026 | **Não usar backup externo.** Consequência: falha, roubo ou perda do computador pode causar **perda irreversível** dos dados daquela instalação. Textos antigos que recomendam cópia em outro local ainda não foram revistos (ver Fase 4, "Divergência a resolver"). |
+| 28/11/2026 | **Retenção local aprovada para orientar a implementação** (Fase 4): exportações e quarentena com aviso aos 90 dias e exclusão só manual e confirmada; 50 cópias + 1 por dia por 30 dias; histórico sem poda e bloqueio a 1.000 revisões; não lembrar o nome no navegador; sem registro de exclusões nesta fase; revisão jurídica antes de qualquer exclusão. **Nada implementado.** |
 
 ### 1.1 Consequências da instalação independente
 
@@ -92,14 +93,49 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 - **O quê:** o cliente define por quanto tempo guarda exportações, arquivos em quarentena e (quando existirem) logs; limpeza só por ação
   do administrador ou em rotina configurada, sempre com registro do que foi apagado. **Nunca apaga conferências sozinho.**
 - **Por quê:** a LGPD pede guardar só pelo tempo necessário. Hoje as exportações nunca são apagadas.
-- **Situação:** **não implementada.** Há só o rascunho para decisão abaixo.
+- **Situação:** **não implementada.** As decisões de retenção foram **aprovadas pelo usuário em 28/11/2026** para orientar a
+  implementação (abaixo). Nenhuma exclusão, aviso ou controle novo foi implementado ainda.
 
-#### Retenção dos dados locais — RASCUNHO PARA DECISÃO (28/11/2026)
+#### Retenção dos dados locais — DECISÕES APROVADAS PELO USUÁRIO (28/11/2026)
 
-> **Nada aqui foi aprovado nem implementado.** É uma análise feita só pela leitura do código e dos documentos (os dados reais de
-> `dados/` e `exportacoes/` **não** foram lidos). Os prazos de **90 dias** (exportações e aviso de quarentena) e a ideia de guardar
-> **uma cópia por dia durante 30 dias** são **sugestões do Claude**: **não foram aprovados pelo usuário** e **não são orientação
-> jurídica**. Os prazos finais devem passar pelo advogado/encarregado de dados. Nenhuma limpeza ou exclusão foi implementada.
+> Aprovadas para **orientar a implementação**; **nada foi implementado**. Os 90 dias e a cópia diária por 30 dias foram sugeridos pelo
+> Claude e **aprovados pelo usuário**; continuam **sem valor de orientação jurídica** (ver decisão 8). Onde estas decisões diferem do
+> texto original da Fase 4 (acima) ou do rascunho (abaixo), **valem estas decisões**.
+
+1. **Exportações (`exportacoes/*.xlsx`):** depois de **90 dias**, o aplicativo **lista e avisa** quais estão antigas. A exclusão é
+   **só manual**, por ação da pessoa e **com confirmação**. **Nunca apagar automaticamente** (não haverá rotina de limpeza).
+2. **Quarentena** (`dados/transferegov-manual.corrompido-*.json` e a do contador): **avisar depois de 90 dias**; **manter até a
+   revisão**; exclusão **só por ação explícita e confirmada**. **Nunca apagar automaticamente por prazo.**
+3. **Cópias locais de recuperação das conferências (`dados/copias/`):** manter as **50 mais recentes** e, **além disso, pelo menos uma
+   cópia por dia dos últimos 30 dias**. Isso pode chegar a **cerca de 80 arquivos** (50 + até 30 diárias que não estejam entre as 50) e
+   **ocupa espaço local**: cada cópia é o arquivo inteiro, então com o arquivo perto de 5 MB seriam cerca de 400 MB. (As 20 cópias do
+   contador do Google não mudam.)
+4. **Histórico de revisões:** **não apagar nem compactar automaticamente.** Ao chegar a **1.000 revisões** num município, **bloquear
+   novas revisões** até uma decisão posterior sobre **arquivamento ou aumento do limite**. (O código já recusa a 1.001ª revisão com erro
+   422; o que falta é decidir o que fazer depois.)
+5. **Nome do responsável no navegador:** **deixar de lembrar automaticamente** o último nome digitado, para ele não ficar salvo no
+   navegador de um computador compartilhado. (Hoje `src/app/public/manual.js` guarda o nome em `localStorage`; a mudança ainda não foi
+   feita, nem a limpeza do nome já guardado nos navegadores.)
+6. **Registro de exclusões:** **não criar nesta fase.** Sem login, o aplicativo **não consegue comprovar quem excluiu**; o ponto fica
+   **fora do escopo atual**. (Isto substitui o "sempre com registro do que foi apagado" do texto original da Fase 4.)
+7. **Backup externo:** **não será configurado.** **Perda, roubo ou falha do computador pode causar perda irreversível** dos dados
+   daquela instalação, e **as cópias locais não protegem contra isso** (ficam no mesmo disco).
+8. **Revisão jurídica:** **antes de implementar exclusões ou retenção automatizada**, a política deve ser revisada pelo **advogado ou
+   encarregado de dados**.
+
+**O que ainda falta (nada disto foi feito):**
+- A revisão jurídica da decisão 8, antes de qualquer exclusão.
+- Implementar, cada item em etapa autorizada: o aviso de exportações antigas e a exclusão manual confirmada; o aviso de quarentena e a
+  exclusão confirmada; a regra de cópias diárias; a mensagem de bloqueio ao atingir 1.000 revisões; parar de lembrar o nome no
+  navegador.
+- Decidir depois: arquivamento ou aumento do limite quando um município chegar a 1.000 revisões.
+- Rever os textos que ainda recomendam cópia externa (lista em "Divergência a resolver", abaixo), que contradizem a decisão 7.
+
+#### Retenção dos dados locais — análise que embasou as decisões (rascunho de 28/11/2026)
+
+> **Registro histórico.** Esta análise foi feita só pela leitura do código e dos documentos (os dados reais de `dados/` e
+> `exportacoes/` **não** foram lidos), **antes** das decisões acima. Por isso as sugestões aparecem nela como "não aprovadas";
+> **prevalecem as decisões aprovadas acima**. Nada desta análise é orientação jurídica.
 
 **Premissas (decisões do usuário):** cada computador é uma instalação independente; não há login; **não haverá backup externo**.
 
@@ -155,7 +191,8 @@ contradiz a decisão acima:
 8. **Registro das exclusões** (se a Fase 4 for implementada): arquivo local só com data, tipo, nome do arquivo e quantidade, nunca o
    conteúdo. Sem login, ele **não identifica com segurança quem apagou** (no máximo um nome autodeclarado).
 
-**Decisões pendentes (do usuário):**
+**Decisões pendentes na época do rascunho** *(os itens 1 a 7 foram respondidos em 28/11/2026 nas decisões aprovadas acima; o item 8
+continua pendente)*:
 1. Prazo das exportações e se a limpeza é manual ou por rotina configurada.
 2. Prazo do aviso de quarentena e se pode haver exclusão.
 3. Cópias: só as 50 por quantidade, ou também um piso por tempo.
@@ -247,6 +284,8 @@ contradiz a decisão acima:
 5. Ferramenta do instalador (Fase 8).
 6. *(Decidido: 7,5 s por computador, com a premissa de até 10 instalações ativas por projeto.)* Falta decidir como acompanhar a
    cota diária compartilhada no Google Cloud (quem olha e com que frequência).
+7. *(Retenção decidida em 28/11/2026, ver Fase 4.)* Falta: a revisão jurídica antes de implementar exclusões; o que fazer quando um
+   município chegar a 1.000 revisões (arquivamento ou aumento do limite); e rever os textos que ainda recomendam cópia externa.
 
 ## 7. Estado em 28/11/2026
 
