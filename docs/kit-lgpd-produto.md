@@ -97,8 +97,9 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 - **Situação:** **não implementada.** As decisões de retenção foram **aprovadas pelo usuário em 28/11/2026** para orientar a
   implementação (abaixo). **Foram implementados só:** o aviso da decisão 4 (mensagem clara quando o limite de 1.000 revisões bloqueia
   uma nova revisão), a decisão 5 (o navegador não lembra mais o último responsável) e o **aviso** da decisão 1 (lista e avisa as
-  exportações com mais de 90 dias, sem apagar), todos em 30/11/2026. As demais decisões continuam **não implementadas**: nenhuma
-  exclusão (nem de exportações), nenhum aviso de quarentena e nenhuma regra nova de cópias (aguardam a revisão jurídica).
+  exportações com mais de 90 dias, sem apagar), em 30/11/2026; e o **aviso** da decisão 2 (lista e avisa os arquivos em quarentena com
+  mais de 90 dias, sem apagar), em 01/12/2026. As demais decisões continuam **não implementadas**: nenhuma exclusão (nem de exportações
+  nem da quarentena) e nenhuma regra nova de cópias (aguardam a revisão jurídica).
 
 #### Retenção dos dados locais — DECISÕES APROVADAS PELO USUÁRIO (28/11/2026)
 
@@ -123,6 +124,24 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
      conteúdo nem tem caminho para apagar; a tela só faz GET e não tem botão).
 2. **Quarentena** (`dados/transferegov-manual.corrompido-*.json` e a do contador): **avisar depois de 90 dias**; **manter até a
    revisão**; exclusão **só por ação explícita e confirmada**. **Nunca apagar automaticamente por prazo.**
+   - **Aviso IMPLEMENTADO em 01/12/2026** (só o aviso; **a exclusão NÃO foi implementada** e aguarda a revisão jurídica).
+     Onde fica a quarentena: na **raiz da pasta de dados** (`dados/` ou `DADOS_DIR`), com nomes fixos que trazem a **data da
+     quarentena**: `transferegov-manual.corrompido-AAAAMMDD-HHMMSS-mmm.json` (conferências; UTC) e
+     `rotas-google-contador.corrompido-<milissegundos>.json` (contador do Google).
+   - `listarQuarentena()` em `src/app/quarentena.js` usa **só `readdir`**: não abre, não lê, não faz `stat`, não move, não restaura,
+     não altera e não apaga nenhum arquivo. A data é a **do nome** (a da quarentena), porque renomear preserva a data de modificação
+     antiga do arquivo. Marca como antigo o arquivo com **mais de 90 dias**; **exatamente 90 dias ainda está no prazo**. Nomes fora
+     desses padrões, datas impossíveis, pastas e o conteúdo de `dados/copias/` ficam de fora.
+   - Rota **só de leitura** `GET /api/quarentena` (nome, origem, data da quarentena, idade em dias e marcação). **Não há rota nem
+     botão para apagar, mover ou restaurar.**
+   - Tela (painel da conferência manual, ao abrir): "N arquivo(s) em quarentena com mais de 90 dias na pasta dados/", a lista (nome,
+     origem e data; até 20) e o aviso de que são arquivos inválidos separados para análise, que podem conter os mesmos dados das
+     conferências, e que o aplicativo não os abre, não os restaura, não os apaga e ainda não oferece exclusão. Sem antigos, só uma
+     linha discreta com o total.
+   - Testes: `tests/unitarios/quarentena.test.js` (arquivos fictícios em pasta temporária: 1 dia, **exatamente 90 dias**, 90 dias e 1
+     segundo, 200 dias e do contador com 90 e 91 dias; só metadados; a data vem do nome; nomes inválidos ignorados; listar não altera
+     nada; pasta inexistente; quarentena criada de verdade pelo aplicativo é reconhecida; o código não abre nem apaga; a tela só faz
+     GET e não tem botão).
 3. **Cópias locais de recuperação das conferências (`dados/copias/`):** manter as **50 mais recentes** e, **além disso, pelo menos uma
    cópia por dia dos últimos 30 dias**. Isso pode chegar a **cerca de 80 arquivos** (50 + até 30 diárias que não estejam entre as 50) e
    **ocupa espaço local**: cada cópia é o arquivo inteiro, então com o arquivo perto de 5 MB seriam cerca de 400 MB. (As 20 cópias do
@@ -162,8 +181,8 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
 
 **O que ainda falta (nada disto foi feito):**
 - A revisão jurídica da decisão 8, antes de qualquer exclusão.
-- Implementar, cada item em etapa autorizada: a exclusão manual confirmada das exportações; o aviso de quarentena e a exclusão
-  confirmada; a regra de cópias diárias. *(Já feitos em 30/11/2026: o aviso de exportações antigas, ver decisão 1; parar de lembrar o
+- Implementar, cada item em etapa autorizada: a exclusão manual confirmada das exportações; a exclusão confirmada da quarentena; a
+  regra de cópias diárias. *(Já feitos: o aviso de quarentena antiga em 01/12/2026, ver decisão 2; em 30/11/2026, o aviso de exportações antigas, ver decisão 1; parar de lembrar o
   nome no navegador, ver decisão 5; a mensagem de bloqueio ao atingir 1.000 revisões, ver decisão 4.)*
 - Decidir depois: arquivamento ou aumento do limite quando um município chegar a 1.000 revisões.
 - ~~Rever os textos que ainda recomendam cópia externa~~ — **feito em 30/11/2026** (ver "Divergência a resolver", abaixo).

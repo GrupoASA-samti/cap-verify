@@ -167,7 +167,9 @@ o navegador só fala com o servidor local). O resto não foi implementado. Cada 
 **Retenção local (Fase 4): decisões aprovadas pelo usuário em 28/11/2026; implementados só o aviso do bloqueio a 1.000
 revisões (mensagem clara, código `LIMITE_DE_REVISOES`, bloqueio igual), o navegador não lembrar mais o último responsável
 (a chave antiga `manualUltimoResponsavel.v1` é removida ao abrir) e o aviso de exportações com mais de 90 dias (só leitura de
-nome e data via `GET /api/exportacoes`; sem rota nem botão para apagar), todos em 30/11/2026; o resto NÃO** (`docs/kit-lgpd-produto.md`):
+nome e data via `GET /api/exportacoes`; sem rota nem botão para apagar), em 30/11/2026, e o aviso de arquivos em quarentena com
+mais de 90 dias (só `readdir` dos nomes `*.corrompido-*` da pasta de dados, data lida do nome, via `GET /api/quarentena`; sem rota nem
+botão para apagar, mover ou restaurar), em 01/12/2026; o resto NÃO** (`docs/kit-lgpd-produto.md`):
 exportações e quarentena com aviso aos 90 dias e exclusão **só manual e confirmada** (nunca automática); cópias de recuperação:
 50 mais recentes + 1 por dia dos últimos 30 dias (cerca de 80 arquivos); histórico sem poda nem compactação, com bloqueio a
 1.000 revisões até decisão posterior; deixar de lembrar o nome do responsável no navegador; sem registro de exclusões nesta fase

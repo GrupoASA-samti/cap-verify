@@ -28,6 +28,7 @@ import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, listarExportac
 import { readFileSync } from 'node:fs';
 import { criarArmazenamento } from './manual-armazenamento.js';
 import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
+import { listarQuarentena } from './quarentena.js';
 import { carregarEnv } from './env.js';
 import { criarContador } from './rotas-contador.js';
 import { criarServicoRotasGoogle, ErroRotas, recursoLigado } from './rotas-google.js';
@@ -274,6 +275,12 @@ const servidor = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/lotes') {
       return responderJson(res, 200, { limites: gerenciadorDeLotes.limites(), atual: gerenciadorDeLotes.atual() });
+    }
+
+    // Lista SO nome e data (lida do nome) dos arquivos em quarentena, para o aviso dos que tem mais de 90 dias.
+    // So leitura (GET): nao ha rota para apagar, mover ou restaurar, e os arquivos nao sao abertos.
+    if (url.pathname === '/api/quarentena') {
+      return responderJson(res, 200, await listarQuarentena(pastaDosDadosManuais()));
     }
 
     // Lista SO metadados (nome e data) das exportacoes, para o aviso das que tem mais de 90 dias.

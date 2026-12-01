@@ -110,9 +110,37 @@ async function manualIniciar(obterCodigos, aoMudar) {
   const { ok, corpo } = await manualFetch('/api/transferegov-manual/estado');
   if (!ok) manualIndisponivel = corpo.erro ?? 'Armazenamento das conferências indisponível.';
   mostrarEstadoDoArmazenamento(ok ? corpo : null);
+  manualVerificarQuarentena();
   const codigos = obterCodigos();
   for (const c of codigos) resumosPedidos.add(c);
   await manualCarregarResumos(codigos);
+}
+
+// Aviso de arquivos em QUARENTENA com mais de 90 dias (Kit LGPD, Fase 4, decisao 2). So informativo: mostra nome
+// e data da quarentena; nao abre, nao restaura e NAO oferece exclusao (aguarda a revisao juridica).
+const MAXIMO_DE_ARQUIVOS_EM_QUARENTENA_LISTADOS = 20;
+const ORIGEM_DA_QUARENTENA = { conferencias: 'conferências manuais', contador: 'contador do Google' };
+
+async function manualVerificarQuarentena() {
+  const alvo = $('quarentena-antiga');
+  const { ok, corpo } = await manualFetch('/api/quarentena');
+  if (!ok) { alvo.replaceChildren(el('p', { class: 'dica' }, 'Não foi possível verificar os arquivos em quarentena.')); return; }
+  if (!corpo.total) { alvo.replaceChildren(); return; }
+  const prazo = corpo.prazoEmDias;
+  if (!corpo.antigos) {
+    alvo.replaceChildren(el('p', { class: 'dica' }, `${corpo.total} arquivo(s) em quarentena na pasta dados/; nenhum com mais de ${prazo} dias.`));
+    return;
+  }
+  const antigos = corpo.arquivos.filter((a) => a.antigo);
+  const itens = antigos.slice(0, MAXIMO_DE_ARQUIVOS_EM_QUARENTENA_LISTADOS).map((a) =>
+    el('li', {}, `${a.nome} (${ORIGEM_DA_QUARENTENA[a.origem] ?? a.origem}) — em quarentena desde ${new Date(a.quarentenaEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`));
+  const resto = antigos.length - itens.length;
+  alvo.replaceChildren(el('div', { class: 'aviso-guarda', role: 'note' },
+    el('strong', {}, `${antigos.length} arquivo(s) em quarentena com mais de ${prazo} dias na pasta dados/ (de ${corpo.total} no total).`),
+    el('p', {}, 'São arquivos que estavam inválidos e foram separados para análise; podem conter os mesmos dados das conferências. ' +
+      'O aplicativo não abre, não restaura e não apaga esses arquivos, e ainda não oferece exclusão. Eles ficam neste computador até alguém revisá-los.'),
+    el('ul', { class: 'lista-simples' }, ...itens),
+    resto > 0 ? el('p', {}, `E mais ${resto} arquivo(s) antigo(s) em quarentena.`) : null));
 }
 
 function mostrarEstadoDoArmazenamento(estado = null) {
