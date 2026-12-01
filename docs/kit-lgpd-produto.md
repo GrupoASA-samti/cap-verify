@@ -40,7 +40,18 @@
 - **Suporte:** por padrão, **sem acesso aos dados do cliente**. Se algum dia houver suporte com acesso remoto aos dados, passamos a ser
   **operadores** durante esse acesso e será preciso uma **cláusula de tratamento de dados** no contrato (documento D4 abaixo).
 - **Uso interno (hoje):** a LGPD vale também para a nossa empresa (a exceção de "uso pessoal" é só para pessoa física, com fins
-  particulares e não econômicos). O risco é baixo: o único dado pessoal é o nome de quem conferiu.
+  particulares e não econômicos).
+- **Dados pessoais — o que o fluxo prevê e o que pode ser digitado** *(corrigido em 01/12/2026; antes este texto dizia que o nome de
+  quem conferiu era "o único dado pessoal")*:
+  - **Previsto no fluxo:** o aplicativo **solicita o nome do responsável** pela conferência, e esse nome **fica registrado** na
+    conferência, no histórico, nas cópias de recuperação e nas exportações. Sem login, o nome digitado **não comprova a identidade**
+    de quem fez a conferência.
+  - **Campos de texto livre** (observações, fonte, endereço da página, tipo e descrição das ocorrências e os motivos) **aceitam qualquer
+    texto**: o aplicativo **não detecta nem bloqueia** dados pessoais ou sensíveis, e os avisos junto a cada campo (Fase 1) **apenas
+    orientam**. Por isso esses campos **podem acabar contendo dados pessoais ou sensíveis de terceiros**, que podem aparecer nos
+    registros, no histórico, nas cópias, na quarentena e nas exportações.
+  - Ou seja: o nome do responsável é o dado pessoal **previsto**, mas **não necessariamente o único** que pode existir nos arquivos.
+    Detalhes em `docs/lgpd-revisao-retencao-para-juridico.md`, seção 1.
 
 ## 3. Documentos do kit (acompanham o produto)
 
