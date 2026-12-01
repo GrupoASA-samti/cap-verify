@@ -106,6 +106,15 @@ ficou idêntica à anterior (exceto `dataColeta`). Com 7 testes offline em
 `docs/app-web-etapa-03.md`. Em 07/11/2026 apareceu o **primeiro caso real de `!`**:
 Boa Esperança do Norte tem 6 itens sem comprovação; validade vencida ainda não.
 
+## Alteração de 01/12/2026: downloads só da origem oficial
+
+Pedida pelo usuário. A URL do CSV vem dos metadados do CKAN; agora toda requisição do conector (API e CSV) passa por
+`src/connectors/cauc/origem-oficial.js`: só `https`, host exato `www.tesourotransparente.gov.br`, porta padrão, sem credenciais,
+caminho só da API `package_show` ou dos recursos deste dataset, e redirecionamentos conferidos um a um (`redirect: 'manual'`, no
+máximo 3 saltos; destino fora da regra é recusado sem requisição). URL recusada = `indisponivel` com o motivo. Com resposta direta
+(HTTP 200, como o download real observado em 06/11/2026), o comportamento é o mesmo de antes. **Não foi executado contra o Tesouro
+real nesta alteração** (só testes simulados). Detalhes em `docs/kit-lgpd-produto.md` (Fase 7).
+
 ## O que não foi confirmado
 
 - Só Tauá foi executado. Outros municípios, em especial com `!` ou com datas

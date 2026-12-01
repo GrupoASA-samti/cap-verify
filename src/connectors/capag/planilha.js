@@ -64,6 +64,7 @@
  */
 
 import readExcelFile from 'read-excel-file/node';
+import { buscarNaOrigemOficial } from './origem-oficial.js';
 
 const MAX_LINHAS_PARA_PROCURAR_CABECALHO = 60;
 const MAX_PALAVRAS_EM_ROTULO = 8;
@@ -366,7 +367,8 @@ function motivoDeErroDeLeitura(erro) {
  * @returns {Promise<{ ok: true, abas: Array<{ sheet: string, data: any[][] }> } | { ok: false, motivo: string }>}
  */
 export async function lerPlanilhaCapag(urlRecurso) {
-  const resposta = await fetch(urlRecurso);
+  // A URL vem dos metadados do CKAN: so e baixada se for da origem oficial (e os redirecionamentos tambem).
+  const resposta = await buscarNaOrigemOficial(urlRecurso);
 
   if (!resposta.ok) {
     throw new Error(

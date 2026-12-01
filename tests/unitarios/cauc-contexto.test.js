@@ -16,13 +16,17 @@ const CSV = [
   '"4.3";"Regularidade quanto à Concessão de Incentivos Fiscais"',
 ].join('\r\n');
 
+// Enderecos no formato oficial (o conector so baixa da origem oficial do Tesouro Transparente). Nada sai daqui:
+// o fetch e simulado.
+const RECURSOS = 'https://www.tesourotransparente.gov.br/ckan/dataset/72b5f371-0c35-4613-8076-c99c821a6410/resource';
+const URL_DO_CSV = `${RECURSOS}/mun/download/municipios.csv`;
 const CKAN = {
   success: true,
   result: {
     resources: [
-      { id: 'meta', name: 'Metadados CAUC Municípios', format: 'PDF', url: 'https://exemplo.test/metadados.pdf', last_modified: '2025-03-06T09:13:06' },
-      { id: 'est', name: 'Relatório da situação dos estados e do DF no CAUC', format: 'CSV', url: 'https://exemplo.test/estados.csv', last_modified: '2026-11-06T11:10:03' },
-      { id: 'mun', name: 'Relatório da situação dos municípios no CAUC', format: 'CSV', url: 'https://exemplo.test/municipios.csv', last_modified: '2026-11-06T11:10:05' },
+      { id: 'meta', name: 'Metadados CAUC Municípios', format: 'PDF', url: `${RECURSOS}/meta/download/metadados.pdf`, last_modified: '2025-03-06T09:13:06' },
+      { id: 'est', name: 'Relatório da situação dos estados e do DF no CAUC', format: 'CSV', url: `${RECURSOS}/est/download/estados.csv`, last_modified: '2026-11-06T11:10:03' },
+      { id: 'mun', name: 'Relatório da situação dos municípios no CAUC', format: 'CSV', url: URL_DO_CSV, last_modified: '2026-11-06T11:10:05' },
     ],
   },
 };
@@ -36,7 +40,7 @@ function simularRede({ derrubar = false } = {}) {
     chamadas.push(String(url));
     if (derrubar) throw new TypeError('fetch failed');
     if (String(url).includes('package_show')) return new Response(JSON.stringify(CKAN), { status: 200 });
-    if (String(url) === 'https://exemplo.test/municipios.csv') {
+    if (String(url) === URL_DO_CSV) {
       return new Response(Buffer.from(CSV, 'latin1'), { status: 200 }); // o CSV real e Windows-1252
     }
     return new Response('nao encontrado', { status: 404 });

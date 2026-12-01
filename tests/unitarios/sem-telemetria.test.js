@@ -214,3 +214,43 @@ test('o guarda detecta e recusa comunicação não prevista (telemetria, domíni
   }
   assert.equal(guarda.recusadas.length, 5);
 });
+
+// ------------------------------------- downloads de CAPAG e CAUC (URL vinda dos metadados do CKAN)
+// Antes, este era o "limite conhecido" da Fase 7: os arquivos eram baixados pela URL que o CKAN informa, sem
+// restricao. Desde 01/12/2026 os dois conectores so fazem requisicoes pela origem oficial, com redirecionamentos
+// conferidos (src/connectors/capag/origem-oficial.js e src/connectors/cauc/origem-oficial.js).
+test('CAPAG e CAUC: nenhum fetch direto; toda requisição passa pela origem oficial com redirect manual', async () => {
+  for (const pasta of ['src/connectors/capag', 'src/connectors/cauc']) {
+    for (const arquivo of await arquivos(pasta, ['.js'])) {
+      const fonte = await readFile(path.join(RAIZ, arquivo), 'utf8');
+      if (arquivo.endsWith('origem-oficial.js')) {
+        assert.match(fonte, /fetchFn\(atual\.href, \{ redirect: 'manual' \}\)/, `${arquivo}: redirect manual`);
+        assert.match(fonte, /export const HOST_OFICIAL = 'www\.tesourotransparente\.gov\.br';/, `${arquivo}: host exato`);
+        continue;
+      }
+      assert.doesNotMatch(fonte, /\bfetch\(/, `${arquivo}: fetch direto (deveria usar buscarNaOrigemOficial)`);
+    }
+  }
+});
+
+test('em execução: metadados do CKAN com URL de download fora da origem oficial não geram requisição para fora', async () => {
+  const ckanApontandoPara = (url, formato) => async () => new Response(JSON.stringify({
+    success: true,
+    result: { resources: [{ id: 'x', name: 'Relatório da situação dos municípios no CAUC CAPAG Municípios', format: formato, url, last_modified: '2026-11-06' }] },
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const { carregarContextoCauc } = await import('../../src/connectors/cauc/index.js');
+  const { carregarContextoCapag } = await import('../../src/connectors/capag/index.js');
+  for (const [url, formato, carregar] of [
+    ['https://www.google-analytics.com/collect.csv', 'CSV', carregarContextoCauc],
+    ['https://127.0.0.1/planilha.xlsx', 'XLSX', carregarContextoCapag],
+  ]) {
+    const guarda = instalarGuarda({ responder: ckanApontandoPara(url, formato) });
+    try {
+      await carregar().catch(() => {});
+    } finally {
+      guarda.restaurar();
+    }
+    assert.deepEqual(guarda.recusadas, [], `o conector recusou ${url} ANTES do fetch (o guarda nem chegou a ver)`);
+    assert.ok(guarda.chamadas.every((u) => new URL(u).hostname === 'www.tesourotransparente.gov.br'), 'só a API oficial do CKAN');
+  }
+});

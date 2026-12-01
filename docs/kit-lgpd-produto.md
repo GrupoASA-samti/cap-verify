@@ -306,9 +306,25 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     A consulta de um município (IBGE, Siconfi, CAPAG, CAUC e localidades) tentou só os quatro destinos públicos (e não o Google);
     a rota tentou só o Google, uma vez, com chave falsa. O guarda recusa telemetria, domínio parecido
     (`servicodados.ibge.gov.br.exemplo.com`), `http` sem "s" e os links de navegação.
-  - **Limite conhecido (não alterado):** os arquivos de CAPAG e CAUC são baixados pela URL que o próprio CKAN do Tesouro informa nos
-    metadados; o código não restringe esse endereço. O teste estático não enxerga essa URL (ela vem dos dados), e o teste em
-    execução usa respostas simuladas. Restringir o host desses downloads exigiria mudar os conectores CAPAG e CAUC (pedido à parte).
+  - ~~**Limite conhecido:** os arquivos de CAPAG e CAUC eram baixados pela URL que o próprio CKAN do Tesouro informa nos metadados,
+    sem restrição.~~ **Resolvido em 01/12/2026** (a pedido do usuário): os conectores CAPAG e CAUC só fazem requisições pela
+    **origem oficial** (`src/connectors/capag/origem-oficial.js` e `src/connectors/cauc/origem-oficial.js`, um por conector, sem
+    importar um ao outro):
+    - só `https`, host **exato** `www.tesourotransparente.gov.br` (não "qualquer subdomínio de gov.br"), porta padrão, sem usuário ou
+      senha na URL, sem espaços nem caracteres de controle;
+    - caminho só da API `/ckan/api/3/action/package_show` ou dos recursos **do próprio dataset**
+      (`/ckan/dataset/<id do CAPAG ou do CAUC>/resource/...`);
+    - **redirecionamentos não são seguidos sozinhos** (`redirect: 'manual'`): cada destino passa pela mesma validação, no máximo 3
+      saltos; destino para localhost, rede privada, outro domínio, outro dataset ou `http` é recusado **sem fazer a requisição** a ele.
+      Redirecionamento sem destino, opaco ou em excesso também falha. A consulta fica `indisponivel` com o motivo.
+    - Evidência dos destinos legítimos (validação de 06/11/2026): os arquivos reais ficam em
+      `https://www.tesourotransparente.gov.br/ckan/dataset/<id>/resource/<id>/download/<arquivo>`, e o download do CAUC foi servido
+      com HTTP 200 **direto**, sem redirecionamento.
+    - Testes: `tests/unitarios/origem-oficial-ckan.test.js` (URLs válidas e inválidas: domínio parecido, `http`, credenciais,
+      localhost, 127.0.0.1, [::1], rede privada, outro dataset, `..`, outra porta; redirecionamentos válidos e para origem não
+      permitida; metadados apontando para fora nos dois conectores) e dois testes novos aqui em `sem-telemetria.test.js`.
+    - **Não coberto por esta mudança:** os conectores do IBGE, do Siconfi e do Google usam endereços fixos escritos no código, mas o
+      `fetch` deles ainda segue redirecionamentos do jeito padrão.
   - **Para incluir uma fonte nova:** acrescentar o host na lista do teste, de propósito, e nesta tabela.
 
 ### Trilha "virar um aplicativo" (além do tópico de LGPD, também aos poucos)

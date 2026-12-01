@@ -21,7 +21,7 @@
  * o conector devolve erro explicando - nunca escolhe um.
  */
 
-const DATASET_ID = '72b5f371-0c35-4613-8076-c99c821a6410';
+import { DATASET_ID, buscarNaOrigemOficial } from './origem-oficial.js';
 const CKAN_API_BASE = 'https://www.tesourotransparente.gov.br/ckan/api/3/action';
 
 function normalizar(texto) {
@@ -69,7 +69,7 @@ function resumir(r) {
  */
 export async function buscarRecursosCaucMunicipios() {
   const url = `${CKAN_API_BASE}/package_show?id=${DATASET_ID}`;
-  const resposta = await fetch(url);
+  const resposta = await buscarNaOrigemOficial(url); // so a origem oficial; redirecionamentos conferidos
 
   if (!resposta.ok) {
     throw new Error(

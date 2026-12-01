@@ -32,7 +32,7 @@
  * inspecionados ao vivo.
  */
 
-const DATASET_ID = '9ff93162-409e-48b5-91d9-cf645a47fdfc';
+import { DATASET_ID, buscarNaOrigemOficial } from './origem-oficial.js';
 const CKAN_API_BASE = 'https://www.tesourotransparente.gov.br/ckan/api/3/action';
 
 const FORMATOS_DE_DADOS_ACEITOS = ['XLSX', 'XLS'];
@@ -79,7 +79,7 @@ function dataDeReferencia(recurso) {
  */
 export async function buscarRecursoCapagMaisRecente() {
   const url = `${CKAN_API_BASE}/package_show?id=${DATASET_ID}`;
-  const resposta = await fetch(url);
+  const resposta = await buscarNaOrigemOficial(url); // so a origem oficial; redirecionamentos conferidos
 
   if (!resposta.ok) {
     throw new Error(

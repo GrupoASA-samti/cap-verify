@@ -164,6 +164,11 @@ acompanhada no Google Cloud (`docs/app-web-etapa-06.md`). A etapa 8 (publicaçã
 livre da conferência manual (e nota no Excel), sem bloqueio e sem alterar registros já gravados; e "nenhuma
 telemetria" formalizada em `tests/unitarios/sem-telemetria.test.js` (só IBGE, Tesouro e Google Routes sob demanda;
 o navegador só fala com o servidor local). O resto não foi implementado. Cada fase só começa com autorização expressa, uma por vez.
+**Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
+conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
+porta padrão, sem credenciais, caminho só da API `package_show` ou dos recursos do próprio dataset; redirecionamentos
+com `redirect: 'manual'` e cada destino validado (máx. 3); fora da regra = `indisponivel`, sem requisição ao destino.
+Testes em `tests/unitarios/origem-oficial-ckan.test.js`. IBGE, Siconfi e Google ainda seguem redirecionamentos do jeito padrão.
 **Retenção local (Fase 4): decisões aprovadas pelo usuário em 28/11/2026; implementados só o aviso do bloqueio a 1.000
 revisões (mensagem clara, código `LIMITE_DE_REVISOES`, bloqueio igual), o navegador não lembrar mais o último responsável
 (a chave antiga `manualUltimoResponsavel.v1` é removida ao abrir) e o aviso de exportações com mais de 90 dias (só leitura de

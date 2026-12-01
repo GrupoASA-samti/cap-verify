@@ -1,4 +1,5 @@
 import { buscarRecursosCaucMunicipios } from './ckan.js';
+import { buscarNaOrigemOficial } from './origem-oficial.js';
 import {
   decodificarTexto,
   lerCsv,
@@ -102,7 +103,8 @@ export async function carregarContextoCauc() {
 
   let buffer;
   try {
-    const resposta = await fetch(recursoDados.url);
+    // A URL vem dos metadados do CKAN: so e baixada se for da origem oficial (e os redirecionamentos tambem).
+    const resposta = await buscarNaOrigemOficial(recursoDados.url);
     if (!resposta.ok) {
       return falha(
         `Falha ao baixar o CSV do CAUC (HTTP ${resposta.status}). URL: ${recursoDados.url}`,

@@ -144,6 +144,15 @@ e `buscarClassificacaoCapag(codigo, { contexto })` aceitam o arquivo já lido.
 anterior (exceto `dataColeta`, que com contexto é a coleta do arquivo). Detalhes em
 `docs/app-web-etapa-03.md`.
 
+## Alteração de 01/12/2026: downloads só da origem oficial
+
+Pedida pelo usuário. A URL da planilha vem dos metadados do CKAN; agora toda requisição do conector (API e planilha) passa por
+`src/connectors/capag/origem-oficial.js`: só `https`, host exato `www.tesourotransparente.gov.br`, porta padrão, sem credenciais,
+caminho só da API `package_show` ou dos recursos deste dataset, e redirecionamentos conferidos um a um (`redirect: 'manual'`, no
+máximo 3 saltos; destino fora da regra é recusado sem requisição). URL recusada = `indisponivel` com o motivo. Com resposta direta
+(HTTP 200), o comportamento é o mesmo de antes; a leitura da planilha não mudou. **Não foi executado contra o Tesouro real nesta
+alteração** (só testes simulados). Detalhes em `docs/kit-lgpd-produto.md` (Fase 7).
+
 ## O que não foi confirmado por execução
 
 - Tudo desta revisão: nada foi executado por mim.
