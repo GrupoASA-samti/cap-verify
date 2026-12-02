@@ -163,7 +163,9 @@ acompanhada no Google Cloud (`docs/app-web-etapa-06.md`). A etapa 8 (publicaçã
 **Desse roteiro, só as Fases 1 e 7 foram implementadas (28/11/2026):** aviso visível junto a cada campo de texto
 livre da conferência manual (e nota no Excel), sem bloqueio e sem alterar registros já gravados; e "nenhuma
 telemetria" formalizada em `tests/unitarios/sem-telemetria.test.js` (só IBGE, Tesouro e Google Routes sob demanda;
-o navegador só fala com o servidor local). O resto não foi implementado. Cada fase só começa com autorização expressa, uma por vez.
+a página do aplicativo só fala com o servidor local). Isso vale para o **código do aplicativo**; o teste **não cobre o comportamento do processo
+do navegador** (decisão do usuário em 02/12/2026: aceitar que o processo do Edge faça conexões externas; nunca afirmar que usar o aplicativo
+não gera tráfego de rede). O resto não foi implementado. Cada fase só começa com autorização expressa, uma por vez.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
 porta padrão, sem credenciais, caminho só da API `package_show` ou dos recursos do próprio dataset; redirecionamentos
@@ -207,8 +209,17 @@ atribuição "Google Maps" ficam nos dois modos. Detalhes, áreas fora da altern
 resolve num só lugar `dados/`, `exportacoes/`, `cache/` e o `.env`. Para cada um: variável explícita absoluta (`DADOS_DIR`, `EXPORT_DIR`,
 `CACHE_DIR`, `ENV_FILE`) > `APP_DADOS` (raiz opcional: `<APP_DADOS>/dados`, `/exportacoes`, `/cache`, `/.env`) > padrão de sempre na pasta do
 projeto. **Sem `APP_DADOS` nada muda.** `APP_DADOS` relativa é erro de configuração. O cache da lista de municípios também usa a pasta
-configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Lançador, instalador e as demais etapas **não existem**:
+configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Instalador e etapas 3 a 8 **não existem**:
 plano e decisões pendentes em `docs/kit-lgpd-produto.md` (Fase 8). Testes em `tests/unitarios/caminhos.test.js` (12).
+**Protótipo do ciclo de vida (etapa 2 do plano, 02/12/2026), em `desktop/` e fora de `src/`:** janela dedicada do Edge + servidor de **teste**
+com página falsa; **não** inicia o app real nem lê `.env`, `dados/` ou `exportacoes/`. Trava de instância única, temporários em `desktop/.tmp/`,
+fechamento só declarado quando nenhum processo do perfil continua. **Rede:** o código do servidor de teste e da página falsa só usa `127.0.0.1`.
+Na validação foram observadas **duas conexões TCP atribuídas ao processo do Microsoft Edge, para um IP na porta 443**; destino, protocolo,
+conteúdo e causa **não foram determinados**. Como o protótipo iniciou o Edge, **não afirmar que eram independentes do lançamento**, nem que
+dados do aplicativo foram enviados, nem que foi comprovado que nenhum foi, nem que a execução não usa rede. O usuário aceitou que o processo
+do Edge faça conexões externas (02/12/2026). **Rodar `node desktop/lancador.js` abre uma janela real e pode gerar tráfego do Edge: só quando
+o usuário pedir.** Testes em
+`tests/unitarios/prototipo-desktop.test.js` (19, sem janela). Detalhes em `docs/kit-lgpd-produto.md` (Fase 8).
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;

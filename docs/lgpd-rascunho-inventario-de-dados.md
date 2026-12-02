@@ -9,10 +9,19 @@
 - **Dados comerciais** (conferências manuais do Transferegov e planilhas exportadas) pedem **sigilo e controle de acesso**, mas não são, por si, dados pessoais.
 - **Dados pessoais** são os ligados a uma pessoa física identificável: no aplicativo, sobretudo o **nome do responsável** pela conferência (e, no futuro, login, e-mail, hora das ações e IP nos logs).
 - Dados de prefeituras vindos de IBGE, Siconfi, CAPAG e CAUC são de **entes públicos** (pessoas jurídicas) e **não são dados pessoais**.
-- **Nenhuma telemetria** *(registrado em 28/11/2026)*: o aplicativo não envia dados para o fornecedor nem para serviços de análise,
-  erro, anúncio ou estatística. O servidor local só chama as fontes públicas (IBGE e Tesouro) e, sob demanda e só quando ligado, o
-  Google Routes; o navegador só fala com o servidor local. Isso é conferido por um teste automático
-  (`tests/unitarios/sem-telemetria.test.js`; lista de destinos em `docs/kit-lgpd-produto.md`, Fase 7).
+- **Nenhuma telemetria no código do aplicativo** *(registrado em 28/11/2026; esclarecido em 02/12/2026)*: o código do aplicativo não envia
+  dados para o fornecedor nem para serviços de análise, erro, anúncio ou estatística. O servidor local só chama as fontes públicas (IBGE e
+  Tesouro) e, sob demanda e só quando ligado, o Google Routes. Isso é conferido por um teste automático
+  (`tests/unitarios/sem-telemetria.test.js`; lista de destinos em `docs/kit-lgpd-produto.md`, Fase 7). **A ausência de telemetria testada
+  refere-se ao código do aplicativo, não ao comportamento interno do Microsoft Edge.**
+- **Código da página do aplicativo e processo do Microsoft Edge** *(decisão do usuário em 02/12/2026: aceitar que o processo do Edge faça
+  conexões externas)*:
+  - o **código da página do aplicativo** faz suas chamadas funcionais ao **servidor local**;
+  - o **comportamento do processo do Edge** é outra coisa: ele pode abrir conexões externas, e o teste acima não as observa;
+  - na validação do protótipo de janela dedicada (02/12/2026) foram observadas **duas conexões TCP atribuídas ao processo do Microsoft Edge,
+    para um IP na porta 443**. **O destino, o protocolo, o conteúdo e a causa não foram determinados.** O protótipo iniciou o Edge: **não se
+    afirma que as conexões eram independentes desse lançamento**;
+  - **não se afirma que dados do aplicativo foram enviados, nem que foi comprovado que nenhum dado foi enviado.**
 
 ## 2. Inventário (o que existe no código hoje)
 

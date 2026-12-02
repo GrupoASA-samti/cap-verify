@@ -297,7 +297,13 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     | `www.tesourotransparente.gov.br` | Tesouro Transparente (CKAN): metadados e arquivos de CAPAG e CAUC |
     | `routes.googleapis.com` | Google Routes, só sob demanda e só com o recurso ligado |
 
-  - **O navegador** só fala com o próprio servidor (`127.0.0.1`): sem URL absoluta nos scripts, `fetch` só para `/api/...`,
+  - **Código do aplicativo × processo do navegador.** Tudo nesta fase (a tabela de destinos e o teste) trata do **código do aplicativo**: o
+    servidor local e o código da página. **Não cobre o comportamento do processo do navegador**, que o teste não observa. No protótipo de
+    janela dedicada foram observadas conexões atribuídas ao processo do Microsoft Edge (ver Fase 8, etapa 2). **Decisão do usuário
+    (02/12/2026): aceitar que o processo do Edge faça conexões externas** (o aplicativo instalável deve usar uma janela do Edge; ver Fase 8).
+    Portanto **não se afirma que usar o aplicativo não gera tráfego de rede além dos destinos acima**: o que se afirma é só sobre o código do
+    aplicativo.
+  - **A página do aplicativo** (o código que roda no navegador) só fala com o próprio servidor (`127.0.0.1`): sem URL absoluta nos scripts, `fetch` só para `/api/...`,
     CSP com `connect-src 'self'` e sem domínio externo, nenhum script, imagem, fonte, CSS, beacon, socket ou rastreador de fora.
     Os únicos endereços externos da página são **dois links clicáveis** exigidos pela atribuição do Google (termos e privacidade).
   - **Código do servidor:** todo endereço externo escrito no código tem de estar na lista; só `fetch` faz chamadas de saída (sem
@@ -391,7 +397,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
   com autorização expressa, uma por vez:
   1. **Caminhos locais configuráveis (`APP_DADOS`) — IMPLEMENTADA em 02/12/2026** (detalhes abaixo).
   2. Protótipo do ciclo de vida sem dados reais (lançador, janela do Edge com perfil próprio, supervisor que encerra o servidor, trava de
-     instância única) — **não implementada**.
+     instância única) — **CONCLUÍDA como protótipo em 02/12/2026, com uma limitação de rede** (detalhes abaixo).
   3. Servidor real no protótipo (pastas temporárias, Google desligado, "Google falso") — **não implementada**.
   4. Pacote portátil (`node.exe` embutido, `node_modules` de produção, teste de pacote sem `.env`, `dados/`, `exportacoes/`, `cache/`,
      backups nem chave) — **não implementada**.
@@ -412,10 +418,37 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     ambiente (`manual-servico.js`, `exportacoes.js`, `env.js`) e o contador inicial das rotas passaram a usar o mesmo módulo; as constantes
     `PASTA_PADRAO_DOS_DADOS` e `PASTA_PADRAO_DAS_EXPORTACOES` continuam existindo (o padrão sem `APP_DADOS`).
     **O que a etapa 1 NÃO faz:** não cria, migra, copia nem apaga pastas (o módulo só calcula caminhos e não importa `node:fs`; quem grava
-    cria a pasta na hora, como antes); não instala nada; não há lançador nem instalador; a `APP_DADOS` vem do **ambiente do processo** (um futuro
+    cria a pasta na hora, como antes); não instala nada e não criou lançador nem instalador; a `APP_DADOS` vem do **ambiente do processo** (um futuro
     lançador a definirá), **não do `.env`**, que fica dentro dela; nada muda para quem não a define. **Atenção:** uma máquina com `APP_DADOS`
     definida no ambiente faz falhar os testes antigos que comparam com as constantes padrão: rode `npm.cmd test` sem `APP_DADOS`.
     Testes: `tests/unitarios/caminhos.test.js` (12, só pastas temporárias, IBGE simulado, sem rede nem servidor nem Google).
+  - **Etapa 2 — o protótipo.** `desktop/` (fora de `src/`, sem dependências): `lancador.js` (`node desktop/lancador.js`), `ciclo.js` e
+    `servidor-teste.js`. **Não é o aplicativo:** o servidor só devolve uma página falsa em `127.0.0.1`; `src/app/server.js` não é iniciado e
+    nenhum `.env`, `dados/` ou `exportacoes/` é lido. Sequência: acha o `msedge.exe` (se não houver, avisa claramente e não cria nada) →
+    trava de instância única (um *named pipe* do Windows por usuário: o Windows o solta sozinho se o processo morrer; não há arquivo de
+    trava) → pastas temporárias para `APP_DADOS` e para o perfil do Edge, em `desktop/.tmp/` (fora do `%LOCALAPPDATA%`, ignorada pelo Git) →
+    servidor de teste numa porta livre → `msedge --app` → quando o processo sai, **confere que nenhum processo com aquele perfil continua** →
+    encerra o servidor, apaga as pastas e solta a trava. Se a conferência falhar, o resultado diz **"não confirmado"** (código 5) em vez de
+    presumir. O servidor também se encerra sozinho se o lançador morrer.
+    - **Validação manual (02/12/2026, uma execução, Edge 158, página falsa):** a janela abriu em modo de aplicativo (a página informou
+      `standalone`); o processo aberto era o principal do Edge (sem repasse a outro processo); a segunda instância foi recusada; a janela foi
+      fechada por `WM_CLOSE` (o efeito de clicar no X) e o lançador detectou o fim em cerca de 27 s de janela aberta; servidor encerrado,
+      temporários apagados, trava solta, nenhum processo sobrando; os processos do Edge do dia a dia não foram tocados.
+    - **Rede — código do protótipo:** o servidor de teste escuta só em `127.0.0.1` e o seu código não abre conexões de saída; a página falsa
+      não tem endereço externo; o código do protótipo não chama IBGE, Tesouro nem Google. Isso descreve o código, **não tudo o que a execução
+      fez na rede**.
+    - **LIMITAÇÃO OBSERVADA — processo do Edge:** o protótipo passa ao Edge opções para que não saia do computador (proxy inexistente, nomes
+      bloqueados, sem atualização nem sincronização). Mesmo com o proxy na linha de comando, foram observadas **duas conexões TCP atribuídas ao
+      processo do Microsoft Edge, para um IP na porta 443**. **O destino, o protocolo, o conteúdo e a causa não foram determinados.** O
+      protótipo iniciou o Edge: não se afirma que as conexões eram independentes desse lançamento, nem que dados do aplicativo foram
+      enviados, nem que foi comprovado que nenhum dado foi enviado. Também não se afirma que uma execução do protótipo não usa rede. O
+      lançador mostra um aviso antes de abrir a janela.
+    - **Não verificado:** clique com o mouse no X, Ctrl+C e fechamento do console numa sessão real (só simulados nos testes), repetição do
+      ciclo, Edge com políticas corporativas ou modo em segundo plano forçado, e máquinas sem o Edge de verdade.
+    - **Decisão do usuário (02/12/2026): aceitar que o processo do Edge faça conexões externas** (ver Fase 7). As opções de bloqueio continuam
+      nos argumentos do protótipo, sem serem tratadas como garantia. Políticas de grupo ou firewall exigiriam administrador e mudança de
+      configuração de segurança, e não foram tentadas.
+    - Testes: `tests/unitarios/prototipo-desktop.test.js` (19; Edge **falso**, nenhuma janela, listagem e encerramento de processos simulados).
 
 #### Fase 9 — Configuração por cliente (M)
 - **O quê:** tirar do código os valores que são nossos (limite de 300/mês, cotas exibidas de 100/100, intervalo entre consultas) e
