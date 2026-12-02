@@ -4,15 +4,14 @@
  * - So aceita as chaves da lista fixa abaixo (nada de PORT, caminhos etc. vindos do .env).
  * - NAO sobrescreve variaveis que ja existam no ambiente (o ambiente real tem prioridade; os testes usam isso).
  * - Nunca devolve nem registra VALORES: so os nomes das chaves carregadas.
- * - ENV_FILE (caminho absoluto) troca o arquivo; os testes apontam para um arquivo que nao existe.
+ * - Qual arquivo: ENV_FILE (caminho absoluto) troca o arquivo (os testes apontam para um que nao existe); senao
+ *   <APP_DADOS>/.env, se APP_DADOS estiver definida; senao o .env da pasta do projeto (ver caminhos.js).
  * - O .env esta no .gitignore. Nunca commitar chave.
  */
 
 import { readFileSync, statSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { arquivoDeAmbiente } from './caminhos.js';
 
-const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const CHAVES_ACEITAS = Object.freeze(['GOOGLE_ROTAS_ATIVO', 'GOOGLE_MAPS_ROUTES_API_KEY']);
 const TAMANHO_MAXIMO_EM_BYTES = 16 * 1024;
 
@@ -21,7 +20,7 @@ const TAMANHO_MAXIMO_EM_BYTES = 16 * 1024;
  * @returns {string[]} nomes das chaves carregadas do arquivo (sem valores)
  */
 export function carregarEnv({ arquivo, env = process.env } = {}) {
-  const caminho = arquivo ?? (env.ENV_FILE && path.isAbsolute(env.ENV_FILE) ? env.ENV_FILE : path.join(RAIZ, '.env'));
+  const caminho = arquivo ?? arquivoDeAmbiente(env);
   let texto;
   try {
     if (statSync(caminho).size > TAMANHO_MAXIMO_EM_BYTES) return [];

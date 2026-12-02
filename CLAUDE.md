@@ -203,6 +203,12 @@ o que leva a classe `so-detalhado` (código IBGE, horários, URLs de origem, JSO
 manual, detalhe das cotas do Google). Município e UF, indicadores, estados (indisponível…), referência (ano/período), motivos, avisos e a
 atribuição "Google Maps" ficam nos dois modos. Detalhes, áreas fora da alternância e como manter: `docs/app-web-visualizacao.md`. Testes em
 `tests/unitarios/visualizacao-interface.test.js` (22, dados simulados) e conferência visual em computador e celular com servidor simulado.
+**Caminhos locais configuráveis (etapa 1 do plano de instalação por usuário, 02/12/2026; só esta etapa foi implementada):** `src/app/caminhos.js`
+resolve num só lugar `dados/`, `exportacoes/`, `cache/` e o `.env`. Para cada um: variável explícita absoluta (`DADOS_DIR`, `EXPORT_DIR`,
+`CACHE_DIR`, `ENV_FILE`) > `APP_DADOS` (raiz opcional: `<APP_DADOS>/dados`, `/exportacoes`, `/cache`, `/.env`) > padrão de sempre na pasta do
+projeto. **Sem `APP_DADOS` nada muda.** `APP_DADOS` relativa é erro de configuração. O cache da lista de municípios também usa a pasta
+configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Lançador, instalador e as demais etapas **não existem**:
+plano e decisões pendentes em `docs/kit-lgpd-produto.md` (Fase 8). Testes em `tests/unitarios/caminhos.test.js` (12).
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;

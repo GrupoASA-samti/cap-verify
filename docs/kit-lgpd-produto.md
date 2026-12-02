@@ -385,6 +385,37 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
 - **Regra:** o instalador **nunca** inclui a chave de teste nem qualquer chave da nossa conta; a chave é a **única chave da empresa
   cliente**, a mesma em todas as instalações dela, digitada na configuração de cada uma. Cada instalação é independente (dados, fila e contador próprios).
 - **Depende de:** escolher a ferramenta de empacotamento (pode exigir dependência nova, que precisa de aprovação).
+- **Plano em etapas pequenas (análise de 02/12/2026).** Recomendação: janela dedicada do Microsoft Edge (`msedge --app`) com Node embutido,
+  dados por usuário em `%LOCALAPPDATA%`, instalação por usuário e **nenhum servidor central**; a chave do Google nunca vai no instalador
+  nem no repositório. O lançador fica **fora de `src/`** (o teste de telemetria proíbe `node:child_process` em `src/`). Cada etapa só começa
+  com autorização expressa, uma por vez:
+  1. **Caminhos locais configuráveis (`APP_DADOS`) — IMPLEMENTADA em 02/12/2026** (detalhes abaixo).
+  2. Protótipo do ciclo de vida sem dados reais (lançador, janela do Edge com perfil próprio, supervisor que encerra o servidor, trava de
+     instância única) — **não implementada**.
+  3. Servidor real no protótipo (pastas temporárias, Google desligado, "Google falso") — **não implementada**.
+  4. Pacote portátil (`node.exe` embutido, `node_modules` de produção, teste de pacote sem `.env`, `dados/`, `exportacoes/`, `cache/`,
+     backups nem chave) — **não implementada**.
+  5. Instalador por usuário (script no repositório; desinstalar não apaga dados) — **não implementada**.
+  6. Assistente da primeira execução (chave da empresa digitada pelo cliente, contador inicial, recurso desligado) — **não implementada**.
+  7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **não implementada**.
+  8. Atualização manual com versão visível e assinatura do instalador — **não implementada**.
+  - **Decisões ainda pendentes:** instalação por usuário ou por máquina; onde ficam as exportações (em `%LOCALAPPDATA%` não sincronizam com
+    nuvem; em Documentos o OneDrive pode sincronizar); atualização automática (uma verificação de versão seria um destino externo novo);
+    orçamento para assinatura de código.
+  - **Etapa 1 — o que foi feito.** Os caminhos locais passaram a ser resolvidos num só módulo, `src/app/caminhos.js`. Para **cada** caminho:
+    (1) a variável explícita, se for um caminho **absoluto** (`DADOS_DIR`, `EXPORT_DIR`, `CACHE_DIR`, `ENV_FILE`); (2) senão `APP_DADOS`, a raiz
+    opcional da instalação: `<APP_DADOS>/dados`, `/exportacoes`, `/cache` e `/.env`; (3) senão o padrão de sempre, na pasta do projeto. **Sem
+    `APP_DADOS` nada muda.** Valor vazio ou relativo de uma variável explícita continua ignorado, como antes. `APP_DADOS` definida mas relativa é
+    **erro de configuração** (mensagem fixa), não um "ignora": cair em silêncio na pasta do projeto poderia gravar os dados da instalação no
+    lugar errado. A lista de municípios (`municipios.js`), que era a exceção, agora também usa a pasta de cache configurada; o servidor passa
+    essa mesma pasta ao conector de localidades, que continua isolado (não importa o módulo de caminhos). Os módulos de dados, exportações e
+    ambiente (`manual-servico.js`, `exportacoes.js`, `env.js`) e o contador inicial das rotas passaram a usar o mesmo módulo; as constantes
+    `PASTA_PADRAO_DOS_DADOS` e `PASTA_PADRAO_DAS_EXPORTACOES` continuam existindo (o padrão sem `APP_DADOS`).
+    **O que a etapa 1 NÃO faz:** não cria, migra, copia nem apaga pastas (o módulo só calcula caminhos e não importa `node:fs`; quem grava
+    cria a pasta na hora, como antes); não instala nada; não há lançador nem instalador; a `APP_DADOS` vem do **ambiente do processo** (um futuro
+    lançador a definirá), **não do `.env`**, que fica dentro dela; nada muda para quem não a define. **Atenção:** uma máquina com `APP_DADOS`
+    definida no ambiente faz falhar os testes antigos que comparam com as constantes padrão: rode `npm.cmd test` sem `APP_DADOS`.
+    Testes: `tests/unitarios/caminhos.test.js` (12, só pastas temporárias, IBGE simulado, sem rede nem servidor nem Google).
 
 #### Fase 9 — Configuração por cliente (M)
 - **O quê:** tirar do código os valores que são nossos (limite de 300/mês, cotas exibidas de 100/100, intervalo entre consultas) e

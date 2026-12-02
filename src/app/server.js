@@ -28,6 +28,7 @@ import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, listarExportac
 import { readFileSync } from 'node:fs';
 import { criarArmazenamento } from './manual-armazenamento.js';
 import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
+import { pastaDoCache } from './caminhos.js';
 import { listarQuarentena } from './quarentena.js';
 import { carregarEnv } from './env.js';
 import { criarContador } from './rotas-contador.js';
@@ -96,8 +97,9 @@ carregarEnv();
 const rotasGoogleLigado = recursoLigado(process.env.GOOGLE_ROTAS_ATIVO);
 const chaveDoGoogle = process.env.GOOGLE_MAPS_ROUTES_API_KEY;
 delete process.env.GOOGLE_MAPS_ROUTES_API_KEY;
-// CACHE_DIR (caminho absoluto) so serve para os testes nao tocarem em cache/ de verdade.
-const pastaDoCacheDeLocalidades = process.env.CACHE_DIR && path.isAbsolute(process.env.CACHE_DIR) ? process.env.CACHE_DIR : undefined;
+// Pasta do cache (CACHE_DIR, senao <APP_DADOS>/cache, senao cache/ do projeto): a mesma regra para a lista de municipios e para
+// o arquivo de localidades (ver caminhos.js).
+const pastaDoCacheDeLocalidades = pastaDoCache();
 const servicoRotasGoogle = criarServicoRotasGoogle({
   configuracao: { ativo: rotasGoogleLigado, chave: chaveDoGoogle },
   contador: criarContador({ pasta: pastaDosDadosManuais() }),

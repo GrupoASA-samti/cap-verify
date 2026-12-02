@@ -11,22 +11,20 @@
  */
 
 import { open, mkdir, stat, readFile, readdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { PADROES_SEM_APP_DADOS, pastaDasExportacoes as pastaConfiguradaDasExportacoes } from './caminhos.js';
 
-const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const PASTA_PADRAO_DAS_EXPORTACOES = path.join(RAIZ, 'exportacoes');
+/** O padrao de sempre (exportacoes/ do projeto), sem APP_DADOS nem EXPORT_DIR. A pasta em uso vem de pastaDasExportacoes(). */
+export const PASTA_PADRAO_DAS_EXPORTACOES = PADROES_SEM_APP_DADOS.exportacoes;
 
 export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const NOME_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}\.xlsx$/;
 const ID_DE_LOTE_VALIDO = /^[0-9a-f]{6,20}$/;
 const MAXIMO_DE_TENTATIVAS = 99;
 
-/** Pasta de exportacoes em uso: EXPORT_DIR (absoluto) ou a padrao. */
+/** Pasta de exportacoes em uso: EXPORT_DIR (absoluto), senao <APP_DADOS>/exportacoes, senao a padrao (ver caminhos.js). */
 export function pastaDasExportacoes() {
-  const configurada = process.env.EXPORT_DIR;
-  if (configurada && path.isAbsolute(configurada)) return configurada;
-  return PASTA_PADRAO_DAS_EXPORTACOES;
+  return pastaConfiguradaDasExportacoes();
 }
 
 const doisDigitos = (n) => String(n).padStart(2, '0');

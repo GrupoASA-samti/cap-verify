@@ -6,20 +6,18 @@
  * armazenamento local e consulta a lista de municipios (ja em cache).
  */
 
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 import { ESTADOS, ROTULOS_DOS_ESTADOS, LIMITES, validarEntrada, dataLocalIso, diasEntre } from './manual-modelo.js';
 import { ErroDeArmazenamento, ErroDeLimiteDeRevisoes, ErroDeVersao } from './manual-armazenamento.js';
+import { PADROES_SEM_APP_DADOS, pastaDosDados } from './caminhos.js';
 
-const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const PASTA_PADRAO_DOS_DADOS = path.join(RAIZ, 'dados');
+/** O padrao de sempre (dados/ do projeto), sem APP_DADOS nem DADOS_DIR. A pasta em uso vem de pastaDosDadosManuais(). */
+export const PASTA_PADRAO_DOS_DADOS = PADROES_SEM_APP_DADOS.dados;
 export const MAXIMO_DE_CODIGOS_POR_CONSULTA = 100;
 export const MAXIMO_DE_REVISOES_NA_RESPOSTA = 50;
 
-/** Pasta dos dados manuais: DADOS_DIR (caminho absoluto, usado nos testes) ou dados/ do projeto. */
+/** Pasta dos dados manuais: DADOS_DIR (absoluto), senao <APP_DADOS>/dados, senao dados/ do projeto (ver caminhos.js). */
 export function pastaDosDadosManuais() {
-  const configurada = process.env.DADOS_DIR;
-  return configurada && path.isAbsolute(configurada) ? configurada : PASTA_PADRAO_DOS_DADOS;
+  return pastaDosDados();
 }
 
 export class ErroManual extends Error {

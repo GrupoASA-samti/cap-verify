@@ -14,13 +14,13 @@
  */
 
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { listarMunicipios } from '../connectors/ibge/index.js';
+import { pastaDoCache } from './caminhos.js';
 
-const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PASTA_CACHE = path.join(RAIZ, 'cache');
-const ARQUIVO_CACHE = path.join(PASTA_CACHE, 'municipios.json');
+// A pasta do cache vem de caminhos.js (CACHE_DIR, senao <APP_DADOS>/cache, senao cache/ do projeto) e e lida a cada uso.
+export const NOME_DO_ARQUIVO_DE_CACHE = 'municipios.json';
+const arquivoDoCache = () => path.join(pastaDoCache(), NOME_DO_ARQUIVO_DE_CACHE);
 
 const VALIDADE_MS = 7 * 24 * 60 * 60 * 1000;
 const TEMPO_LIMITE_DO_IBGE_MS = 30_000;
@@ -84,7 +84,7 @@ function estaFresco(dados) {
 
 async function lerArquivo() {
   try {
-    const dados = JSON.parse(await readFile(ARQUIVO_CACHE, 'utf8'));
+    const dados = JSON.parse(await readFile(arquivoDoCache(), 'utf8'));
     return ehValido(dados) ? dados : null;
   } catch {
     return null;
@@ -92,10 +92,11 @@ async function lerArquivo() {
 }
 
 async function gravarArquivo(dados) {
-  await mkdir(PASTA_CACHE, { recursive: true });
-  const temporario = `${ARQUIVO_CACHE}.tmp`;
+  const arquivo = arquivoDoCache();
+  await mkdir(path.dirname(arquivo), { recursive: true });
+  const temporario = `${arquivo}.tmp`;
   await writeFile(temporario, JSON.stringify(dados), 'utf8');
-  await rename(temporario, ARQUIVO_CACHE);
+  await rename(temporario, arquivo);
 }
 
 async function baixar() {
@@ -176,6 +177,12 @@ async function carregar() {
     }
     throw new Error(`Lista de municipios indisponivel (sem cache e sem resposta do IBGE): ${erro.message}`);
   }
+}
+
+/** Esquece a lista em memoria (so para testes): a proxima consulta le o arquivo do cache ou baixa de novo. */
+export function limparCacheEmMemoria() {
+  emMemoria = null;
+  carregando = null;
 }
 
 /** Devolve { itens, meta }. Concorrentes compartilham a mesma carga. */
