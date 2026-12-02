@@ -209,7 +209,7 @@ atribuição "Google Maps" ficam nos dois modos. Detalhes, áreas fora da altern
 resolve num só lugar `dados/`, `exportacoes/`, `cache/` e o `.env`. Para cada um: variável explícita absoluta (`DADOS_DIR`, `EXPORT_DIR`,
 `CACHE_DIR`, `ENV_FILE`) > `APP_DADOS` (raiz opcional: `<APP_DADOS>/dados`, `/exportacoes`, `/cache`, `/.env`) > padrão de sempre na pasta do
 projeto. **Sem `APP_DADOS` nada muda.** `APP_DADOS` relativa é erro de configuração. O cache da lista de municípios também usa a pasta
-configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Instalador e etapas 3 a 8 **não existem**:
+configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Instalador e etapas 4 a 8 **não existem**:
 plano e decisões pendentes em `docs/kit-lgpd-produto.md` (Fase 8). Testes em `tests/unitarios/caminhos.test.js` (12).
 **Protótipo do ciclo de vida (etapa 2 do plano, 02/12/2026), em `desktop/` e fora de `src/`:** janela dedicada do Edge + servidor de **teste**
 com página falsa; **não** inicia o app real nem lê `.env`, `dados/` ou `exportacoes/`. Trava de instância única, temporários em `desktop/.tmp/`,
@@ -220,6 +220,11 @@ dados do aplicativo foram enviados, nem que foi comprovado que nenhum foi, nem q
 do Edge faça conexões externas (02/12/2026). **Rodar `node desktop/lancador.js` abre uma janela real e pode gerar tráfego do Edge: só quando
 o usuário pedir.** Testes em
 `tests/unitarios/prototipo-desktop.test.js` (19, sem janela). Detalhes em `docs/kit-lgpd-produto.md` (Fase 8).
+**Etapa 3 (02/12/2026): o servidor REAL dentro do protótipo, só com fontes SIMULADAS.** `node desktop/lancador.js` sobe `src/app/server.js`
+sem alterar nada em `src/`, com `APP_DADOS` temporária, `ENV_FILE` inexistente, Google desligado e `desktop/simulacao/isolamento.js` carregado
+por `--import`: `fetch` não simulado, rede fora do `127.0.0.1`, processos filhos e arquivos reais são **recusados** (falha fechada).
+`--servidor-de-teste` mantém a página falsa da etapa 2. **Nunca rodar o ensaio sem o isolamento.** Dados são fictícios (município `2399999`);
+não prova nada sobre os serviços reais. O processo do Edge não é coberto pelo bloqueio. Testes em `tests/unitarios/app-simulado.test.js`.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;

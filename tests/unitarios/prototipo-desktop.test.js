@@ -363,7 +363,8 @@ test('desktop/: sem dependências, sem o app de produção, sem dados reais e se
   for (const arquivo of arquivos) {
     const fonte = (await readFile(path.join(PASTA_DO_DESKTOP, arquivo), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     for (const [, origem] of fonte.matchAll(/from '([^']+)'/g)) {
-      assert.ok(origem.startsWith('node:') || origem === './ciclo.js' || origem === '../src/app/caminhos.js', `${arquivo}: import ${origem}`);
+      // o lancador (etapa 3) tambem importa o iniciador do app simulado, que tem o seu proprio teste
+      assert.ok(origem.startsWith('node:') || origem === './ciclo.js' || origem === '../src/app/caminhos.js' || (arquivo === 'lancador.js' && origem === './simulacao/app-simulado.js'), `${arquivo}: import ${origem}`);
     }
     assert.doesNotMatch(fonte, /server\.js|src\/connectors|carregarEnv|arquivoDeAmbiente|pastaDosDados|pastaDasExportacoes/, `${arquivo}: nada do app de produção nem de dados`);
     for (const [url] of fonte.matchAll(/https?:\/\/[^'"`\s)]+/g)) assert.match(url, /^http:\/\/(127\.0\.0\.1|\$\{HOST\})/, `${arquivo}: ${url}`);

@@ -398,7 +398,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
   1. **Caminhos locais configuráveis (`APP_DADOS`) — IMPLEMENTADA em 02/12/2026** (detalhes abaixo).
   2. Protótipo do ciclo de vida sem dados reais (lançador, janela do Edge com perfil próprio, supervisor que encerra o servidor, trava de
      instância única) — **CONCLUÍDA como protótipo em 02/12/2026, com uma limitação de rede** (detalhes abaixo).
-  3. Servidor real no protótipo (pastas temporárias, Google desligado, "Google falso") — **não implementada**.
+  3. Servidor real no protótipo (pastas temporárias, Google desligado, fontes simuladas) — **IMPLEMENTADA como ensaio em 02/12/2026**
+     (detalhes abaixo).
   4. Pacote portátil (`node.exe` embutido, `node_modules` de produção, teste de pacote sem `.env`, `dados/`, `exportacoes/`, `cache/`,
      backups nem chave) — **não implementada**.
   5. Instalador por usuário (script no repositório; desinstalar não apaga dados) — **não implementada**.
@@ -423,7 +424,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     definida no ambiente faz falhar os testes antigos que comparam com as constantes padrão: rode `npm.cmd test` sem `APP_DADOS`.
     Testes: `tests/unitarios/caminhos.test.js` (12, só pastas temporárias, IBGE simulado, sem rede nem servidor nem Google).
   - **Etapa 2 — o protótipo.** `desktop/` (fora de `src/`, sem dependências): `lancador.js` (`node desktop/lancador.js`), `ciclo.js` e
-    `servidor-teste.js`. **Não é o aplicativo:** o servidor só devolve uma página falsa em `127.0.0.1`; `src/app/server.js` não é iniciado e
+    `servidor-teste.js` (desde a etapa 3, esta página falsa roda com `--servidor-de-teste`). **Não é o aplicativo:** o servidor só devolve uma página falsa em `127.0.0.1`; `src/app/server.js` não é iniciado e
     nenhum `.env`, `dados/` ou `exportacoes/` é lido. Sequência: acha o `msedge.exe` (se não houver, avisa claramente e não cria nada) →
     trava de instância única (um *named pipe* do Windows por usuário: o Windows o solta sozinho se o processo morrer; não há arquivo de
     trava) → pastas temporárias para `APP_DADOS` e para o perfil do Edge, em `desktop/.tmp/` (fora do `%LOCALAPPDATA%`, ignorada pelo Git) →
@@ -449,6 +450,46 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       nos argumentos do protótipo, sem serem tratadas como garantia. Políticas de grupo ou firewall exigiriam administrador e mudança de
       configuração de segurança, e não foram tentadas.
     - Testes: `tests/unitarios/prototipo-desktop.test.js` (19; Edge **falso**, nenhuma janela, listagem e encerramento de processos simulados).
+  - **Etapa 3 — o servidor real dentro do protótipo, com as fontes SIMULADAS.** `node desktop/lancador.js` agora sobe `src/app/server.js`
+    (**sem alterá-lo**, nem nada em `src/`) em pastas temporárias; `--servidor-de-teste` mantém a página falsa da etapa 2. O que o ensaio garante:
+    - **ambiente:** `APP_DADOS` temporária e inédita; `ENV_FILE` apontando para um arquivo que não existe; `GOOGLE_ROTAS_ATIVO=nao`; sem
+      chave, `DADOS_DIR`, `EXPORT_DIR`, `CACHE_DIR`, `NODE_OPTIONS` ou proxy herdados. Se algo disso falhar, o servidor **não é iniciado**;
+    - **fontes simuladas** (`desktop/simulacao/fontes-falsas.js`): IBGE (lista, município, população, indicador A), Siconfi, CAPAG (planilha
+      gerada na hora) e CAUC (CSV), só para o município fictício `2399999` e a lista de 5.100 municípios inventados. **Nenhum dado é real.**
+      O Google fica desligado; as localidades (rotas) não são simuladas;
+    - **bloqueio** (`desktop/simulacao/isolamento.js`, carregado com `node --import` antes do servidor): `fetch` só responde o que está
+      simulado e **recusa o resto** (falha fechada); conexões TCP e consultas de nome fora do `127.0.0.1`, UDP e processos filhos são
+      recusados; acesso a `dados/`, `exportacoes/`, `cache/`, `backups/` e `.env` reais é recusado; cada recusa é registrada no resultado;
+    - **por que é verificável:** todo acesso externo de `src/` passa pelo `fetch` global (o teste de telemetria proíbe `https`, `net`, `tls`,
+      `dgram`, `http2` e `child_process` em `src/`), e as camadas de rede cobrem o que fugisse disso;
+    - **o que isso NÃO cobre:** o **processo do Edge** pode fazer conexões próprias (decisão registrada na etapa 2); o bloqueio vale para o
+      processo do servidor. Não é uma barreira do sistema operacional: um código escrito para contorná-la (por exemplo, um módulo nativo)
+      não seria detido. As respostas simuladas **não provam** que os serviços reais continuam respondendo nesse formato.
+    - O servidor encerra quando a janela fecha ou se o lançador morrer. O encerramento é abrupto (como fechar o processo): o encerramento
+      ordenado é da etapa 7.
+    - Testes: `tests/unitarios/app-simulado.test.js` (isolamento, bloqueios, fluxo completo no app real com Edge **falso**: página,
+      municípios fictícios, consulta com as quatro fontes, exportação na pasta temporária e limpeza).
+    - **Validação manual (02/12/2026, uma execução, dados fictícios):** a janela do Edge abriu o aplicativo real ("Consulta de Prefeituras")
+      e o servidor registrou os pedidos da própria janela (página, scripts, estilo e as consultas de abertura: municípios, exportações,
+      lote, quarentena, estado das rotas e da conferência). **A consulta e a exportação não foram clicadas dentro da janela do Edge** (o
+      controle de tela só permite olhar navegadores): foram feitas no navegador embutido do aplicativo de desktop, contra o **mesmo servidor**
+      do ensaio, com a janela do Edge aberta. Município fictício adicionado, consultado (quatro fontes `ok`), detalhes abertos e Excel
+      exportado para `<APP_DADOS>/exportacoes` temporária. 11 chamadas simuladas, **nenhuma recusada**, nenhum bloqueio de rede, arquivo ou
+      processo; o processo do servidor não tinha conexão fora do `127.0.0.1` no momento da conferência. Janela fechada por `WM_CLOSE`;
+      servidor encerrado, temporários (com a exportação) apagados e trava solta. As conexões do processo do Edge não foram medidas desta vez.
+    - **Validação pelo usuário dentro da janela do Edge (02/12/2026, duas execuções, dados fictícios).** Os cliques foram do usuário; o
+      assistente conferiu o resultado impresso no terminal e, depois, os processos e as pastas.
+      - **1ª execução:** busca, seleção de três cidades de preenchimento ("Cidade de Exemplo 101", "1008" e "1011"), consulta, detalhes e
+        exportação. Essas cidades **não têm dados simulados**: 8 chamadas simuladas e **8 recusadas** (IBGE e Siconfi), como a falha fechada
+        prevê. Não serve como validação da consulta com sucesso. O Edge também pediu o download do `.xlsx`; uma cópia pode ter ficado na
+        pasta de downloads do usuário, **fora da pasta temporária e fora da limpeza** (não verificado).
+      - **2ª execução:** o usuário informou ter seguido o roteiro (só o "Município Fictício de Teste", conferindo os valores fictícios nos
+        detalhes, exportando e fechando no X) e não relatou divergência. O registro do servidor mostra a consulta, os detalhes de
+        `2399999` e a exportação, com 11 chamadas simuladas, **nenhuma recusada** e sem pedido de download. **O registro não guarda o que
+        apareceu na tela**: os valores exibidos não foram conferidos pelo assistente.
+      - **Nas duas:** nenhum bloqueio de rede, arquivo ou processo registrado; janela fechada, código 0, servidor encerrado, temporários
+        removidos e trava solta. As conexões do processo do Edge não foram medidas; destino, protocolo e conteúdo seguem não identificados.
+      - **A planilha exportada não foi aberta no Excel** neste ensaio.
 
 #### Fase 9 — Configuração por cliente (M)
 - **O quê:** tirar do código os valores que são nossos (limite de 300/mês, cotas exibidas de 100/100, intervalo entre consultas) e

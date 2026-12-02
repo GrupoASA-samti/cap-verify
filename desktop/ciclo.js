@@ -1,8 +1,9 @@
 /**
  * PROTOTIPO (etapa 2 do plano de instalacao): ciclo de vida de uma janela dedicada do Microsoft Edge com um servidor local.
  *
- * SEM DADOS REAIS e sem o app de producao: o servidor e o de TESTE (servidor-teste.js), que so devolve uma pagina falsa em
- * 127.0.0.1. Nada aqui le .env, dados/ ou exportacoes/, nem inicia src/app/server.js.
+ * SEM DADOS REAIS. O servidor e injetavel: o padrao e o de TESTE (servidor-teste.js, pagina falsa); a etapa 3 passa o
+ * servidor real do projeto isolado, com fontes simuladas (simulacao/app-simulado.js). Nada neste arquivo le .env, dados/ ou
+ * exportacoes/.
  *
  * Fica fora de src/ de proposito: usa node:child_process e node:net, que o teste de telemetria proibe em src/. Sem
  * dependencias. So Windows e so Edge.
@@ -202,6 +203,7 @@ export async function executarPrototipo({
   abrirEdge = (executavel, argumentos) => spawn(executavel, argumentos, { stdio: 'ignore' }),
   listarProcessos = listarProcessosDoPerfil,
   encerrar = encerrarProcessos,
+  iniciarServidor = ({ env: ambiente, aoRelatorio }) => iniciarServidorDeTeste({ env: ambiente, aoRelatorio }),
   nomeTrava = nomeDaTravaPadrao(),
   baseTemporaria = BASE_TEMPORARIA_PADRAO,
   env = process.env,
@@ -240,18 +242,20 @@ export async function executarPrototipo({
     r.perfil = path.join(r.base, 'perfil-edge');
 
     try {
-      servidor = await iniciarServidorDeTeste({
+      servidor = await iniciarServidor({
         env: ambienteDoServidor(env, appDados),
+        appDados,
+        base: r.base,
         aoRelatorio: (m) => { r.relatorioDaPagina = m; log(`A página abriu: modo de exibição "${m.modoDeExibicao}".`); },
       });
     } catch (erro) {
-      log(`Não foi possível iniciar o servidor de teste: ${erro.message}`);
+      log(`Não foi possível iniciar o servidor: ${erro.message}`);
       r.codigo = CODIGOS.servidor;
       return r;
     }
     r.porta = servidor.porta;
     r.pidDoServidor = servidor.pid;
-    log(`Servidor de teste em ${servidor.url} (PID ${servidor.pid}).`);
+    log(`${servidor.nome ?? 'Servidor de teste'} em ${servidor.url} (PID ${servidor.pid}).`);
 
     const inicio = Date.now();
     log(AVISO_DE_REDE_DO_EDGE);
@@ -279,7 +283,7 @@ export async function executarPrototipo({
     if (motivo !== 'edge-saiu') {
       // Interrupcao (Ctrl+C, console fechado) ou queda do servidor: fecha a janela que NOS abrimos.
       r.interrompido = motivo === 'interrompido';
-      if (motivo === 'servidor-saiu') { r.codigo = CODIGOS.servidor; log('O servidor de teste caiu: fechando a janela.'); }
+      if (motivo === 'servidor-saiu') { r.codigo = CODIGOS.servidor; log('O servidor caiu: fechando a janela.'); }
       const abertos = await listarProcessos(r.perfil);
       await encerrar([...new Set([r.pidDoEdge, ...abertos].filter(Boolean))]);
     }
@@ -304,6 +308,7 @@ export async function executarPrototipo({
   } finally {
     if (servidor) {
       r.servidorEncerrado = await servidor.fechar();
+      if (servidor.resumo) r.isolamento = servidor.resumo(); // o que o isolamento registrou (so no servidor real simulado)
       if (!r.servidorEncerrado && r.codigo === CODIGOS.ok) r.codigo = CODIGOS.limpeza;
     }
     if (r.base) {
