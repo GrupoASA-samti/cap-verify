@@ -236,7 +236,7 @@ test('CAPAG e CAUC: nenhum fetch direto; toda requisição passa pela origem ofi
 // ------------------------------------- IBGE (API de dados), Localidades do Brasil 2022 e Siconfi
 // Desde 01/12/2026 estes conectores tambem so fazem requisicoes pela origem oficial ja usada no codigo, com
 // redirecionamentos conferidos (src/connectors/{ibge,localidades-ibge,siconfi}/origem-oficial.js). O Google Routes
-// fica de fora desta regra (decisao do usuario: nao alterar nesta etapa).
+// tem a regra propria (URL exata, chave so no cabecalho), testada mais abaixo.
 const ORIGENS_IBGE_SICONFI = Object.freeze({
   'src/connectors/ibge': 'servicodados.ibge.gov.br',
   'src/connectors/localidades-ibge': 'geoftp.ibge.gov.br',
@@ -322,5 +322,65 @@ test('em execução: metadados do CKAN com URL de download fora da origem oficia
     }
     assert.deepEqual(guarda.recusadas, [], `o conector recusou ${url} ANTES do fetch (o guarda nem chegou a ver)`);
     assert.ok(guarda.chamadas.every((u) => new URL(u).hostname === 'www.tesourotransparente.gov.br'), 'só a API oficial do CKAN');
+  }
+});
+
+// ------------------------------------- Google Routes (URL exata; a chave so vai a URL validada)
+// Desde 02/12/2026 a chamada ao Google tambem passa por origem-oficial.js: so https://routes.googleapis.com/directions/
+// v2:computeRoutes (sem query), UMA unica requisicao por consulta e NENHUM redirecionamento seguido (qualquer 3xx e erro
+// de mensagem fixa, sem ler o Location). A chave (cabecalho X-Goog-Api-Key) so sai nessa requisicao inicial: nunca vai a
+// outro endereco, nem na URL, nem em erro ou log. Assim o uso do Google fica previsivel (1 requisicao = 1 consulta contada).
+test('Google Routes: nenhum fetch direto; uma única requisição pela origem oficial (URL exata, redirect manual, sem seguir 3xx)', async () => {
+  for (const arquivo of await arquivos('src/connectors/google-rotas', ['.js'])) {
+    const fonte = await readFile(path.join(RAIZ, arquivo), 'utf8');
+    if (arquivo.endsWith('origem-oficial.js')) {
+      const codigo = fonte.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+      assert.match(codigo, /fetchFn\(alvo\.href, \{ method, headers, body, signal, redirect: 'manual' \}\)/, `${arquivo}: redirect manual (e não sobrescrevível)`);
+      assert.equal([...codigo.matchAll(/\bfetchFn\(/g)].length, 1, `${arquivo}: exatamente uma chamada ao fetch (sem segunda requisição)`);
+      assert.match(codigo, /export const HOST_OFICIAL = 'routes\.googleapis\.com';/, `${arquivo}: host exato`);
+      assert.match(codigo, /export const CAMINHO_PERMITIDO = '\/directions\/v2:computeRoutes';/, `${arquivo}: caminho exato`);
+      assert.doesNotMatch(codigo, /\bfor\s*\(|\bwhile\s*\(|MAXIMO_DE_REDIRECIONAMENTOS|location/i, `${arquivo}: sem laço de saltos e sem ler o Location`);
+      assert.doesNotMatch(fonte, /from '\.\.\//, `${arquivo}: não importa outro conector`);
+      continue;
+    }
+    assert.doesNotMatch(fonte, /\bfetch(Fn)?\(/, `${arquivo}: fetch direto (deveria usar enviarParaOrigemOficial)`);
+  }
+});
+
+test('em execução: nenhum redirecionamento do Google é seguido (qualquer 3xx, qualquer destino) e a chave só chega ao endereço oficial, uma vez (simulado, chave falsa)', async () => {
+  const { calcularDistancia } = await import('../../src/connectors/google-rotas/index.js');
+  const CHAVE = 'CHAVE-FALSA-DE-TESTE-1234567890';
+  const origem = { latitude: -6.0, longitude: -40.29 };
+  const destinoDaRota = { latitude: -3.73, longitude: -38.52 };
+  for (const destino of [
+    'https://telemetria.exemplo.com/coleta', // nao previsto
+    'https://servicodados.ibge.gov.br/api/v1/localidades/municipios', // previsto, mas de OUTRA fonte
+    'http://routes.googleapis.com/directions/v2:computeRoutes', // http sem s
+    'https://routes.googleapis.com/outro/caminho', // mesmo host, caminho diferente
+    'https://127.0.0.1/directions/v2:computeRoutes', // local
+    'https://routes.googleapis.com/directions/v2:computeRoutes', // ate a propria URL oficial: nao se segue
+  ]) {
+    for (const status of [301, 302, 303, 307, 308]) {
+      const cabecalhosVistos = [];
+      const guarda = instalarGuarda({ responder: (url, init) => { cabecalhosVistos.push({ host: url.hostname, init }); return new Response(null, { status, headers: { location: destino } }); } });
+      let resultado;
+      try {
+        resultado = await calcularDistancia({ origem, destino: destinoDaRota, chave: CHAVE });
+      } finally {
+        guarda.restaurar();
+      }
+      assert.deepEqual(guarda.recusadas, [], `${status} ${destino}: o conector nem tentou o destino (o guarda nada recusou)`);
+      assert.deepEqual(guarda.hosts(), ['routes.googleapis.com'], `${status} ${destino}: só o Google oficial foi chamado`);
+      assert.equal(guarda.chamadas.length, 1, `${status} ${destino}: o redirecionamento não foi seguido (uma única requisição)`);
+      assert.equal(guarda.chamadas[0], 'https://routes.googleapis.com/directions/v2:computeRoutes');
+      assert.equal(cabecalhosVistos.length, 1);
+      assert.equal(cabecalhosVistos[0].init.headers['X-Goog-Api-Key'], CHAVE, 'a chave vai no cabeçalho da requisição oficial');
+      assert.equal(cabecalhosVistos[0].init.redirect, 'manual');
+      assert.equal(resultado.status, 'indisponivel');
+      assert.equal(resultado.codigo, 'REDIRECIONAMENTO_RECUSADO');
+      assert.equal(JSON.stringify(resultado).includes(CHAVE), false, 'a chave não aparece no resultado');
+      assert.ok(!guarda.chamadas.some((u) => u.includes(CHAVE)), 'a chave nunca vai na URL');
+      assert.doesNotMatch(JSON.stringify(resultado), /telemetria|exemplo|127\.0\.0\.1|servicodados|outro\/caminho/, 'o destino (Location) não é repassado');
+    }
   }
 });

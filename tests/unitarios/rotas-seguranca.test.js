@@ -117,7 +117,7 @@ test('SEM MAPA: nenhum arquivo publico carrega mapa, iframe, canvas, tiles ou bi
 });
 
 test('isolamento: conectores nao importam uns aos outros; lote, consolidar e Excel nao conhecem o Google', async () => {
-  const conectores = { 'google-rotas': ['index.js'], 'localidades-ibge': ['index.js', 'localidades.js', 'zip.js', 'shapefile.js', 'capitais.js'] };
+  const conectores = { 'google-rotas': ['index.js', 'origem-oficial.js'], 'localidades-ibge': ['index.js', 'localidades.js', 'zip.js', 'shapefile.js', 'capitais.js'] };
   for (const [pasta, arquivos] of Object.entries(conectores)) {
     for (const arquivo of arquivos) {
       const fonte = semComentarios(await ler(`src/connectors/${pasta}/${arquivo}`));
@@ -139,7 +139,7 @@ test('isolamento: conectores nao importam uns aos outros; lote, consolidar e Exc
 });
 
 test('os modulos de rotas do Google nao registram nada em log e nao guardam resultado', async () => {
-  for (const arquivo of ['src/app/rotas-google.js', 'src/app/rotas-contador.js', 'src/app/env.js', 'src/connectors/google-rotas/index.js', 'src/connectors/localidades-ibge/index.js']) {
+  for (const arquivo of ['src/app/rotas-google.js', 'src/app/rotas-contador.js', 'src/app/env.js', 'src/connectors/google-rotas/index.js', 'src/connectors/google-rotas/origem-oficial.js', 'src/connectors/localidades-ibge/index.js']) {
     const fonte = semComentarios(await ler(arquivo));
     assert.doesNotMatch(fonte, /console\./, arquivo);
   }
@@ -160,7 +160,7 @@ test('nenhuma dependencia nova foi instalada nesta etapa', async () => {
 });
 
 test('o codigo novo roda em Node 18: nada de node:sqlite, process.loadEnvFile, zlib.crc32 nem outras APIs novas', async () => {
-  for (const arquivo of ['src/app/env.js', 'src/app/rotas-google.js', 'src/app/rotas-contador.js', 'src/connectors/google-rotas/index.js']) {
+  for (const arquivo of ['src/app/env.js', 'src/app/rotas-google.js', 'src/app/rotas-contador.js', 'src/connectors/google-rotas/index.js', 'src/connectors/google-rotas/origem-oficial.js']) {
     const fonte = semComentarios(await ler(arquivo));
     assert.doesNotMatch(fonte, /node:sqlite|loadEnvFile|crc32\(|\.toSorted|\.toReversed|Object\.groupBy|Array\.fromAsync|structuredClone\(/, arquivo);
   }

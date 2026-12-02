@@ -176,7 +176,15 @@ Testes em `tests/unitarios/origem-oficial-ckan.test.js`.
 antes da requisição seguinte, máx. 3 saltos; fora da regra = erro (indicador A: `indisponivel`; localidades: cópia antiga do cache,
 se houver), sem requisição ao destino. Testes em `tests/unitarios/origem-oficial-ibge-siconfi.test.js`. **Não executado contra os
 serviços reais:** se algum deles redirecionar de fato para fora da regra, a consulta falha (não se libera destino por suposição).
-Só o **Google Routes** ainda segue redirecionamentos do jeito padrão (fora desta etapa, por decisão do usuário).
+**Google Routes: URL exata e NENHUM redirecionamento (02/12/2026, a pedido do usuário):** `src/connectors/google-rotas/origem-oficial.js`
+aceita só `https://routes.googleapis.com/directions/v2:computeRoutes` (https, host e caminho exatos, porta padrão, **sem query nem
+fragmento**) e faz **uma única requisição por consulta** (`redirect: 'manual'`). **Qualquer resposta 3xx** (300 a 399, inclusive
+304, 307, 308 e redirecionamento opaco) **encerra a consulta** com `indisponivel`, código `REDIRECIONAMENTO_RECUSADO` e motivo fixo:
+**sem segunda requisição**, e o cabeçalho `Location` **nunca é lido, mostrado nem registrado**. A tentativa conta (a requisição saiu).
+Assim **1 requisição = 1 consulta contada** pelo contador local (sem saltos extras na cota ou na cobrança do Google). **A chave
+(`X-Goog-Api-Key`) só vai no cabeçalho da chamada inicial à URL oficial exata**: nunca em outro endereço, na URL, em erro ou em log.
+Testes em `tests/unitarios/origem-oficial-google-rotas.test.js` (simulados, chave falsa). **Nenhuma chamada real ao Google foi feita.**
+Contagem mensal, cotas e o intervalo de 7,5 s **não mudaram**. Os demais conectores só seguem redirecionamentos **validados**.
 **Retenção local (Fase 4): decisões aprovadas pelo usuário em 28/11/2026; implementados só o aviso do bloqueio a 1.000
 revisões (mensagem clara, código `LIMITE_DE_REVISOES`, bloqueio igual), o navegador não lembrar mais o último responsável
 (a chave antiga `manualUltimoResponsavel.v1` é removida ao abrir) e o aviso de exportações com mais de 90 dias (só leitura de

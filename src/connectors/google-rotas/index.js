@@ -14,8 +14,16 @@
  *     usa TRAFFIC_AWARE, que cai em Pro), sem departureTime, sem polilinha, mascara so de distanceMeters.
  *   - Sem mapa: nao pedimos polilinha nem nada que sirva para desenhar rota.
  *
+ *   - Redirecionamentos: NENHUM e seguido. A chamada passa por origem-oficial.js (so a URL exata abaixo, https, host
+ *     exato, sem query) e faz no maximo UMA requisicao por consulta; qualquer resposta 3xx encerra a consulta com um erro
+ *     de mensagem fixa (sem ler nem mostrar o Location). A chave so sai nessa requisicao inicial: nunca vai a outro
+ *     endereco, nunca na URL, nunca em erro ou log. Assim o uso do Google fica previsivel (1 requisicao = 1 consulta
+ *     contada pelo aplicativo).
+ *
  * Este conector NAO importa nenhum outro conector.
  */
+
+import { enviarParaOrigemOficial, ErroDeRedirecionamento } from './origem-oficial.js';
 
 export const URL_COMPUTE_ROUTES = 'https://routes.googleapis.com/directions/v2:computeRoutes';
 export const MASCARA_DE_CAMPOS = 'routes.distanceMeters';
@@ -48,6 +56,7 @@ const MOTIVOS = {
   COTA: 'O Google recusou a consulta por limite de cota (por minuto ou por dia). Tente mais tarde.',
   SERVIDOR: 'O Google respondeu com erro temporário.',
   REDE: 'Não foi possível falar com o Google (rede ou tempo esgotado).',
+  REDIRECIONAMENTO_RECUSADO: 'O Google respondeu com um redirecionamento (HTTP 3xx). O aplicativo não segue redirecionamentos: a consulta foi encerrada, sem nova requisição, e a resposta não foi usada.',
   RESPOSTA_INVALIDA: 'A resposta do Google veio em formato inesperado e não foi usada.',
   SEM_CHAVE: 'A chave de API não está configurada.',
   PONTOS_INVALIDOS: 'Coordenadas inválidas: a consulta não foi feita.',
@@ -70,13 +79,17 @@ export async function calcularDistancia({ origem, destino, chave, fetch: fetchFn
   const temporizador = setTimeout(() => controle.abort(), timeoutMs);
   let resposta;
   try {
-    resposta = await fetchFn(URL_COMPUTE_ROUTES, {
+    // So a URL oficial, UMA requisicao, sem seguir redirecionamentos (qualquer 3xx = erro de mensagem fixa).
+    resposta = await enviarParaOrigemOficial(URL_COMPUTE_ROUTES, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': chave, 'X-Goog-FieldMask': MASCARA_DE_CAMPOS },
       body: JSON.stringify(montarCorpo(origem, destino)),
       signal: controle.signal,
+      fetch: fetchFn,
     });
-  } catch {
+  } catch (erro) {
+    // Motivos FIXOS: nada do erro e repassado (nunca o Location). A requisicao saiu, entao a tentativa conta.
+    if (erro instanceof ErroDeRedirecionamento) return { ...falha('REDIRECIONAMENTO_RECUSADO'), chamadaFeita: true };
     return { ...falha('REDE'), chamadaFeita: true };
   } finally {
     clearTimeout(temporizador);

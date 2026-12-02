@@ -102,6 +102,13 @@ npm.cmd run rotas:iniciar-contador
 - **Conector do Google** (`src/connectors/google-rotas/`): uma chamada, chave **só no cabeçalho** `X-Goog-Api-Key`, motivos de erro
   **fixos** (nunca o texto do Google), resposta sem distância ou implausível vira "indisponível" (**nunca zero**), 15 s de limite,
   nenhuma repetição.
+- **Só a URL exata e nenhum redirecionamento (desde 02/12/2026):** `src/connectors/google-rotas/origem-oficial.js` aceita só
+  `https://routes.googleapis.com/directions/v2:computeRoutes` (sem query nem fragmento) e faz **uma única requisição por consulta**
+  (`redirect: 'manual'`). **Qualquer resposta 3xx encerra a consulta** ("indisponível", código `REDIRECIONAMENTO_RECUSADO`, motivo fixo, e
+  **a tentativa conta**): sem segunda requisição, e o `Location` nunca é lido, mostrado nem registrado. Assim **1 requisição = 1 consulta**
+  no contador local (a contagem mensal, as cotas e o intervalo de 7,5 s não mudaram). A chave só vai no cabeçalho da chamada inicial à URL
+  oficial exata: nunca em outro endereço, na URL, em erro ou em log. Não executado contra o Google real (só testes simulados). Detalhes em
+  `docs/kit-lgpd-produto.md` (Fase 7).
 - **Plausibilidade:** resultado menor que 95% da distância em linha reta entre os pontos do IBGE é recusado (continua contando).
 - **Município que é a capital:** "não se aplica" (sem chamada, sem contagem, sem zero).
 - **Contador** (`src/app/rotas-contador.js`, `dados/rotas-google-contador.json`): só mês e contagem (nenhum município, valor ou coordenada),
@@ -182,7 +189,7 @@ Cotas, limite mensal de 300 e resultado das rotas **não mudaram**.
 - **Download só da origem oficial (desde 01/12/2026):** `src/connectors/localidades-ibge/origem-oficial.js` aceita só `https`, host exato
   `geoftp.ibge.gov.br` e o caminho exato do `Localidades_Brasil_shp.zip` (2022); redirecionamento manual, cada destino validado, máx. 3.
   Fora da regra = erro ("recusado por segurança"), sem requisição ao destino; a cópia antiga do cache, se houver, segue com aviso.
-  Não executado contra o IBGE real (só testes simulados). O conector do **Google Routes não foi alterado**.
+  Não executado contra o IBGE real (só testes simulados). O Google Routes tem regra própria desde 02/12/2026 (ver "Conector do Google" acima).
 - **Associação sempre por código IBGE** (`CD_MUN`); o nome diverge em casos como "Bom Jesus de Goiás" (no IBGE-Localidades: "Bom Jesus").
 - **Sede** = registro "Sede Municipal" (5.569, um por município); **capital** = "Capital Estadual" (26, um por UF, lista fixa conferida
   contra o arquivo). Se as contagens mudarem, o conector **erra** em vez de escolher em silêncio. Brasília e Fernando de Noronha ficam fora.

@@ -285,7 +285,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
 - **Hoje:** o aplicativo só fala com fontes públicas (IBGE, Tesouro/Siconfi/CKAN) e, quando ligado, com o Google. Não envia nada
   para nós.
 - **O quê:** um teste automático que falha se o código passar a chamar outro endereço, e uma frase no D1/D5. Vira argumento de venda.
-- **Como ficou:** `tests/unitarios/sem-telemetria.test.js` (8 testes em 28/11/2026; 12 desde 01/12/2026; isolados, **sem nenhuma
+- **Como ficou:** `tests/unitarios/sem-telemetria.test.js` (8 testes em 28/11/2026; 12 em 01/12/2026; 14 desde 02/12/2026; isolados, **sem nenhuma
   chamada real**).
   - **Destinos previstos** (só o servidor local os chama, sempre por https):
 
@@ -353,7 +353,28 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - Testes: `tests/unitarios/origem-oficial-ibge-siconfi.test.js` (26, simulados) e dois testes novos aqui em `sem-telemetria.test.js`
       (nenhum `fetch` direto nesses conectores; em execução, redirecionamento para telemetria, para outra fonte prevista ou para `http`
       não é seguido).
-    - **Fora desta etapa:** o **Google Routes** ainda segue redirecionamentos do jeito padrão (decisão do usuário: não alterar agora).
+    - ~~**Fora desta etapa:** o **Google Routes** ainda segue redirecionamentos do jeito padrão.~~ **Resolvido em 02/12/2026** (abaixo).
+  - **Google Routes: URL exata e nenhum redirecionamento (02/12/2026, a pedido do usuário).** `src/connectors/google-rotas/origem-oficial.js`
+    (sem importar outro conector). Uma revisão apontou que seguir redirecionamentos faria várias requisições ao Google para uma consulta
+    enquanto o contador local registra uma só; por isso o Google **não segue redirecionamento nenhum**:
+    - **só** `https://routes.googleapis.com/directions/v2:computeRoutes`, a URL que o conector já usava: `https`, host e caminho
+      **exatos**, porta padrão, sem usuário ou senha, **sem parâmetros de consulta nem fragmento** (a chave nunca pode viajar na URL);
+      **não** vale outro caminho da API, outro serviço do Google (`maps.googleapis.com`), `google.com` nem host parecido;
+    - **uma única requisição por consulta** (`redirect: 'manual'`, um só `fetch` no código, sem laço): **qualquer 3xx** (300 a 399,
+      inclusive 304, 307, 308 e redirecionamento opaco) encerra a consulta com erro de **mensagem fixa**; não há segunda requisição, nem
+      para a própria URL oficial, e o cabeçalho `Location` **nunca é lido, mostrado nem registrado**;
+    - **a chave** (`X-Goog-Api-Key`, só no cabeçalho): o módulo não a conhece, só repassa os cabeçalhos, e eles saem **apenas na chamada
+      inicial** à URL oficial exata; nunca em outro endereço, na URL, em erro, resultado ou log (mensagens mostram só
+      `protocolo//host/caminho` ou o número do status, e o resultado usa motivo **fixo**);
+    - efeito: `indisponivel`, código `REDIRECIONAMENTO_RECUSADO`, `chamadaFeita: true` (a requisição saiu, então a tentativa conta no
+      contador local). **Cada consulta faz no máximo uma requisição ao Google**, em qualquer resposta: o contador local (1 por consulta),
+      as cotas e o intervalo de 7,5 s **não mudaram**. Não há registro de que o Google redirecione essa chamada; **nenhuma chamada real
+      foi feita** para escrever esta regra;
+    - testes: `tests/unitarios/origem-oficial-google-rotas.test.js` (simulados, chave falsa: chamada válida, todos os status de 300 a 399,
+      destinos locais e externos, no máximo uma requisição por consulta, proteção da chave e do `Location`) e dois testes aqui em
+      `sem-telemetria.test.js` (um único `fetch` no código; em execução, nenhum 3xx é seguido e a chave só chega ao endereço oficial, uma vez).
+    - Com isso, **nenhum conector** do aplicativo segue redirecionamentos sem validação: o Google não segue nenhum, e os demais só seguem
+      destinos validados.
   - **Para incluir uma fonte nova:** acrescentar o host na lista do teste, de propósito, e nesta tabela.
 
 ### Trilha "virar um aplicativo" (além do tópico de LGPD, também aos poucos)
