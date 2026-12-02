@@ -51,17 +51,53 @@ function linkSeguro(url, texto) {
   return el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, texto);
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Visualizacao simplificada x detalhada. O modo vive SO no atributo data-visualizacao do <body> (o HTML ja abre como
+// "simplificada" e nada e gravado no navegador: ao recarregar, volta a ser simplificada). O CSS esconde tudo que leva a
+// classe `so-detalhado` (codigo IBGE, horarios, enderecos de origem, JSON bruto e diagnosticos tecnicos) no modo
+// simplificado; `so-simplificado` aparece so nele. Alternar NAO refaz consultas nem telas e nao muda nenhum dado: so o
+// que se enxerga. Os valores, os estados (ex.: indisponivel), a referencia (ano/periodo) e os avisos nunca levam
+// `so-detalhado`. A atribuicao "Google Maps" tambem nunca e ocultada.
+// ---------------------------------------------------------------------------------------------------------------
+const MODO_INICIAL = 'simplificada';
+const ROTULOS_DO_BOTAO_DE_VISUALIZACAO = {
+  simplificada: 'Mostrar informações detalhadas',
+  detalhada: 'Voltar à visualização simplificada',
+};
+const AVISOS_DA_VISUALIZACAO = {
+  simplificada: 'Visualização simplificada: sem código IBGE, horários, endereços de origem nem dados técnicos.',
+  detalhada: 'Visualização detalhada: mostra código IBGE, horários, endereços de origem, dados brutos e diagnósticos técnicos.',
+};
+
+function modoSeguinteDaVisualizacao(modo) {
+  return modo === 'simplificada' ? 'detalhada' : 'simplificada';
+}
+
+function aplicarVisualizacao(modo) {
+  document.body.setAttribute('data-visualizacao', modo);
+  $('alternar-visualizacao').textContent = ROTULOS_DO_BOTAO_DE_VISUALIZACAO[modo];
+  $('visualizacao-estado').textContent = AVISOS_DA_VISUALIZACAO[modo];
+}
+
+function alternarVisualizacao() {
+  aplicarVisualizacao(modoSeguinteDaVisualizacao(document.body.getAttribute('data-visualizacao')));
+}
+
+// Campos que so apoiam o calculo de outro (numerador e denominador do indicador A): aparecem so no modo detalhado.
+const CAMPOS_DE_APOIO = new Set(['ibge.transferenciasCorrentes.numerador', 'ibge.transferenciasCorrentes.denominador']);
+
 function renderCampo(c) {
   const meta = [];
+  // A referencia (ano/periodo) fica nos dois modos: sem ela o indicador nao se interpreta.
   if (c.referencia) meta.push(el('div', {}, el('span', { class: 'rot' }, 'Referência: '), c.referencia));
-  if (c.fonte) meta.push(el('div', {}, el('span', { class: 'rot' }, 'Fonte: '), c.fonte));
-  if (c.dataColeta) meta.push(el('div', {}, el('span', { class: 'rot' }, 'Coletado em: '), formatarData(c.dataColeta)));
+  if (c.fonte) meta.push(el('div', { class: 'so-detalhado' }, el('span', { class: 'rot' }, 'Fonte: '), c.fonte));
+  if (c.dataColeta) meta.push(el('div', { class: 'so-detalhado' }, el('span', { class: 'rot' }, 'Coletado em: '), formatarData(c.dataColeta)));
   const link = linkSeguro(c.urlOrigem, 'abrir origem');
-  if (link) meta.push(el('div', {}, link));
+  if (link) meta.push(el('div', { class: 'so-detalhado' }, link));
 
   return el(
     'div',
-    { class: `campo campo-${c.status}` },
+    { class: `campo campo-${c.status}${CAMPOS_DE_APOIO.has(c.chave) ? ' so-detalhado' : ''}` },
     el('div', { class: 'campo-topo' }, el('span', { class: 'campo-nome' }, c.rotulo), badge(c.status)),
     el('div', { class: 'campo-valor' }, formatarValor(c)),
     c.status !== 'ok' && c.motivo ? el('div', { class: 'motivo' }, c.motivo) : null,
@@ -92,24 +128,28 @@ function renderDetalhes(detalhes) {
   if (visiveis.length === 0) return null;
   return el(
     'details',
-    {},
+    { class: 'so-detalhado' },
     el('summary', {}, 'Detalhes'),
     el('dl', {}, visiveis.map((d) => [el('dt', {}, d.rotulo), el('dd', {}, typeof d.valor === 'number' ? d.valor.toLocaleString('pt-BR') : d.valor)]))
   );
 }
 
 function renderBloco(b) {
+  // O aviso do cache (dado possivelmente desatualizado) e um aviso importante: no modo simplificado ele sai da lista de
+  // "Detalhes" (oculta) e aparece como aviso; no detalhado continua so em "Detalhes", como antes.
+  const avisoDoCache = (b.detalhes ?? []).find((d) => d.rotulo === 'Aviso do cache' && d.valor);
   return el(
     'article',
     { class: `bloco bloco-${b.status}` },
     el('header', { class: 'bloco-topo' }, el('h2', {}, b.titulo), badge(b.status)),
     b.motivo ? el('p', { class: 'motivo' }, b.motivo) : null,
     b.aviso ? el('p', { class: 'aviso' }, b.aviso) : null,
+    avisoDoCache ? el('p', { class: 'aviso so-simplificado' }, `Aviso do arquivo nacional: ${avisoDoCache.valor}`) : null,
     b.campos.map(renderCampo),
     b.tabela ? renderTabela(b.tabela) : null,
     renderDetalhes(b.detalhes ?? []),
     b.bruto
-      ? el('details', {}, el('summary', {}, 'Dados brutos do conector (JSON)'), el('pre', {}, JSON.stringify(b.bruto, null, 2)))
+      ? el('details', { class: 'so-detalhado' }, el('summary', {}, 'Dados brutos do conector (JSON)'), el('pre', {}, JSON.stringify(b.bruto, null, 2)))
       : null
   );
 }
@@ -122,7 +162,7 @@ function renderResultado(r, secao = $('resultado')) {
       'div',
       { class: 'cabecalho' },
       el('h2', {}, titulo),
-      el('p', { class: 'sub' }, `Código IBGE ${r.codigoIbge} · consulta feita em ${formatarData(r.geradoEm)} (${(r.duracaoMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s)`)
+      el('p', { class: 'sub so-detalhado' }, `Código IBGE ${r.codigoIbge} · consulta feita em ${formatarData(r.geradoEm)} (${(r.duracaoMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s)`)
     ),
     el('div', { class: 'grade' }, r.blocos.map(renderBloco)),
     // Bloco separado e local: a conferencia manual do Transferegov nao vem de nenhum conector.
@@ -237,7 +277,7 @@ function linhaDeMunicipio(m, botao) {
       { class: 'info' },
       el('span', { class: 'nome' }, m.nome),
       el('span', { class: 'chip', title: m.ufNome || null }, m.uf),
-      el('span', { class: 'chip cod', title: 'Código IBGE' }, m.codigoIbge)
+      el('span', { class: 'chip cod so-detalhado', title: 'Código IBGE' }, m.codigoIbge)
     ),
     botao
   );
@@ -257,7 +297,7 @@ function renderResultados() {
             { class: 'info' },
             el('span', { class: 'nome' }, m.nome),
             el('span', { class: 'chip', title: m.ufNome || null }, m.uf),
-            el('span', { class: 'chip cod', title: 'Código IBGE' }, m.codigoIbge),
+            el('span', { class: 'chip cod so-detalhado', title: 'Código IBGE' }, m.codigoIbge),
             el('span', { class: 'chip chip-aviso' }, 'Sem prefeitura'),
             el('p', { class: 'explicacao' }, m.motivoSemPrefeitura ?? 'Esta unidade do IBGE não tem prefeitura e não pode ser selecionada.')
           )
@@ -387,8 +427,12 @@ function mostrarMeta(meta) {
     `${(meta.totalComPrefeitura ?? meta.total).toLocaleString('pt-BR')} municípios com prefeitura selecionáveis` +
     (semPrefeitura > 0 ? ` e ${semPrefeitura} sem prefeitura (${meta.semPrefeitura.map((u) => `${u.nome}-${u.uf}`).join(', ')})` : '') +
     `. Coletada em ${coleta}; origem: ${origem}.`;
-  if (meta.desatualizado) texto += ` ATENÇÃO: lista desatualizada. ${meta.motivoDesatualizado ?? ''}`;
+  // O texto tecnico (totais, coleta, origem do cache) so aparece no modo detalhado; o aviso de lista desatualizada,
+  // que e importante, aparece nos dois.
   $('busca-meta').textContent = texto;
+  const aviso = $('busca-aviso');
+  aviso.textContent = meta.desatualizado ? `ATENÇÃO: lista desatualizada. ${meta.motivoDesatualizado ?? ''}`.trim() : '';
+  aviso.hidden = !meta.desatualizado;
 }
 
 async function buscarMunicipios() {
@@ -517,7 +561,7 @@ async function verificarExportacoesAntigas() {
   if (!lista.total) { alvo.replaceChildren(); return; }
   const prazo = lista.prazoEmDias;
   if (!lista.antigas) {
-    alvo.replaceChildren(el('p', { class: 'dica' }, `${lista.total} exportação(ões) do Excel neste computador; nenhuma com mais de ${prazo} dias.`));
+    alvo.replaceChildren(el('p', { class: 'dica so-detalhado' }, `${lista.total} exportação(ões) do Excel neste computador; nenhuma com mais de ${prazo} dias.`));
     return;
   }
   const antigas = lista.arquivos.filter((a) => a.antiga);
@@ -578,13 +622,17 @@ function renderLote(lote) {
   const rotulos = { 'em-andamento': 'em andamento', concluido: 'concluído', cancelado: 'cancelado' };
   let texto = `Lote ${rotulos[lote.estado] ?? lote.estado}: ${lote.concluidos} de ${lote.total} municípios`;
   if (lote.estado === 'em-andamento') texto += ` (${lote.emAndamento} sendo consultado(s) agora)`;
+  let horarioDoFim = null; // horario em que o lote terminou: so no modo detalhado
   if (lote.estado !== 'em-andamento') {
     texto += `; ${lote.comAlgumaFonteIndisponivel} com alguma fonte indisponível`;
     const comErro = lote.itens.filter((i) => i.estado === 'erro').length;
     if (comErro) texto += `; ${comErro} com erro`;
-    if (lote.concluidoEm) texto += `. Terminou em ${formatarData(lote.concluidoEm)}.`;
+    if (lote.concluidoEm) {
+      texto += '.';
+      horarioDoFim = el('span', { class: 'so-detalhado' }, ` Terminou em ${formatarData(lote.concluidoEm)}.`);
+    }
   }
-  $('lote-estado').textContent = texto;
+  $('lote-estado').replaceChildren(...[texto, horarioDoFim].filter(Boolean));
 
   $('lote-cancelar').hidden = lote.estado !== 'em-andamento';
 
@@ -602,7 +650,7 @@ function renderLote(lote) {
       return el(
         'tr',
         {},
-        el('td', {}, el('strong', {}, item.nome), ' ', el('span', { class: 'chip' }, item.uf), ' ', el('span', { class: 'chip cod' }, item.codigoIbge)),
+        el('td', {}, el('strong', {}, item.nome), ' ', el('span', { class: 'chip' }, item.uf), ' ', el('span', { class: 'chip cod so-detalhado' }, item.codigoIbge)),
         ...FONTES_DO_LOTE.map(([id]) => celulaDaFonte(item, id)),
         el('td', {}, manualSelo(item.codigoIbge)),
         el('td', {}, detalhes)
@@ -727,6 +775,10 @@ async function carregarLoteInicial() {
 $('lote-iniciar').addEventListener('click', iniciarLote);
 $('lote-cancelar').addEventListener('click', cancelarLote);
 $('lote-exportar').addEventListener('click', exportarLote);
+
+// Sempre comeca simplificada (sem ler nem gravar preferencia); o botao so alterna o modo desta pagina.
+$('alternar-visualizacao').addEventListener('click', alternarVisualizacao);
+aplicarVisualizacao(MODO_INICIAL);
 
 $('busca').addEventListener('input', agendarBusca);
 $('uf').addEventListener('change', buscarMunicipios);

@@ -196,6 +196,13 @@ exportações e quarentena com aviso aos 90 dias e exclusão **só manual e conf
 1.000 revisões até decisão posterior; deixar de lembrar o nome do responsável no navegador; sem registro de exclusões nesta fase
 (sem login não há como comprovar quem excluiu); **sem backup externo** (perda do computador = perda irreversível); **revisão
 jurídica antes de implementar qualquer exclusão ou retenção automatizada**.
+**Visualização simplificada ou detalhada na interface (02/12/2026, a pedido do usuário; só muda o que se vê, nada de consulta, API, Excel,
+contador do Google, armazenamento ou regra de negócio):** a página **abre e recarrega sempre simplificada**, sem salvar a preferência em lugar
+nenhum; o botão "Mostrar informações detalhadas" / "Voltar à visualização simplificada" só troca `data-visualizacao` no `<body>` e o CSS esconde
+o que leva a classe `so-detalhado` (código IBGE, horários, URLs de origem, JSON bruto, diagnósticos técnicos, versão e histórico da conferência
+manual, detalhe das cotas do Google). Município e UF, indicadores, estados (indisponível…), referência (ano/período), motivos, avisos e a
+atribuição "Google Maps" ficam nos dois modos. Detalhes, áreas fora da alternância e como manter: `docs/app-web-visualizacao.md`. Testes em
+`tests/unitarios/visualizacao-interface.test.js` (22, dados simulados) e conferência visual em computador e celular com servidor simulado.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;

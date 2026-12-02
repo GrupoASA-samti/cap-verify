@@ -64,6 +64,7 @@ function rotasLinhaDoMunicipio(m) {
   let distancia = '—';
   let situacao = el('span', { class: 'badge badge-pendente' }, 'não consultado');
   let nota = null;
+  let notaEhTecnica = false; // "Consultado em <horario>": so no modo detalhado; motivos e explicacoes ficam nos dois
   if (andamento === 'consultando') situacao = el('span', { class: 'badge badge-parcial' }, 'consultando…');
   else if (andamento === 'aguardando') situacao = el('span', { class: 'badge badge-pendente' }, 'aguardando');
   else if (r) {
@@ -72,6 +73,7 @@ function rotasLinhaDoMunicipio(m) {
       distancia = rotasFormatarKm(r.distanciaKm);
       situacao = el('span', { class: 'badge badge-ok' }, 'ok');
       nota = `Consultado em ${rotasDataBr(r.consultadoEm)}.`;
+      notaEhTecnica = true;
     } else if (r.status === 'nao_se_aplica') {
       situacao = el('span', { class: 'badge badge-pendente' }, 'não se aplica');
       nota = r.motivo;
@@ -81,10 +83,10 @@ function rotasLinhaDoMunicipio(m) {
     }
   }
   return el('tr', {},
-    el('td', {}, el('strong', {}, m.nome), ' ', el('span', { class: 'chip' }, m.uf), ' ', el('span', { class: 'chip cod' }, m.codigoIbge)),
+    el('td', {}, el('strong', {}, m.nome), ' ', el('span', { class: 'chip' }, m.uf), ' ', el('span', { class: 'chip cod so-detalhado' }, m.codigoIbge)),
     el('td', {}, capital),
     el('td', { class: 'google-celula' }, distancia),
-    el('td', {}, situacao, nota ? el('div', { class: 'meta' }, nota) : null));
+    el('td', {}, situacao, nota ? el('div', { class: notaEhTecnica ? 'meta so-detalhado' : 'meta' }, nota) : null));
 }
 
 function rotasDesenhar() {
@@ -101,7 +103,15 @@ function rotasDesenhar() {
 
   const uso = $('rotas-uso');
   if (e?.contador?.situacao === 'ok') {
-    uso.textContent = `Uso neste mês (horário do Pacífico): ${e.contador.contagem} de ${e.limiteMensal} · restam ${e.contador.restantes}. Cotas no Google: ${e.cotasDoGoogle.porDia} por dia e ${e.cotasDoGoogle.porMinuto} por minuto, compartilhadas por todos os computadores da empresa no mesmo projeto do Google (configuradas por você no Google Cloud; o aplicativo não consegue conferi-las). A cota diária do projeto pode bloquear consultas mesmo com saldo mensal neste computador.`;
+    // O saldo e o aviso de que a cota diaria pode bloquear ficam nos dois modos; o horario de referencia e o detalhe das
+    // cotas do Google so no detalhado. O texto completo (modo detalhado) e o mesmo de antes.
+    uso.replaceChildren(
+      'Uso neste mês',
+      el('span', { class: 'so-detalhado' }, ' (horário do Pacífico)'),
+      `: ${e.contador.contagem} de ${e.limiteMensal} · restam ${e.contador.restantes}.`,
+      el('span', { class: 'so-detalhado' }, ` Cotas no Google: ${e.cotasDoGoogle.porDia} por dia e ${e.cotasDoGoogle.porMinuto} por minuto, compartilhadas por todos os computadores da empresa no mesmo projeto do Google (configuradas por você no Google Cloud; o aplicativo não consegue conferi-las).`),
+      ' A cota diária do projeto pode bloquear consultas mesmo com saldo mensal neste computador.'
+    );
   } else {
     uso.textContent = '';
   }

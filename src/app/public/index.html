@@ -6,13 +6,21 @@
   <title>Consulta de Prefeituras</title>
   <link rel="stylesheet" href="/estilo.css">
 </head>
-<body>
+<body data-visualizacao="simplificada">
   <header class="topo">
     <h1>Consulta de prefeituras</h1>
-    <p class="sub">Dados públicos por município. Cada fonte aparece separada, com status, referência e data de coleta.</p>
+    <p class="sub">Dados públicos por município. Cada fonte aparece separada, com status e referência<span class="so-detalhado"> e data de coleta</span>.</p>
   </header>
 
-  <main>
+  <!-- Visualização simplificada (padrão ao abrir e ao recarregar; nada é salvo no navegador) ou detalhada. -->
+  <div class="barra-visualizacao">
+    <div class="barra-conteudo">
+      <button type="button" id="alternar-visualizacao" class="secundario" aria-controls="conteudo">Mostrar informações detalhadas</button>
+      <p id="visualizacao-estado" class="dica" role="status" aria-live="polite">Visualização simplificada: sem código IBGE, horários, endereços de origem nem dados técnicos.</p>
+    </div>
+  </div>
+
+  <main id="conteudo">
     <section class="painel" aria-labelledby="t-busca">
       <h2 id="t-busca">Buscar municípios</h2>
       <div class="linha" role="search">
@@ -27,7 +35,8 @@
       </div>
       <p id="busca-estado" class="estado" role="status" aria-live="polite"></p>
       <ul id="resultados" class="lista" aria-label="Resultados da busca"></ul>
-      <p id="busca-meta" class="dica"></p>
+      <p id="busca-aviso" class="aviso-guarda" role="status" hidden></p>
+      <p id="busca-meta" class="dica so-detalhado"></p>
     </section>
 
     <section class="painel" aria-labelledby="t-sel">
@@ -61,7 +70,7 @@
           <tbody id="lote-corpo"></tbody>
         </table>
       </div>
-      <p id="lote-arquivos" class="dica"></p>
+      <p id="lote-arquivos" class="dica so-detalhado"></p>
       <div id="lote-detalhe"></div>
     </section>
 

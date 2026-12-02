@@ -128,7 +128,7 @@ async function manualVerificarQuarentena() {
   if (!corpo.total) { alvo.replaceChildren(); return; }
   const prazo = corpo.prazoEmDias;
   if (!corpo.antigos) {
-    alvo.replaceChildren(el('p', { class: 'dica' }, `${corpo.total} arquivo(s) em quarentena na pasta dados/; nenhum com mais de ${prazo} dias.`));
+    alvo.replaceChildren(el('p', { class: 'dica so-detalhado' }, `${corpo.total} arquivo(s) em quarentena na pasta dados/; nenhum com mais de ${prazo} dias.`));
     return;
   }
   const antigos = corpo.arquivos.filter((a) => a.antigo);
@@ -181,7 +181,7 @@ function manualAbrir(municipio) {
   if (manualEditor?.sujo && !window.confirm('Há alterações não salvas na conferência aberta. Descartá-las e abrir outro município?')) return;
   $('manual-vazio').hidden = true;
   $('manual-fechar').hidden = false;
-  $('manual-municipio').textContent = `— ${municipio.nome} (${municipio.uf}), código ${municipio.codigoIbge}`;
+  $('manual-municipio').replaceChildren(`— ${municipio.nome} (${municipio.uf})`, el('span', { class: 'so-detalhado' }, `, código ${municipio.codigoIbge}`));
   const editor = el('div', {}, 'Carregando a conferência…');
   const alvo = $('manual-editor');
   alvo.hidden = false;
@@ -239,9 +239,9 @@ function manualDesenharEditor(rascunho = null) {
 
   // ---- cabecalho
   const cabecalho = el('div', { class: 'manual-bloco' },
-    el('p', {}, 'Situação atual: ', manualSelo(municipio.codigoIbge), ` · versão ${registro.versao}`),
+    el('p', {}, 'Situação atual: ', manualSelo(municipio.codigoIbge), el('span', { class: 'so-detalhado' }, ` · versão ${registro.versao}`)),
     resumo.situacao !== 'nao_conferido'
-      ? el('p', { class: 'meta' }, `Conferido em ${dataBr(resumo.dataConferencia)} por ${resumo.responsavel} (registrado em ${formatarData(resumo.registradoEm)}).`)
+      ? el('p', { class: 'meta' }, `Conferido em ${dataBr(resumo.dataConferencia)} por ${resumo.responsavel}`, el('span', { class: 'so-detalhado' }, ` (registrado em ${formatarData(resumo.registradoEm)})`), '.')
       : el('p', { class: 'meta' }, 'Sem conferência registrada. “Não conferido” não significa que não haja irregularidade.'),
     resumo.conferenciaAntiga
       ? el('p', { class: 'aviso-guarda', role: 'note' }, `Conferência antiga: feita há ${resumo.diasDesdeConferencia} dias (mais de 30). É só um lembrete visual para conferir de novo, se for importante: não altera o estado e não indica regularidade nem irregularidade.`)
@@ -438,7 +438,7 @@ function manualDesenharEditor(rascunho = null) {
       manualAoMudar();
       manualDesenharEditor();
       const aviso = corpo.avisos?.length ? ` Atenção: ${corpo.avisos.join(' ')}` : '';
-      $('manual-editor').querySelector('[role="status"]').textContent = `${textoDeSucesso} (versão ${corpo.registro.versao}).${aviso}`;
+      $('manual-editor').querySelector('[role="status"]').replaceChildren(textoDeSucesso, el('span', { class: 'so-detalhado' }, ` (versão ${corpo.registro.versao})`), `.${aviso}`);
       return;
     }
     estado.textContent = '';
@@ -496,7 +496,7 @@ function manualDesenharEditor(rascunho = null) {
   });
 
   // ---- historico (da mais recente para a mais antiga)
-  const historico = el('details', {},
+  const historico = el('details', { class: 'so-detalhado' },
     el('summary', {}, `Histórico (${registro.totalDeRevisoes} revisão(ões))`),
     registro.historico.length === 0 ? el('p', { class: 'dica' }, 'Nenhuma revisão registrada.') : null,
     registro.revisoesOmitidas > 0 ? el('p', { class: 'dica' }, `Mostrando as ${registro.historico.length} mais recentes; ${registro.revisoesOmitidas} mais antiga(s) ficam no arquivo.`) : null,

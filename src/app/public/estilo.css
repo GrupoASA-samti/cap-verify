@@ -209,4 +209,21 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; pa
   :root:not([data-theme="light"]) .GMP-attribution { color: #ffffff; }
 }
 
+/* ---- Visualizacao simplificada x detalhada ----
+   O modo vive so no atributo data-visualizacao do <body> (a pagina abre sempre como "simplificada"; nada e salvo no
+   navegador). Os elementos marcados com .so-detalhado (codigo IBGE, horarios, enderecos de origem, JSON bruto e
+   diagnosticos tecnicos) somem no modo simplificado; .so-simplificado aparece so nele. Sem o atributo, mostra tudo. */
+.barra-visualizacao { position: sticky; top: 0; z-index: 20; margin-top: 12px; background: var(--fundo); border-bottom: 1px solid var(--borda); }
+.barra-conteudo { max-width: 1100px; margin: 0 auto; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.barra-conteudo .dica { margin: 0; flex: 1 1 18rem; }
+body[data-visualizacao="simplificada"] .so-detalhado { display: none !important; }
+body:not([data-visualizacao="simplificada"]) .so-simplificado { display: none !important; }
+@media (max-width: 600px) {
+  /* Barra fixa compacta: so o botao. O texto de estado continua no HTML como area "role=status" (leitores de tela o
+     anunciam ao alternar), apenas fora da vista; o proprio rotulo do botao ja diz em que modo esta. */
+  .barra-conteudo { flex-direction: column; align-items: stretch; gap: 0; padding-top: 6px; padding-bottom: 6px; }
+  .barra-conteudo button { width: 100%; }
+  .barra-conteudo .dica { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+}
+
 .rodape { color: var(--texto-suave); font-size: 0.85rem; padding-top: 24px; padding-bottom: 32px; }

@@ -1,0 +1,70 @@
+# Interface web: visualização simplificada e detalhada
+
+## Status: implementada em 02/12/2026 (pedido do usuário). **Só muda o que se vê na tela.**
+
+Não altera consultas, resultados, dados da API, conteúdo do Excel, contadores do Google, armazenamento nem regras de negócio.
+
+## Comportamento
+
+- **A página abre e recarrega sempre no modo simplificado.** O modo **não é salvo** em lugar nenhum (nem `localStorage`, `sessionStorage`,
+  cookie ou IndexedDB): ele vive só no atributo `data-visualizacao` do `<body>`, que já nasce `simplificada` no HTML.
+- **Botão** na barra fixa no topo (`#alternar-visualizacao`), com rótulo que diz a ação:
+  - modo simplificado: **"Mostrar informações detalhadas"**;
+  - modo detalhado: **"Voltar à visualização simplificada"**.
+  Ao lado, uma área `role="status"` anuncia o modo (leitores de tela). No celular a barra fica compacta (só o botão); o texto continua
+  no HTML, fora da vista, e é anunciado ao alternar.
+- **Como funciona:** o botão só troca o atributo; o CSS esconde os elementos marcados com `.so-detalhado` no modo simplificado
+  (`.so-simplificado` aparece só nele). **Nada é redesenhado nem consultado de novo**, e todas as áreas mudam juntas (busca, selecionados,
+  lote, detalhe, conferência manual e rotas). Sem o atributo, tudo aparece.
+
+## O que muda em cada área
+
+Ficam **visíveis nos dois modos**: município e UF, indicadores com valor, **estados** (ok, parcial, indisponível, pendente, não conferido…),
+**motivos**, **referência (ano/período)**, avisos, botões e campos de entrada.
+
+| Área | Oculto só no simplificado |
+|---|---|
+| Subtítulo | "e data de coleta" |
+| Busca e selecionados | chip do código IBGE; texto técnico da lista do IBGE (totais, coleta, origem do cache). O aviso de **lista desatualizada** fica visível |
+| Lote | chip do código; "Terminou em <horário>"; "Arquivos nacionais em cache (coletado em, baixado N vezes…)"; "N exportações, nenhuma com mais de 90 dias" |
+| Detalhe do município | "Código IBGE · consulta feita em <horário>"; linhas "Fonte:" e "Coletado em:"; link "abrir origem"; numerador e denominador do indicador A; "Detalhes" (fórmula, método, código de 6 dígitos, recurso, SIAFI…); "Dados brutos do conector (JSON)" |
+| Conferência manual | código no título do painel; "· versão N"; "(registrado em <horário>)"; "(versão N)" na mensagem de salvo; **Histórico** das revisões; "N arquivos em quarentena, nenhum com mais de 90 dias" |
+| Rotas | chip do código; "Consultado em <horário>"; "(horário do Pacífico)"; detalhe das cotas do Google por dia e por minuto |
+
+**Decisões que podem ser revistas** (estão nas listas acima): "Fonte:" e os componentes numerador/denominador do indicador A ficam só no
+detalhado; o histórico da conferência manual também. A **tabela de itens do CAUC** (dentro de "Ver os N itens") fica nos dois modos, porque é
+dado de decisão.
+
+**Nunca ocultados:** avisos (inclusive o do arquivo nacional em cache, que no simplificado sai de "Detalhes" e aparece como aviso), motivos,
+badges de estado, valores, referência, campos e botões de entrada, avisos de armazenamento e de dados pessoais, o aviso de quarentena
+e de exportações antigas (quando há arquivos com mais de 90 dias), conflitos de versão, erros, os avisos e os links dos termos do Google e a
+**atribuição "Google Maps"** (exigida pelos termos).
+
+## Fora da alternância (por decisão ou por limite)
+
+- **Consulta por código IBGE** (campo de entrada e o atalho "Tauá-CE (2313302)"): é entrada de dados, fica nos dois modos.
+- **Nomes acessíveis e dicas (`aria-label`, `title`)** de botões e chips continuam trazendo o código (para distinguir municípios de mesmo nome e
+  para leitores de tela); só o que aparece na tela muda.
+- **Mensagens transitórias** de estado e de erro vindas do servidor (por exemplo "Arquivo salvo em <pasta>\<arquivo>") e o texto da caixa de
+  confirmação das rotas (`confirm` do navegador) não mudam de modo.
+- **Excel e respostas da API:** inalterados, em qualquer modo.
+
+## Como manter
+
+Elemento novo com dado técnico (código IBGE, horário, URL de origem, JSON, diagnóstico) leva a classe `so-detalhado`. **Nunca** em aviso,
+motivo, estado, valor, referência, campo de entrada ou na atribuição do Google: o teste `visualizacao-interface.test.js` tem uma lista fixa
+dos elementos ocultáveis e falha se algo previsto (ou proibido) mudar. Sem URL nova e sem arquivo novo servido: o servidor não foi alterado.
+
+## Testes (02/12/2026)
+
+- `tests/unitarios/visualizacao-interface.test.js` (22 testes, **dados simulados, sem rede, sem servidor e sem Google**): roda os scripts
+  **reais** da página (`index.html`, `manual.js`, `rotas.js`, `app.js`) num DOM de mentira (`tests/unitarios/suporte-dom.js`, só do que os
+  scripts usam): modo inicial simplificado e recarga, botão nos dois sentidos, nada gravado no navegador, visibilidade dos dados técnicos
+  por área (resultado, indisponíveis, busca, lote, detalhe, conferência manual, rotas), CSS (regras do modo e layout de celular),
+  acessibilidade do botão e a lista fixa dos elementos ocultáveis. Verificado também quebrando a interface de propósito (7 mutações, todas
+  detectadas).
+- **Conferência visual** em largura de computador (1280 px) e de celular (375 px) num servidor simulado fora do projeto, só com dados
+  fictícios: simplificado e detalhado, recarga volta ao simplificado, sem rolagem horizontal da página, sem erros no console, e
+  medição no navegador real (56 de 56 elementos técnicos ocultos no simplificado e 0 de 56 no detalhado; atribuição do Google sempre visível).
+  Não foi usado o servidor do projeto nem dado real.
+- **Não verificado:** leitores de tela de verdade (só a marcação), outros navegadores além do do app, e impressão.
