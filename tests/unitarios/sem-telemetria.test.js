@@ -233,6 +233,76 @@ test('CAPAG e CAUC: nenhum fetch direto; toda requisição passa pela origem ofi
   }
 });
 
+// ------------------------------------- IBGE (API de dados), Localidades do Brasil 2022 e Siconfi
+// Desde 01/12/2026 estes conectores tambem so fazem requisicoes pela origem oficial ja usada no codigo, com
+// redirecionamentos conferidos (src/connectors/{ibge,localidades-ibge,siconfi}/origem-oficial.js). O Google Routes
+// fica de fora desta regra (decisao do usuario: nao alterar nesta etapa).
+const ORIGENS_IBGE_SICONFI = Object.freeze({
+  'src/connectors/ibge': 'servicodados.ibge.gov.br',
+  'src/connectors/localidades-ibge': 'geoftp.ibge.gov.br',
+  'src/connectors/siconfi': 'apidatalake.tesouro.gov.br',
+});
+
+test('IBGE, Localidades e Siconfi: nenhum fetch direto; toda requisição passa pela origem oficial (host exato, redirect manual)', async () => {
+  for (const [pasta, host] of Object.entries(ORIGENS_IBGE_SICONFI)) {
+    assert.ok(Object.hasOwn(DESTINOS_PREVISTOS, host), `${host} é um destino previsto`);
+    let temOrigem = false;
+    for (const arquivo of await arquivos(pasta, ['.js'])) {
+      const fonte = await readFile(path.join(RAIZ, arquivo), 'utf8');
+      if (arquivo.endsWith('origem-oficial.js')) {
+        temOrigem = true;
+        assert.match(fonte, /fetchFn\(atual\.href, \{ \.\.\.extras, redirect: 'manual' \}\)/, `${arquivo}: redirect manual (e não sobrescrevível)`);
+        assert.match(fonte, new RegExp(`export const HOST_OFICIAL = '${host.replace(/\./g, '\\.')}';`), `${arquivo}: host exato`);
+        assert.match(fonte, /export const MAXIMO_DE_REDIRECIONAMENTOS = 3;/, `${arquivo}: no máximo 3 saltos`);
+        assert.doesNotMatch(fonte, /from '\.\.\//, `${arquivo}: não importa outro conector`);
+        continue;
+      }
+      // Nem o fetch global nem o fetch injetado (fetchFn) sao chamados direto: so via buscarNaOrigemOficial.
+      assert.doesNotMatch(fonte, /\bfetch(Fn)?\(/, `${arquivo}: fetch direto (deveria usar buscarNaOrigemOficial)`);
+    }
+    assert.ok(temOrigem, `${pasta}: falta o origem-oficial.js`);
+  }
+});
+
+test('em execução: redirecionamento de IBGE, Localidades ou Siconfi para fora não é seguido (nem para telemetria, nem para outra fonte prevista)', async () => {
+  const { buscarMunicipioPorCodigo } = await import('../../src/connectors/ibge/localidades.js');
+  const { buscarTransferenciasCorrentes } = await import('../../src/connectors/ibge/transferencias-correntes.js');
+  const { buscarAnexoRgf } = await import('../../src/connectors/siconfi/rgf.js');
+  const { obterLocalidades, limparCacheDeMemoria } = await import('../../src/connectors/localidades-ibge/index.js');
+  const pastaDoCache = await mkdtemp(path.join(tmpdir(), 'sem-telemetria-redir-'));
+  pastas.push(pastaDoCache);
+  const tarefas = {
+    'servicodados.ibge.gov.br': [
+      () => buscarMunicipioPorCodigo('2313302'),
+      () => buscarTransferenciasCorrentes('2313302'),
+    ],
+    'apidatalake.tesouro.gov.br': [
+      () => buscarAnexoRgf({ idEnte: '2313302', noAnexo: 'RGF-Anexo 01', anExercicio: 2026, inPeriodicidade: 'Q', nrPeriodo: 2 }),
+    ],
+    'geoftp.ibge.gov.br': [() => { limparCacheDeMemoria(); return obterLocalidades({ pastaDoCache }); }],
+  };
+  for (const destino of [
+    'https://telemetria.exemplo.com/coleta', // nao previsto: o guarda recusaria, mas o conector nem chega a pedir
+    'https://www.tesourotransparente.gov.br/ckan/api/3/action/package_show', // previsto, mas de OUTRA fonte
+    'http://servicodados.ibge.gov.br/api/v1/localidades/municipios', // http sem s
+  ]) {
+    for (const [host, lista] of Object.entries(tarefas)) {
+      for (const tarefa of lista) {
+        const guarda = instalarGuarda({ responder: () => new Response(null, { status: 302, headers: { location: destino } }) });
+        try {
+          const r = await tarefa().catch((e) => e);
+          if (r && !(r instanceof Error)) assert.equal(r.status, 'indisponivel', `${host} -> ${destino}`);
+        } finally {
+          guarda.restaurar();
+        }
+        assert.deepEqual(guarda.recusadas, [], `${host} -> ${destino}: o conector recusou antes do fetch`);
+        assert.deepEqual(guarda.hosts(), [host], `${host} -> ${destino}: só a origem do próprio conector foi chamada`);
+        assert.equal(guarda.chamadas.length, 1, `${host} -> ${destino}: o redirecionamento não foi seguido`);
+      }
+    }
+  }
+});
+
 test('em execução: metadados do CKAN com URL de download fora da origem oficial não geram requisição para fora', async () => {
   const ckanApontandoPara = (url, formato) => async () => new Response(JSON.stringify({
     success: true,

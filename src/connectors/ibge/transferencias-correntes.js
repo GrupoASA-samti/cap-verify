@@ -25,6 +25,8 @@
  * Este conector NAO importa nenhum outro conector.
  */
 
+import { buscarNaOrigemOficial, ErroDeOrigemNaoPermitida } from './origem-oficial.js';
+
 export const PESQUISA = 21; // "Financas publicas"
 export const ID_DO_NUMERADOR = 165612; // "Transferencias correntes"
 export const ID_DO_DENOMINADOR = 28144; // "Receitas orcamentarias brutas realizadas > Correntes"
@@ -117,8 +119,12 @@ export async function buscarTransferenciasCorrentes(codigoIbge, { ano = ANO_DE_R
 
   let resposta;
   try {
-    resposta = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
+    // So a origem oficial; redirecionamentos conferidos um a um (o fetch injetado continua valendo nos testes).
+    resposta = await buscarNaOrigemOficial(url, { fetch: fetchFn, signal: AbortSignal.timeout(timeoutMs) });
   } catch (erro) {
+    if (erro instanceof ErroDeOrigemNaoPermitida) {
+      return indisponivel(`a resposta da API do IBGE foi recusada por segurança: ${erro.message} Não houve substituição por outro ano.`, comUrl);
+    }
     return indisponivel(`não foi possível falar com a API do IBGE (${erro?.name === 'TimeoutError' ? 'tempo esgotado' : 'falha de rede'}). Não houve substituição por outro ano.`, comUrl);
   }
   if (!resposta.ok) {

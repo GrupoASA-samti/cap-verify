@@ -172,6 +172,16 @@ Casos cobertos:
 `linhasCandidatas` traz todas as linhas do anexo (todas as colunas), para
 conferência manual.
 
+## Alteração de 01/12/2026: requisições só da origem oficial
+
+Pedida pelo usuário. Toda requisição do conector passa por `src/connectors/siconfi/origem-oficial.js`: só `https`,
+host exato `apidatalake.tesouro.gov.br`, porta padrão, sem credenciais, caminho exato `/ords/siconfi/tt/rgf` (os
+parâmetros vão na query); redirecionamentos manuais, cada destino validado antes da requisição seguinte (máx. 3).
+Fora da regra = erro com o motivo, sem requisição ao destino. Com resposta direta, o comportamento é o mesmo de antes.
+**Não executado contra a API real nesta alteração** (só testes simulados): se a API redirecionar de fato (por exemplo,
+para o caminho com barra no fim), a consulta passa a falhar e o destino só entra com evidência. Detalhes em
+`docs/kit-lgpd-produto.md` (Fase 7).
+
 ## O que ainda não foi confirmado por execução direta
 
 - Esta revisão 2 em si — nenhuma chamada foi feita por mim.

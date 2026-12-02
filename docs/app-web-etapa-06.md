@@ -179,6 +179,10 @@ Cotas, limite mensal de 300 e resultado das rotas **não mudaram**.
 - **Fonte:** IBGE, [Localidades do Brasil 2022](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/Localidades_do_Brasil/2022/)
   (`Localidades_Brasil_shp.zip`, 4.511.488 bytes, SHA-256 `1C0BEC39…382CA9`), datum SIRGAS 2000 (EPSG:4674). Cache de **dados do IBGE** em
   `cache/localidades-ibge-2022.json` (30 dias; cópia antiga com aviso se o IBGE falhar).
+- **Download só da origem oficial (desde 01/12/2026):** `src/connectors/localidades-ibge/origem-oficial.js` aceita só `https`, host exato
+  `geoftp.ibge.gov.br` e o caminho exato do `Localidades_Brasil_shp.zip` (2022); redirecionamento manual, cada destino validado, máx. 3.
+  Fora da regra = erro ("recusado por segurança"), sem requisição ao destino; a cópia antiga do cache, se houver, segue com aviso.
+  Não executado contra o IBGE real (só testes simulados). O conector do **Google Routes não foi alterado**.
 - **Associação sempre por código IBGE** (`CD_MUN`); o nome diverge em casos como "Bom Jesus de Goiás" (no IBGE-Localidades: "Bom Jesus").
 - **Sede** = registro "Sede Municipal" (5.569, um por município); **capital** = "Capital Estadual" (26, um por UF, lista fixa conferida
   contra o arquivo). Se as contagens mudarem, o conector **erra** em vez de escolher em silêncio. Brasília e Fernando de Noronha ficam fora.

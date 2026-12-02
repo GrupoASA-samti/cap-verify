@@ -45,6 +45,13 @@ rastreabilidade.
 | Município/UF/código IBGE | `GET https://servicodados.ibge.gov.br/api/v1/localidades/municipios/{codigo}` | API pública, sem chave |
 | População estimada | `GET https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos` (descobre o ano mais recente) seguido de `GET .../periodos/{ano}/variaveis/allxp?localidades=N6[{codigo}]` | API pública, sem chave |
 
+**Desde 01/12/2026** (a pedido do usuário), toda requisição do conector IBGE passa por
+`src/connectors/ibge/origem-oficial.js`: só `https`, host exato `servicodados.ibge.gov.br`, porta padrão, sem
+credenciais, caminhos só de `/api/v1/localidades/`, `/api/v3/agregados/6579/` e `/api/v1/pesquisas/21/`;
+redirecionamentos manuais, cada destino validado antes da requisição seguinte (máx. 3). Fora da regra = erro com o
+motivo, sem requisição ao destino. **Não executado contra o IBGE real** (só testes simulados). Detalhes em
+`docs/kit-lgpd-produto.md` (Fase 7).
+
 O conector **não** fixa o ano da estimativa no código: ele consulta
 `/periodos` primeiro e usa o maior ano retornado, para continuar funcionando
 quando o IBGE publicar novas estimativas.

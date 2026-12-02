@@ -285,7 +285,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
 - **Hoje:** o aplicativo só fala com fontes públicas (IBGE, Tesouro/Siconfi/CKAN) e, quando ligado, com o Google. Não envia nada
   para nós.
 - **O quê:** um teste automático que falha se o código passar a chamar outro endereço, e uma frase no D1/D5. Vira argumento de venda.
-- **Como ficou:** `tests/unitarios/sem-telemetria.test.js` (8 testes, isolados, **sem nenhuma chamada real**).
+- **Como ficou:** `tests/unitarios/sem-telemetria.test.js` (8 testes em 28/11/2026; 12 desde 01/12/2026; isolados, **sem nenhuma
+  chamada real**).
   - **Destinos previstos** (só o servidor local os chama, sempre por https):
 
     | Destino | Para quê |
@@ -323,8 +324,36 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - Testes: `tests/unitarios/origem-oficial-ckan.test.js` (URLs válidas e inválidas: domínio parecido, `http`, credenciais,
       localhost, 127.0.0.1, [::1], rede privada, outro dataset, `..`, outra porta; redirecionamentos válidos e para origem não
       permitida; metadados apontando para fora nos dois conectores) e dois testes novos aqui em `sem-telemetria.test.js`.
-    - **Não coberto por esta mudança:** os conectores do IBGE, do Siconfi e do Google usam endereços fixos escritos no código, mas o
-      `fetch` deles ainda segue redirecionamentos do jeito padrão.
+    - ~~**Não coberto por esta mudança:** os conectores do IBGE, do Siconfi e do Google usam endereços fixos escritos no código, mas o
+      `fetch` deles ainda segue redirecionamentos do jeito padrão.~~ IBGE e Siconfi: **resolvido em 01/12/2026** (abaixo).
+  - **IBGE, Localidades do Brasil 2022 e Siconfi só da origem oficial (01/12/2026, a pedido do usuário).** Mesma regra dos downloads
+    de CAPAG e CAUC, com um `origem-oficial.js` por conector (`src/connectors/ibge/`, `src/connectors/localidades-ibge/` e
+    `src/connectors/siconfi/`), sem importar um ao outro. As origens são **as mesmas já escritas no código**; nada foi acrescentado:
+
+    | Conector | Host exato | Caminhos aceitos |
+    |---|---|---|
+    | IBGE (API de dados) | `servicodados.ibge.gov.br` | `/api/v1/localidades/…` (Localidades), `/api/v3/agregados/6579/…` (SIDRA, população), `/api/v1/pesquisas/21/…` (indicador A) |
+    | Localidades do Brasil 2022 | `geoftp.ibge.gov.br` | só o caminho exato de `Localidades_Brasil_shp.zip` (2022) |
+    | Siconfi | `apidatalake.tesouro.gov.br` | só o caminho exato `/ords/siconfi/tt/rgf` (parâmetros na query) |
+
+    - só `https`, porta padrão, sem usuário ou senha, sem espaços nem caracteres de controle; **não** vale "qualquer domínio
+      gov.br" nem outro subdomínio do IBGE ou do Tesouro;
+    - `redirect: 'manual'`: cada destino é validado **antes** da requisição seguinte, no máximo 3 saltos; destino para outro domínio,
+      domínio parecido, localhost, rede privada, `http`, outra porta ou outro caminho é recusado **sem requisição a ele**, inclusive
+      para outra fonte prevista (por exemplo, do IBGE para o Tesouro). Sem destino, opaco ou em excesso também falha.
+    - Efeito: Localidades, população e Siconfi lançam erro com o motivo (como já acontecia com HTTP de erro); o indicador A fica
+      `indisponivel` ("recusada por segurança"), sem trocar de ano; o arquivo de localidades usa a cópia antiga do cache, se houver,
+      marcada como desatualizada. O `signal` (tempo limite) e o `User-Agent` continuam valendo em cada salto.
+    - **Evidência e limite:** os endereços-base são fixos no código e nas documentações oficiais citadas em cada conector, e as
+      consultas reais de Tauá partiram deles. **Se houve redirecionamento nessas consultas, ele não ficou registrado** (o `fetch`
+      padrão seguia sozinho). Esta mudança **não foi executada contra os serviços reais**. Se algum deles redirecionar de fato para
+      fora da regra (outro host, `http` ou outro caminho, como uma barra no fim), a consulta passa a falhar com o motivo; o novo
+      destino só entra de propósito, com evidência (por exemplo, o cabeçalho `Location` observado numa execução autorizada de
+      `npm.cmd run test:rede`).
+    - Testes: `tests/unitarios/origem-oficial-ibge-siconfi.test.js` (26, simulados) e dois testes novos aqui em `sem-telemetria.test.js`
+      (nenhum `fetch` direto nesses conectores; em execução, redirecionamento para telemetria, para outra fonte prevista ou para `http`
+      não é seguido).
+    - **Fora desta etapa:** o **Google Routes** ainda segue redirecionamentos do jeito padrão (decisão do usuário: não alterar agora).
   - **Para incluir uma fonte nova:** acrescentar o host na lista do teste, de propósito, e nesta tabela.
 
 ### Trilha "virar um aplicativo" (além do tópico de LGPD, também aos poucos)

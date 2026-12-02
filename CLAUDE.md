@@ -168,7 +168,15 @@ o navegador só fala com o servidor local). O resto não foi implementado. Cada 
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
 porta padrão, sem credenciais, caminho só da API `package_show` ou dos recursos do próprio dataset; redirecionamentos
 com `redirect: 'manual'` e cada destino validado (máx. 3); fora da regra = `indisponivel`, sem requisição ao destino.
-Testes em `tests/unitarios/origem-oficial-ckan.test.js`. IBGE, Siconfi e Google ainda seguem redirecionamentos do jeito padrão.
+Testes em `tests/unitarios/origem-oficial-ckan.test.js`.
+**IBGE, Localidades do Brasil 2022 e Siconfi só da origem oficial (01/12/2026, a pedido do usuário):** mesma regra, com um
+`origem-oficial.js` por conector (sem importar outro): `servicodados.ibge.gov.br` só nos caminhos `/api/v1/localidades/`,
+`/api/v3/agregados/6579/` e `/api/v1/pesquisas/21/`; `geoftp.ibge.gov.br` só no caminho exato do `Localidades_Brasil_shp.zip`
+(2022); `apidatalake.tesouro.gov.br` só no caminho exato `/ords/siconfi/tt/rgf`. Redirecionamento manual, cada destino validado
+antes da requisição seguinte, máx. 3 saltos; fora da regra = erro (indicador A: `indisponivel`; localidades: cópia antiga do cache,
+se houver), sem requisição ao destino. Testes em `tests/unitarios/origem-oficial-ibge-siconfi.test.js`. **Não executado contra os
+serviços reais:** se algum deles redirecionar de fato para fora da regra, a consulta falha (não se libera destino por suposição).
+Só o **Google Routes** ainda segue redirecionamentos do jeito padrão (fora desta etapa, por decisão do usuário).
 **Retenção local (Fase 4): decisões aprovadas pelo usuário em 28/11/2026; implementados só o aviso do bloqueio a 1.000
 revisões (mensagem clara, código `LIMITE_DE_REVISOES`, bloqueio igual), o navegador não lembrar mais o último responsável
 (a chave antiga `manualUltimoResponsavel.v1` é removida ao abrir) e o aviso de exportações com mais de 90 dias (só leitura de

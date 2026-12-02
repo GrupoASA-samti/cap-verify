@@ -37,6 +37,8 @@
  * confirmado na primeira execucao.
  */
 
+import { buscarNaOrigemOficial } from './origem-oficial.js';
+
 const BASE_URL = 'https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rgf';
 const CO_PODER_EXECUTIVO = 'E';
 const CO_TIPO_DEMONSTRATIVO = 'RGF';
@@ -66,7 +68,7 @@ async function buscarAnexoRgf({ idEnte, noAnexo, anExercicio, inPeriodicidade, n
   });
 
   const url = `${BASE_URL}?${parametros.toString()}`;
-  const resposta = await fetch(url);
+  const resposta = await buscarNaOrigemOficial(url); // so a origem oficial; redirecionamentos conferidos
 
   if (!resposta.ok) {
     throw new Error(

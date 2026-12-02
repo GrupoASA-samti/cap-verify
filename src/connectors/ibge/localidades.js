@@ -7,6 +7,8 @@
  * a API retorna, com metadados de origem para auditoria.
  */
 
+import { buscarNaOrigemOficial } from './origem-oficial.js';
+
 const BASE_URL = 'https://servicodados.ibge.gov.br/api/v1/localidades';
 
 /**
@@ -36,7 +38,7 @@ function extrairUF(municipio) {
  */
 export async function buscarMunicipioPorCodigo(codigoIbge) {
   const url = `${BASE_URL}/municipios/${codigoIbge}`;
-  const resposta = await fetch(url);
+  const resposta = await buscarNaOrigemOficial(url); // so a origem oficial; redirecionamentos conferidos
 
   if (!resposta.ok) {
     throw new Error(
@@ -73,7 +75,7 @@ export async function buscarMunicipioPorCodigo(codigoIbge) {
  */
 export async function listarMunicipios(uf) {
   const url = uf ? `${BASE_URL}/estados/${uf}/municipios` : `${BASE_URL}/municipios`;
-  const resposta = await fetch(url);
+  const resposta = await buscarNaOrigemOficial(url); // so a origem oficial; redirecionamentos conferidos
 
   if (!resposta.ok) {
     throw new Error(

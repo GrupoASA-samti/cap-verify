@@ -18,6 +18,7 @@ import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extrairSedesECapitais, ErroDeLocalidades, CONTAGENS_ESPERADAS } from './localidades.js';
+import { buscarNaOrigemOficial, ErroDeOrigemNaoPermitida } from './origem-oficial.js';
 
 export { ErroDeLocalidades } from './localidades.js';
 export { CAPITAIS_ESTADUAIS, capitalDaUf, ehCapitalEstadual } from './capitais.js';
@@ -45,7 +46,8 @@ async function baixar(fetchFn, url, timeoutMs) {
   const controle = new AbortController();
   const temporizador = setTimeout(() => controle.abort(), timeoutMs);
   try {
-    const resposta = await fetchFn(url, { signal: controle.signal, headers: { 'User-Agent': 'consulta-prefeituras-local/0.1' } });
+    // So o arquivo oficial do IBGE; redirecionamentos conferidos um a um (o fetch injetado continua valendo nos testes).
+    const resposta = await buscarNaOrigemOficial(url, { fetch: fetchFn, signal: controle.signal, headers: { 'User-Agent': 'consulta-prefeituras-local/0.1' } });
     if (!resposta.ok) throw new ErroDeLocalidades(`O IBGE respondeu HTTP ${resposta.status} ao baixar o arquivo de localidades.`);
     const declarado = Number(resposta.headers?.get?.('content-length') ?? 0);
     if (declarado > TAMANHO_MAXIMO_DO_DOWNLOAD_EM_BYTES) throw new ErroDeLocalidades('O arquivo do IBGE e maior que o limite permitido.');
@@ -54,6 +56,7 @@ async function baixar(fetchFn, url, timeoutMs) {
     return { bytes, ultimaModificacao: resposta.headers?.get?.('last-modified') ?? null };
   } catch (erro) {
     if (erro instanceof ErroDeLocalidades) throw erro;
+    if (erro instanceof ErroDeOrigemNaoPermitida) throw new ErroDeLocalidades(`Download do arquivo de localidades recusado por segurança. ${erro.message}`);
     throw new ErroDeLocalidades(`Nao foi possivel baixar o arquivo de localidades do IBGE (${erro?.name === 'AbortError' ? 'tempo esgotado' : 'erro de rede'}).`);
   } finally {
     clearTimeout(temporizador);

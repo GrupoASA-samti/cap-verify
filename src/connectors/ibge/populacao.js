@@ -13,6 +13,8 @@
  * campo que a API tenha devolvido literalmente.
  */
 
+import { buscarNaOrigemOficial } from './origem-oficial.js';
+
 const AGREGADO = '6579'; // Estimativas de populacao (tabela SIDRA 6579)
 const BASE_URL = 'https://servicodados.ibge.gov.br/api/v3/agregados';
 const NIVEL_MUNICIPIO = 'N6';
@@ -23,7 +25,7 @@ const NIVEL_MUNICIPIO = 'N6';
  */
 async function buscarUltimoPeriodoDisponivel() {
   const url = `${BASE_URL}/${AGREGADO}/periodos`;
-  const resposta = await fetch(url);
+  const resposta = await buscarNaOrigemOficial(url); // so a origem oficial; redirecionamentos conferidos
 
   if (!resposta.ok) {
     throw new Error(
@@ -67,7 +69,7 @@ export async function buscarPopulacaoEstimada(codigoIbge) {
     `${BASE_URL}/${AGREGADO}/periodos/${ano}/variaveis/allxp` +
     `?localidades=${NIVEL_MUNICIPIO}[${codigoIbge}]`;
 
-  const resposta = await fetch(url);
+  const resposta = await buscarNaOrigemOficial(url); // so a origem oficial; redirecionamentos conferidos
 
   if (!resposta.ok) {
     throw new Error(
