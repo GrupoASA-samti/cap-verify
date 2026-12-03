@@ -218,6 +218,38 @@ A aba **"Rotas"** (antes "Rotas (pendente)") tem **uma linha por município**: c
   lote recusado por inteiro (298 usadas) e limite de 300 atingido. A confirmação (`confirm`) foi aceita por script no teste.
 - `npm audit`: **0**. **Nenhuma dependência instalada.** Conectores IBGE, Siconfi, CAPAG e CAUC **não foram alterados**.
 
+## Ideia planejada: mini mapa das rotas (registrada em 03/12/2026)
+
+**Situação: PLANEJADA, ainda NÃO APROVADA para implementação.** Nada foi implementado, nenhuma API foi habilitada, nenhuma chave
+foi criada, mostrada ou alterada e nenhuma chamada foi feita ao Google. As decisões da tabela acima (inclusive "Mapa: Nenhum")
+**continuam valendo** até uma nova decisão do usuário.
+
+**Objetivo futuro:** exibir as rotas num mini mapa dentro do app/site, usando a **Google Maps JavaScript API**, junto das
+informações da rota, para facilitar a visualização.
+
+**Pendências da etapa de planejamento** (todas **a verificar** nas fontes oficiais; nada abaixo foi pesquisado agora):
+
+- [ ] **Custos e cotas da Maps JavaScript API:** SKU e preço de cada carregamento de mapa, franquia, cotas por dia e por minuto,
+  o que é compartilhado por projeto e por conta de faturamento, e como conciliar com o requisito de **custo zero** e com o limite
+  local de 300 consultas por mês (que hoje conta só as consultas de rota).
+- [ ] **Restrições da chave no navegador:** o mapa em JavaScript precisa de uma chave entregue ao navegador, o que **conflita com a
+  regra atual** (chave só no servidor, nunca no navegador nem em URL). Decidir se haverá uma segunda chave, só para o mapa, e que
+  restrições ela terá (por API e por origem). Conferir se a restrição por origem funciona em `127.0.0.1` com porta que muda a cada
+  abertura (pacote portátil) e como cada empresa cliente configura a própria chave.
+- [ ] **Atribuição e termos do Google:** o que a atribuição exige com mapa (hoje é o texto "Google Maps", sem mapa), termos e
+  política de privacidade aplicáveis, dados que o navegador passa a enviar ao Google e revisão jurídica.
+- [ ] **Regra "resultado só na tela":** garantir que mapa, traçado, distância e demais dados da rota **não sejam salvos nem
+  exportados** (nem cache próprio, histórico, `dados/`, logs, `localStorage`, resultado do lote, Excel ou imagem do mapa) e sumam
+  ao recarregar.
+
+**Pontos do aplicativo atual que o planejamento também precisa tratar:**
+
+- A consulta pede hoje só a distância (`routes.distanceMeters`), **sem o traçado**. Desenhar o caminho pode exigir pedir mais
+  campos, o que precisa ser verificado quanto a preço e SKU; há testes que travam esses campos.
+- A página só fala com o servidor local (política de segurança do navegador e teste de "nenhuma telemetria"). Carregar o mapa do
+  Google no navegador **muda essa garantia** e exige decisão expressa.
+- O recurso continua **desligado por padrão** em instalação nova, e o assistente não faz chamadas reais sem autorização separada.
+
 ## Não feito / não verificado
 
 - **Uma única chamada real** até aqui (14/11/2026, autorizada: Tauá → Fortaleza, 343,5 km). **Preço cobrado e SKU efetivo não foram

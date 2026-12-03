@@ -145,6 +145,11 @@ Plano das próximas etapas (as 2, 3, 4, 5 e 6 já foram feitas): 7
 histórico e mais testes; 8 publicação (opcional, só com login e HTTPS). **Trilha própria, fora dessa numeração: os 2 indicadores
 financeiros do IBGE (A e B)**, pendentes, sem ordem de início; só começam por
 ordem do usuário e a refatoração de conector exige autorização expressa.
+**A fazer — ideia PLANEJADA, ainda NÃO APROVADA para implementação (registrada em 03/12/2026):** mini mapa das rotas dentro do app/site,
+com a **Google Maps JavaScript API**, junto das informações da rota. Antes de qualquer código, uma etapa de planejamento precisa verificar:
+custos e cotas da Maps JavaScript API; restrições da chave usada no navegador (hoje a regra é chave **só no servidor**); atribuição e
+termos do Google; e como o mapa se encaixa na regra de resultados de rota **só na tela, sem salvar nem exportar**. Não habilitar API, não
+criar nem alterar chave e não chamar o Google sem autorização expressa e separada. Detalhes: `docs/app-web-etapa-06.md` ("Ideia planejada").
 **Produto para venda (decisão do usuário em 28/11/2026): Modelo A, instalado no computador do cliente
 (localhost), sem nuvem.** Uso interno agora, venda depois. O roteiro (aviso nos campos livres, login e perfis,
 responsável vindo do login, retenção configurável, localizar/exportar dados de uma pessoa, anonimização,
