@@ -15,7 +15,7 @@ import { RAIZ_DO_PROJETO, problemasDoAmbiente } from './protecao.js';
 
 const SERVIDOR_REAL = path.join('src', 'app', 'server.js');
 const ISOLAMENTO = pathToFileURL(path.join(RAIZ_DO_PROJETO, 'desktop', 'simulacao', 'isolamento.js')).href;
-const REMOVIDAS = ['DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'ENV_FILE', 'APP_DADOS', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO',
+const REMOVIDAS = ['DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE', 'APP_DADOS', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO',
   'NODE_OPTIONS', 'PORT', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NODE_USE_ENV_PROXY', 'PROTOTIPO_RAIZ_EXTRA_PROTEGIDA'];
 
 /** Ambiente do servidor real: so pastas temporarias, .env inexistente, Google desligado e sem chave. */

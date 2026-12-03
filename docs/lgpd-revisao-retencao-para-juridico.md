@@ -33,7 +33,8 @@
 | Quarentena (arquivos inválidos) | `dados/*.corrompido-*.json` | Criada quando um arquivo de dados está inválido. **Nunca é apagada.** Desde 01/12/2026, **aviso** na tela após 90 dias. | Sim (conferências) / Não (contador) |
 | Exportações Excel | `exportacoes/*.xlsx` | **Nunca apagadas.** Trazem responsável e observações. Desde 30/11/2026, **aviso** na tela após 90 dias. Cópias baixadas, enviadas por e-mail ou guardadas em outro lugar ficam fora do alcance do aplicativo. | Sim |
 | Contador de consultas ao Google | `dados/rotas-google-contador.json` e cópias | Só números. **Já apaga automaticamente** as cópias além das **20 mais recentes**. | Não |
-| Navegador | `localStorage` | Só a seleção de municípios. Desde 30/11/2026 **não guarda mais** o nome do responsável e apaga a lembrança antiga ao abrir. | Não (desde 30/11/2026) |
+| Navegador | `localStorage` | Não recebe mais nada: nome do responsável desde 30/11/2026 e seleção de municípios desde 03/12/2026. As lembranças antigas são apagadas (a da seleção, depois de migrada). | Não |
+| Seleção de municípios | `preferencias/selecao-municipios.json` | Só os municípios escolhidos; sobrescrito a cada mudança. Cópias de arquivo inválido (`*.corrompido-*`) **nunca são apagadas**. | Não (pode revelar interesse comercial) |
 | Cache de fontes públicas | `cache/` | Dados públicos, sobrescritos ao renovar. | Não |
 | Memória e registros | memória e console | Consultas em lote somem ao reiniciar. Não há arquivo de log nem registro de acesso. | Não |
 

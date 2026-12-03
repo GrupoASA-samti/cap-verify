@@ -15,6 +15,9 @@ exportacoes/
 # comercial; nunca versionar nem copiar para backups do codigo)
 dados/
 
+# Preferencias locais (selecao de municipios): podem revelar interesse comercial; nunca versionar nem copiar para backups
+preferencias/
+
 # Segredos e variaveis de ambiente
 .env
 .env.*
@@ -45,6 +48,9 @@ Thumbs.db
 ehthumbs.db
 desktop.ini
 $RECYCLE.BIN/
+
+# Pacote portatil gerado (Node embutido baixado de nodejs.org e a saida montada)
+dist-portatil/
 
 # Logs e temporarios
 *.log

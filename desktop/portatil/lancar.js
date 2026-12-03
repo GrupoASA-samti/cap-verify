@@ -1,0 +1,134 @@
+/**
+ * PACOTE PORTATIL (etapa 4): ciclo de vida do aplicativo empacotado. Vai DENTRO do pacote (app/desktop/portatil/) e roda com o
+ * Node embutido (runtime/node.exe). Ponto de entrada: iniciar.js.
+ *
+ * - Dados, exportacoes, cache e .env ficam FORA do pacote, numa raiz APP_DADOS por usuario: a variavel APP_DADOS, se definida
+ *   (caminho absoluto), senao %LOCALAPPDATA%\ConsultaPrefeituras. Uma raiz dentro do pacote e recusada.
+ * - O servidor e o do projeto (src/app/server.js), sem alteracao, so em 127.0.0.1 e numa porta livre.
+ * - A janela e a do Microsoft Edge em modo de aplicativo, com perfil TEMPORARIO em <APP_DADOS>/tmp, apagado ao fechar.
+ *
+ * Sem dependencias. So Windows.
+ */
+
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CODIGOS, executarPrototipo, nomeDaTravaPadrao } from '../ciclo.js';
+import { raizDosDadosDoApp } from '../../src/app/caminhos.js';
+
+/** Pasta `app/` do pacote (onde ficam src/, desktop/, node_modules/ e package.json). */
+export const RAIZ_DO_APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const NOME_DA_PASTA_DE_DADOS = 'ConsultaPrefeituras';
+export const PREFIXO_DA_TRAVA = 'consulta-prefeituras';
+
+export const MENSAGEM_SEM_EDGE_NO_PACOTE =
+  'O Microsoft Edge (msedge.exe) não foi encontrado neste computador. O aplicativo usa uma janela do Edge: instale o Edge e abra de novo. ' +
+  'Nada foi criado e nenhum servidor foi iniciado.';
+
+const dentroDe = (pasta, alvo) => {
+  const relativo = path.relative(path.resolve(pasta).toLowerCase(), path.resolve(alvo).toLowerCase());
+  return relativo === '' || (!relativo.startsWith('..') && !path.isAbsolute(relativo));
+};
+
+/** A raiz de dados do usuario. Lanca erro (com mensagem para a tela) se nao der para decidir com seguranca. */
+export function pastaDeDadosDoUsuario(env, raizDoPacote) {
+  let raiz = raizDosDadosDoApp(env); // APP_DADOS relativa e erro
+  if (!raiz) {
+    if (!env.LOCALAPPDATA || !path.isAbsolute(env.LOCALAPPDATA)) {
+      throw new Error('Não foi possível descobrir a pasta de dados do usuário (LOCALAPPDATA ausente). Nada foi criado.');
+    }
+    raiz = path.join(env.LOCALAPPDATA, NOME_DA_PASTA_DE_DADOS);
+  }
+  if (dentroDe(raizDoPacote, raiz)) {
+    throw new Error('A pasta de dados não pode ficar dentro da pasta do aplicativo (atualizar o aplicativo apagaria os dados). Nada foi criado.');
+  }
+  return path.resolve(raiz);
+}
+
+function portaLivre() {
+  return new Promise((resolve, reject) => {
+    const sonda = net.createServer();
+    sonda.once('error', reject);
+    sonda.listen(0, '127.0.0.1', () => {
+      const { port } = sonda.address();
+      sonda.close(() => resolve(port));
+    });
+  });
+}
+
+const esperarSaida = (filho) => (filho.exitCode !== null || filho.signalCode !== null
+  ? Promise.resolve()
+  : new Promise((resolve) => filho.once('exit', () => resolve())));
+const comPrazo = (promessa, ms) => {
+  let temporizador;
+  return Promise.race([promessa.then(() => true), new Promise((r) => { temporizador = setTimeout(() => r(false), ms); })])
+    .finally(() => clearTimeout(temporizador));
+};
+
+/**
+ * Sobe o servidor do pacote. `preCarregar`, `ambienteExtra` e `aoEvento` existem para o TESTE do pacote (isolamento e fontes
+ * simuladas); o iniciador entregue ao usuario nao os usa e nao ha variavel nem argumento que os ligue.
+ */
+export async function iniciarServidorDoPacote({
+  env, executavel = process.execPath, raizDoApp = RAIZ_DO_APP, porta = null, preCarregar = [], ambienteExtra = {}, aoEvento = () => {},
+  prazoMs = 30_000,
+}) {
+  const escolhida = porta ?? (await portaLivre());
+  const corda = pathToFileURL(path.join(raizDoApp, 'desktop', 'portatil', 'corda-de-vida.js')).href;
+  const argumentos = [corda, ...preCarregar].flatMap((modulo) => ['--import', modulo]).concat(path.join('src', 'app', 'server.js'));
+  const filho = spawn(executavel, argumentos, {
+    cwd: raizDoApp, env: { ...env, ...ambienteExtra, PORT: String(escolhida) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+  });
+  let erros = '';
+  filho.stderr.on('data', (d) => { erros = (erros + d).slice(-800); });
+  filho.stdin.on('error', () => {});
+  const fechar = async () => {
+    try { filho.stdin.end(); } catch { /* ja fechado */ }
+    if (await comPrazo(esperarSaida(filho), 5_000)) return true;
+    filho.kill();
+    return comPrazo(esperarSaida(filho), 5_000);
+  };
+  return new Promise((resolve, reject) => {
+    const temporizador = setTimeout(() => { filho.kill(); reject(new Error('o servidor não ficou pronto a tempo.')); }, prazoMs);
+    filho.once('error', (erro) => { clearTimeout(temporizador); reject(erro); });
+    filho.once('exit', (codigo) => { clearTimeout(temporizador); reject(new Error(`o servidor saiu antes de ficar pronto (código ${codigo}). ${erros.trim()}`.trim())); });
+    createInterface({ input: filho.stdout }).on('line', (linha) => {
+      aoEvento(linha);
+      if (!linha.startsWith('{') && linha.includes(`http://127.0.0.1:${escolhida}`)) {
+        clearTimeout(temporizador);
+        resolve({ filho, pid: filho.pid, porta: escolhida, url: `http://127.0.0.1:${escolhida}/`, nome: 'Servidor do aplicativo', fechar });
+      }
+    });
+  });
+}
+
+/**
+ * Executa o aplicativo empacotado do comeco ao fim. As dependencias sao injetaveis para os testes.
+ * @returns {Promise<object>} relatorio do ciclo (ver executarPrototipo); `codigo` segue CODIGOS
+ */
+export async function executarPortatil({
+  env = process.env, raizDoPacote = path.dirname(RAIZ_DO_APP), iniciarServidor = ({ env: ambiente }) => iniciarServidorDoPacote({ env: ambiente }),
+  nomeTrava = nomeDaTravaPadrao(undefined, PREFIXO_DA_TRAVA), log = () => {}, ...opcoes
+} = {}) {
+  let appDados;
+  try {
+    appDados = pastaDeDadosDoUsuario(env, raizDoPacote);
+  } catch (erro) {
+    log(erro.message);
+    return { codigo: CODIGOS.erroDeConfiguracao };
+  }
+  return executarPrototipo({
+    ...opcoes,
+    env,
+    log,
+    nomeTrava,
+    iniciarServidor,
+    appDados,
+    baseTemporaria: path.join(appDados, 'tmp'),
+    proibirEmLocalAppData: false,
+    nomeDoPrograma: 'aplicativo',
+    mensagemSemEdge: MENSAGEM_SEM_EDGE_NO_PACOTE,
+  });
+}

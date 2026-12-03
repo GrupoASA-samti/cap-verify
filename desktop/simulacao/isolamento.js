@@ -4,7 +4,8 @@
  *
  *   1. fetch: so responde as URLs simuladas (fontes-falsas.js); qualquer outra e recusada (falha fechada) e registrada.
  *   2. rede: conexoes TCP e consultas de nome fora do 127.0.0.1, UDP e processos filhos sao bloqueados e registrados.
- *   3. arquivos: acesso a dados/, exportacoes/, cache/, backups/ e .env REAIS e bloqueado e registrado.
+ *   3. arquivos: acesso a dados/, exportacoes/, cache/, preferencias/, backups/ e .env REAIS do projeto, e a pasta real do
+ *      usuario do pacote (AppData/Local/ConsultaPrefeituras), e bloqueado e registrado.
  *   4. registra os pedidos recebidos (metodo, caminho e se vieram do Edge) e encerra o processo quando o pipe de entrada
  *      fecha (o lancador terminou ou morreu): nao fica servidor escondido.
  *

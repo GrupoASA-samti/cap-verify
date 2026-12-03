@@ -222,9 +222,17 @@ $('taua').addEventListener('click', () => {
 // nenhuma consulta das fontes e feita a partir da lista).
 // ======================================================================
 
+// A selecao e guardada pelo servidor local, num arquivo deste computador (GET/PUT /api/selecao). A chave abaixo e a ANTIGA
+// do navegador: so e lida para trazer, uma unica vez, uma selecao feita antes disso; e removida depois de a gravacao ser
+// confirmada. Nada e mais gravado no navegador.
 const CHAVE_SELECAO = 'municipiosSelecionados.v1';
 const MAXIMO_SELECIONADOS = 100;
 let selecionados = [];
+let selecaoCarregada = false; // ate carregar, nada muda nem e gravado (nao sobrescrever a lista salva com uma vazia)
+let selecaoGravavel = false;
+let migracaoPendente = false;
+let falhaAoSalvar = false;
+let filaDeGravacao = Promise.resolve(); // uma gravacao por vez, na ordem das mudancas
 let ultimosResultados = [];
 let buscaAtual = 0;
 let temporizadorDaBusca = null;
@@ -239,27 +247,128 @@ function selecaoValida(m) {
   );
 }
 
-function carregarSelecao() {
+function normalizarSelecao(lista) {
+  const vistos = new Set();
+  return lista
+    .filter(selecaoValida)
+    .filter((m) => !vistos.has(m.codigoIbge) && vistos.add(m.codigoIbge))
+    .slice(0, MAXIMO_SELECIONADOS)
+    .map((m) => ({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf, ufNome: typeof m.ufNome === 'string' ? m.ufNome.slice(0, 50) : '' }));
+}
+
+function lerSelecaoAntigaDoNavegador() {
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE_SELECAO) ?? '[]');
-    if (!Array.isArray(salvo)) return [];
-    const vistos = new Set();
-    return salvo
-      .filter(selecaoValida)
-      .filter((m) => !vistos.has(m.codigoIbge) && vistos.add(m.codigoIbge))
-      .slice(0, MAXIMO_SELECIONADOS)
-      .map((m) => ({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf, ufNome: typeof m.ufNome === 'string' ? m.ufNome : '' }));
+    return Array.isArray(salvo) ? normalizarSelecao(salvo) : [];
   } catch {
     return [];
   }
 }
 
-function salvarSelecao() {
+function removerSelecaoAntigaDoNavegador() {
   try {
-    localStorage.setItem(CHAVE_SELECAO, JSON.stringify(selecionados));
+    localStorage.removeItem(CHAVE_SELECAO);
   } catch {
-    // Sem armazenamento local: a selecao continua valendo ate recarregar a pagina.
+    // Sem armazenamento local: nada a remover.
   }
+}
+
+/** Aviso fixo da selecao; `acao` ('carregar' ou 'salvar') mostra o botao de tentar de novo. */
+function avisarSelecao(texto, acao = null) {
+  const aviso = $('sel-aviso');
+  aviso.textContent = texto ?? '';
+  aviso.hidden = !texto;
+  const botao = $('sel-tentar');
+  botao.hidden = !acao;
+  botao.textContent = acao === 'carregar' ? 'Tentar carregar de novo' : 'Tentar salvar de novo';
+  botao.dataset.acao = acao ?? '';
+}
+
+/** Envia a lista atual. Quem chama nao precisa esperar; falhas viram aviso e a selecao continua na tela. */
+function salvarSelecao() {
+  if (!selecaoCarregada || !selecaoGravavel) return filaDeGravacao;
+  const municipios = selecionados.map((m) => ({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf, ufNome: m.ufNome ?? '' }));
+  filaDeGravacao = filaDeGravacao.then(() => enviarSelecao(municipios));
+  return filaDeGravacao;
+}
+
+async function enviarSelecao(municipios) {
+  if (!selecaoGravavel) return false;
+  try {
+    const resposta = await fetch('/api/selecao', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ municipios }),
+      keepalive: true, // a ultima mudanca segue mesmo que a janela feche em seguida
+    });
+    const corpo = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      if (corpo.codigo === 'VERSAO_DESCONHECIDA') selecaoGravavel = false;
+      throw new Error(corpo.erro ?? `Erro ${resposta.status}.`);
+    }
+    if (migracaoPendente) {
+      migracaoPendente = false;
+      removerSelecaoAntigaDoNavegador();
+    }
+    if (falhaAoSalvar) {
+      falhaAoSalvar = false;
+      avisarSelecao(null);
+    }
+    if (corpo.aviso) avisarSelecao(corpo.aviso);
+    return true;
+  } catch (erro) {
+    falhaAoSalvar = true;
+    avisarSelecao(
+      `A seleção NÃO foi salva. ${erro.message} Ela continua nesta janela, e o que estava guardado não foi substituído.`,
+      selecaoGravavel ? 'salvar' : null
+    );
+    return false;
+  }
+}
+
+async function carregarSelecao() {
+  avisarSelecao(null);
+  $('sel-estado').textContent = 'Carregando a seleção salva…';
+  let corpo;
+  try {
+    const resposta = await fetch('/api/selecao');
+    corpo = await resposta.json();
+    if (!resposta.ok || !Array.isArray(corpo.municipios)) throw new Error(corpo.erro ?? `Erro ${resposta.status}`);
+  } catch (erro) {
+    $('sel-estado').textContent = '';
+    avisarSelecao(
+      `Não foi possível carregar a seleção salva (${erro.message}). Nada foi alterado; os botões de seleção ficam desativados até carregar.`,
+      'carregar'
+    );
+    return;
+  }
+  selecionados = normalizarSelecao(corpo.municipios);
+  selecaoGravavel = corpo.gravavel === true;
+  selecaoCarregada = true;
+  $('sel-estado').textContent = '';
+  avisarSelecao(corpo.aviso);
+
+  // Migracao (so quando ainda nao existe arquivo): a selecao antiga do navegador vai para o servidor.
+  let antiga = [];
+  if (selecaoGravavel && corpo.existe === false) {
+    const semPrefeitura = new Set(corpo.semPrefeitura ?? []);
+    antiga = lerSelecaoAntigaDoNavegador().filter((m) => !semPrefeitura.has(m.codigoIbge));
+  }
+  if (antiga.length > 0) {
+    selecionados = antiga;
+    migracaoPendente = true;
+  }
+  renderTudo();
+  manualGarantirResumos(selecionados.map((m) => m.codigoIbge));
+  if (migracaoPendente && (await salvarSelecao())) {
+    $('sel-estado').textContent = `Seleção guardada antes no navegador trazida para este computador (${antiga.length}).`;
+  }
+}
+
+function tentarSelecaoDeNovo() {
+  const acao = $('sel-tentar').dataset.acao;
+  if (acao === 'carregar') carregarSelecao();
+  else if (acao === 'salvar') salvarSelecao();
 }
 
 const estaSelecionado = (codigo) => selecionados.some((m) => m.codigoIbge === codigo);
@@ -310,6 +419,7 @@ function renderResultados() {
           type: 'button',
           class: 'secundario',
           'aria-pressed': marcado ? 'true' : 'false',
+          disabled: selecaoCarregada ? null : 'disabled',
           'aria-label': `${marcado ? 'Remover da seleção' : 'Adicionar à seleção'}: ${rotuloMunicipio(m)}`,
         },
         marcado ? 'Selecionado ✓' : 'Adicionar'
@@ -324,7 +434,7 @@ function renderSelecionados() {
   atualizarBotaoDoLote();
   if (typeof rotasAoMudarSelecao === 'function') rotasAoMudarSelecao();
   $('contagem').textContent = `(${selecionados.length})`;
-  $('sel-vazio').hidden = selecionados.length > 0;
+  $('sel-vazio').hidden = !selecaoCarregada || selecionados.length > 0;
   $('limpar').hidden = selecionados.length === 0;
   $('selecionados').replaceChildren(
     ...selecionados.map((m) => {
@@ -347,6 +457,7 @@ function renderTudo() {
 }
 
 function alternar(m) {
+  if (!selecaoCarregada) return;
   if (m.semPrefeitura) return; // defesa: unidades sem prefeitura nunca entram na selecao
   if (estaSelecionado(m.codigoIbge)) {
     remover(m.codigoIbge, false);
@@ -365,6 +476,7 @@ function alternar(m) {
 }
 
 function remover(codigo, veioDaLista) {
+  if (!selecaoCarregada) return;
   const indice = selecionados.findIndex((m) => m.codigoIbge === codigo);
   if (indice === -1) return;
   const [removido] = selecionados.splice(indice, 1);
@@ -380,6 +492,7 @@ function remover(codigo, veioDaLista) {
 }
 
 function limparTudo() {
+  if (!selecaoCarregada) return;
   const botao = $('limpar');
   if (!botao.dataset.confirmar) {
     botao.dataset.confirmar = '1';
@@ -784,8 +897,9 @@ $('busca').addEventListener('input', agendarBusca);
 $('uf').addEventListener('change', buscarMunicipios);
 $('limpar').addEventListener('click', limparTudo);
 
-selecionados = carregarSelecao();
+$('sel-tentar').addEventListener('click', tentarSelecaoDeNovo);
 renderSelecionados();
+carregarSelecao();
 carregarUfs();
 carregarLoteInicial();
 verificarExportacoesAntigas();

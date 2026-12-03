@@ -1,6 +1,7 @@
 // Suporte de teste (nao e um teste): um DOM de mentira, minimo, para rodar os scripts REAIS da pagina
 // (src/app/public/manual.js, rotas.js e app.js) sem navegador e sem instalar nada. So implementa o que esses scripts usam.
 // Nada de rede: `fetch` fica "pendurado" para sempre (nenhuma resposta), entao a pagina fica so com o que o teste desenha.
+// Um teste pode passar `responder` para simular o servidor local (por exemplo, /api/selecao).
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 
@@ -125,12 +126,24 @@ export const lerPublico = (arquivo) => readFile(new URL(`../../src/app/public/${
 /**
  * Abre a pagina "de verdade" (index.html + manual.js + rotas.js + app.js) num contexto isolado, como o navegador faz ao
  * abrir ou recarregar. Cada chamada e uma pagina NOVA (como um recarregamento).
- * @returns {{ doc, elemento(id), executar(codigo), armazenamento: {chamadas: any[]} }}
+ * @param {object} [opcoes]
+ * @param {(url: string, opcoes: object) => ({status?: number, corpo: any}|undefined|Promise<any>)} [opcoes.responder]
+ *   servidor local de mentira; sem retorno, o pedido fica pendurado
+ * @param {Record<string, string>} [opcoes.armazenado]  conteudo que o navegador ja teria no localStorage
+ * @returns {{ doc, elemento(id), executar(codigo), armazenamento: {chamadas: any[]}, pedidos: any[] }}
  */
-export async function abrirPagina() {
+export async function abrirPagina({ responder = null, armazenado = {} } = {}) {
   const html = await lerPublico('index.html');
   const doc = criarDocumento(html);
-  const armazenamento = { chamadas: [], dados: new Map() };
+  const armazenamento = { chamadas: [], dados: new Map(Object.entries(armazenado)) };
+  const pedidos = [];
+  const buscar = async (url, opcoes = {}) => {
+    pedidos.push({ url: String(url), metodo: opcoes.method ?? 'GET', corpo: opcoes.body ?? null, opcoes });
+    const resposta = responder ? await responder(String(url), opcoes) : undefined;
+    if (resposta === undefined) return new Promise(() => {}); // nunca responde
+    const status = resposta.status ?? 200;
+    return { ok: status >= 200 && status < 300, status, json: async () => structuredClone(resposta.corpo) };
+  };
   const localStorage = {
     getItem: (k) => { armazenamento.chamadas.push(['getItem', k]); return armazenamento.dados.get(k) ?? null; },
     setItem: (k, v) => { armazenamento.chamadas.push(['setItem', k]); armazenamento.dados.set(k, String(v)); },
@@ -141,7 +154,7 @@ export async function abrirPagina() {
     Node: NoFalso,
     localStorage,
     window: { confirm: () => true },
-    fetch: () => new Promise(() => {}), // nenhuma rede: nunca responde
+    fetch: buscar, // nenhuma rede: so o `responder` do teste
     setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams, AbortController, console,
   });
   for (const arquivo of ['manual.js', 'rotas.js', 'app.js']) {
@@ -153,6 +166,7 @@ export async function abrirPagina() {
     executar: (codigo) => vm.runInContext(codigo, contexto),
     contexto,
     armazenamento,
+    pedidos,
   };
 }
 

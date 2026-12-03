@@ -1,13 +1,14 @@
 /**
- * Caminhos locais do aplicativo, resolvidos num so lugar: dados, exportacoes, cache e arquivo de ambiente (.env).
+ * Caminhos locais do aplicativo, resolvidos num so lugar: dados, exportacoes, cache, preferencias e arquivo de ambiente (.env).
  *
  * Prioridade (da maior para a menor), para CADA caminho separadamente:
  *   1. a variavel explicita do proprio caminho, se for um caminho ABSOLUTO:
- *        DADOS_DIR (dados) · EXPORT_DIR (exportacoes) · CACHE_DIR (cache) · ENV_FILE (arquivo de ambiente);
+ *        DADOS_DIR (dados) · EXPORT_DIR (exportacoes) · CACHE_DIR (cache) · PREFERENCIAS_DIR (preferencias) ·
+ *        ENV_FILE (arquivo de ambiente);
  *      (valor vazio ou relativo e ignorado, como sempre foi: os testes e as ferramentas existentes dependem disso);
  *   2. APP_DADOS, a raiz opcional de uma instalacao (caminho ABSOLUTO):
- *        <APP_DADOS>/dados · <APP_DADOS>/exportacoes · <APP_DADOS>/cache · <APP_DADOS>/.env;
- *   3. o padrao de sempre, dentro da pasta do projeto: dados/, exportacoes/, cache/ e .env.
+ *        <APP_DADOS>/dados · <APP_DADOS>/exportacoes · <APP_DADOS>/cache · <APP_DADOS>/preferencias · <APP_DADOS>/.env;
+ *   3. o padrao de sempre, dentro da pasta do projeto: dados/, exportacoes/, cache/, preferencias/ e .env.
  *
  * Sem APP_DADOS nada muda. APP_DADOS definida mas relativa (ou invalida) e um ERRO de configuracao (ErroDeCaminhos), nao
  * um "ignora": cair em silencio na pasta do projeto poderia gravar os dados da instalacao no lugar errado.
@@ -21,7 +22,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Pasta do projeto (onde ficam src/, package.json e, sem APP_DADOS, dados/, exportacoes/, cache/ e .env). */
+/** Pasta do projeto (onde ficam src/, package.json e, sem APP_DADOS, dados/, exportacoes/, cache/, preferencias/ e .env). */
 export const RAIZ_DO_PROJETO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Os caminhos de sempre (sem APP_DADOS e sem variaveis explicitas). */
@@ -29,6 +30,7 @@ export const PADROES_SEM_APP_DADOS = Object.freeze({
   dados: path.join(RAIZ_DO_PROJETO, 'dados'),
   exportacoes: path.join(RAIZ_DO_PROJETO, 'exportacoes'),
   cache: path.join(RAIZ_DO_PROJETO, 'cache'),
+  preferencias: path.join(RAIZ_DO_PROJETO, 'preferencias'),
   ambiente: path.join(RAIZ_DO_PROJETO, '.env'),
 });
 
@@ -55,7 +57,7 @@ export function raizDosDadosDoApp(env = process.env) {
   return valor;
 }
 
-/** @returns {{ caminho: string, origem: 'DADOS_DIR'|'EXPORT_DIR'|'CACHE_DIR'|'ENV_FILE'|'APP_DADOS'|'padrao' }} */
+/** @returns {{ caminho: string, origem: 'DADOS_DIR'|'EXPORT_DIR'|'CACHE_DIR'|'PREFERENCIAS_DIR'|'ENV_FILE'|'APP_DADOS'|'padrao' }} */
 function resolver(env, variavel, derivado, padrao) {
   const raiz = raizDosDadosDoApp(env); // valida APP_DADOS sempre: configuracao invalida nunca passa em silencio
   if (absoluto(env[variavel])) return { caminho: env[variavel], origem: variavel };
@@ -78,20 +80,26 @@ export function pastaDoCache(env = process.env) {
   return resolver(env, 'CACHE_DIR', 'cache', PADROES_SEM_APP_DADOS.cache).caminho;
 }
 
+/** Pasta das preferencias da instalacao (a selecao de municipios). */
+export function pastaDasPreferencias(env = process.env) {
+  return resolver(env, 'PREFERENCIAS_DIR', 'preferencias', PADROES_SEM_APP_DADOS.preferencias).caminho;
+}
+
 /** Arquivo de ambiente da instalacao (o .env). */
 export function arquivoDeAmbiente(env = process.env) {
   return resolver(env, 'ENV_FILE', '.env', PADROES_SEM_APP_DADOS.ambiente).caminho;
 }
 
 /**
- * Os quatro caminhos efetivos e de onde cada um veio (para diagnostico e testes). Nao le nem cria nada.
- * @returns {{ dados: {caminho: string, origem: string}, exportacoes: {caminho: string, origem: string}, cache: {caminho: string, origem: string}, ambiente: {caminho: string, origem: string} }}
+ * Os cinco caminhos efetivos e de onde cada um veio (para diagnostico e testes). Nao le nem cria nada.
+ * @returns {Record<'dados'|'exportacoes'|'cache'|'preferencias'|'ambiente', {caminho: string, origem: string}>}
  */
 export function caminhosEfetivos(env = process.env) {
   return {
     dados: resolver(env, 'DADOS_DIR', 'dados', PADROES_SEM_APP_DADOS.dados),
     exportacoes: resolver(env, 'EXPORT_DIR', 'exportacoes', PADROES_SEM_APP_DADOS.exportacoes),
     cache: resolver(env, 'CACHE_DIR', 'cache', PADROES_SEM_APP_DADOS.cache),
+    preferencias: resolver(env, 'PREFERENCIAS_DIR', 'preferencias', PADROES_SEM_APP_DADOS.preferencias),
     ambiente: resolver(env, 'ENV_FILE', '.env', PADROES_SEM_APP_DADOS.ambiente),
   };
 }

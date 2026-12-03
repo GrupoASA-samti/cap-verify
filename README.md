@@ -40,7 +40,9 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   do IBGE em cache: 5.571 registros, dos quais 5.569 municípios selecionáveis;
   Brasília e Fernando de Noronha aparecem como "Sem prefeitura") e seleção de
   vários, com UF e código visíveis. Só seleção e visualização; a consulta em lote é a etapa 3. Executada
-  e validada na interface em 06/11/2026. Veja
+  e validada na interface em 06/11/2026. Desde 03/12/2026 a seleção fica salva num arquivo local
+  (`preferencias/selecao-municipios.json`; no pacote portátil, em `%LOCALAPPDATA%\ConsultaPrefeituras`), fora do
+  Git, e não mais no navegador. Veja
   [`docs/app-web-etapa-02.md`](docs/app-web-etapa-02.md).
 
 - **Aplicação web, etapa 3** — consulta em **lote** dos municípios selecionados

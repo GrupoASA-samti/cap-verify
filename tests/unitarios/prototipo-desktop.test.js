@@ -1,12 +1,12 @@
 // Prototipo do aplicativo instalavel (etapa 2): ciclo de vida da janela do Edge + servidor de teste (desktop/).
 // NENHUMA janela real e aberta (o Edge e FALSO), o app de producao nao e iniciado e nao ha rede externa (so 127.0.0.1).
-// A listagem e o encerramento de processos sao sempre SIMULADOS: nenhum taskkill real. Temporarios em desktop/.tmp/
-// (fora do %LOCALAPPDATA%), apagados no final.
+// O sinal de uso do perfil (arquivo lockfile) e criado e apagado pelo Edge FALSO; nenhum processo e consultado por comando.
+// Temporarios em desktop/.tmp/ (fora do %LOCALAPPDATA%), apagados no final.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   AVISO_DE_REDE_DO_EDGE, BASE_TEMPORARIA_PADRAO, CODIGOS, MENSAGEM_SEM_EDGE, PASTA_DO_DESKTOP, adquirirTrava, ambienteDoServidor, argumentosDoEdge,
-  executarPrototipo, iniciarServidorDeTeste, localizarEdge, nomeDaTravaPadrao,
+  executarPrototipo, iniciarServidorDeTeste, localizarEdge, nomeDaTravaPadrao, perfilEmUso,
 } from '../../desktop/ciclo.js';
 
 const SO_WINDOWS = { skip: process.platform !== 'win32' && 'protótipo só para Windows' };
@@ -50,34 +50,50 @@ const pedir = (url, { cabecalhos = {}, metodo = 'GET', corpo } = {}) => new Prom
   req.end(corpo);
 });
 
-/** Edge FALSO: devolve um "processo" que o teste encerra quando quiser. Nenhuma janela. */
-function edgeFalso(aoAbrir) {
+/**
+ * Edge FALSO: devolve um "processo" que o teste fecha quando quiser (nenhuma janela). Como o Edge de verdade, mantem o arquivo
+ * `lockfile` no perfil enquanto "roda" (com `semSinal`, nunca o cria; com `naoLibera`, o kill nao libera o perfil).
+ */
+function edgeFalso(aoAbrir, { semSinal = false, naoLibera = false } = {}) {
   const aberturas = [];
   const abrir = (executavel, argumentos) => {
+    const perfil = argumento(argumentos, '--user-data-dir');
+    const trava = path.join(perfil, 'lockfile');
+    mkdirSync(perfil, { recursive: true });
+    if (!semSinal) writeFileSync(trava, '');
     const processo = new EventEmitter();
-    processo.pid = 4_000_000_000 - aberturas.length; // PID inexistente; so passa pelo encerrar SIMULADO
+    processo.pid = 4_000_000_000 - aberturas.length; // PID inexistente
+    processo.trava = trava;
+    processo.encerramentos = 0;
+    processo.kill = () => {
+      processo.encerramentos += 1;
+      if (!naoLibera) rmSync(trava, { force: true });
+      setImmediate(() => processo.emit('exit', null));
+    };
     aberturas.push({ executavel, argumentos, processo });
-    setImmediate(() => aoAbrir?.({ processo, argumentos }));
+    setTimeout(() => aoAbrir?.({ processo, argumentos }), 150);
     return processo;
   };
-  return { abrir, aberturas, fechar: (p) => p.emit('exit', 0) };
+  const fechar = (processo) => {
+    rmSync(processo.trava, { force: true });
+    processo.emit('exit', 0);
+  };
+  return { abrir, aberturas, fechar };
 }
 const argumento = (argumentos, nome) => argumentos.find((a) => a.startsWith(`${nome}=`))?.slice(nome.length + 1);
 /** Dependencias seguras para executarPrototipo nos testes. */
 async function dependencias(extra = {}) {
   const logs = [];
-  const encerrados = [];
   return {
-    logs, encerrados,
+    logs,
     opcoes: {
       localizar: () => EDGE_FALSO,
       nomeTrava: travaDeTeste(),
       baseTemporaria: await baseDeTeste(),
-      listarProcessos: async () => [],
-      encerrar: async (pids) => { encerrados.push(...pids); },
       log: (m) => logs.push(m),
-      graciaMs: 400,
-      intervaloMs: 50,
+      graciaMs: 600,
+      intervaloMs: 40,
+      estabilidadeMs: 150,
       ...extra,
     },
   };
@@ -130,7 +146,7 @@ test('argumentos do Edge: janela de aplicativo, perfil próprio, sem modo em seg
 // ------------------------------------------------------------------------------------------ servidor de teste e porta
 test('o ambiente do servidor leva APP_DADOS temporária e nada que a vença (nem chave, nem NODE_OPTIONS)', () => {
   const env = ambienteDoServidor({
-    PATH: 'x', dados_dir: 'C:\\real\\dados', DADOS_DIR: 'C:\\real', EXPORT_DIR: 'C:\\e', CACHE_DIR: 'C:\\c', ENV_FILE: 'C:\\.env',
+    PATH: 'x', dados_dir: 'C:\\real\\dados', DADOS_DIR: 'C:\\real', EXPORT_DIR: 'C:\\e', CACHE_DIR: 'C:\\c', preferencias_dir: 'C:\\p', PREFERENCIAS_DIR: 'C:\\p', ENV_FILE: 'C:\\.env',
     GOOGLE_MAPS_ROUTES_API_KEY: 'segredo', GOOGLE_ROTAS_ATIVO: 'sim', NODE_OPTIONS: '--import=x', APP_DADOS: 'C:\\instalacao-real',
   }, 'C:\\temp\\app-dados');
   assert.deepEqual(env, { PATH: 'x', APP_DADOS: 'C:\\temp\\app-dados' });
@@ -256,7 +272,7 @@ test('ciclo completo: abre a janela (falsa), e ao fechar encerra o servidor, apa
     visto = { url, perfil, status: pagina.status, marcador: existsSync(path.join(path.dirname(perfil), 'app-dados', 'cache', 'marcador-do-prototipo.txt')) };
     edge.fechar(processo);
   });
-  const { opcoes, logs, encerrados } = await dependencias();
+  const { opcoes, logs } = await dependencias();
   const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
   assert.equal(r.codigo, CODIGOS.ok, logs.join('\n'));
   assert.equal(edge.aberturas.length, 1);
@@ -275,71 +291,126 @@ test('ciclo completo: abre a janela (falsa), e ao fechar encerra o servidor, apa
   const trava = await adquirirTrava(opcoes.nomeTrava);
   assert.ok(trava);
   await trava.liberar();
-  assert.deepEqual(encerrados, [], 'fechamento normal: nenhum processo precisou ser morto');
+  assert.equal(edge.aberturas[0].processo.encerramentos, 0, 'fechamento normal: nenhum processo precisou ser encerrado');
+  assert.equal(r.sinalDoPerfilVisto, true);
+  assert.equal(r.processoDoEdgeSaiu, true);
+  assert.equal(r.perfilEmUso, false);
   assert.ok(logs.includes(AVISO_DE_REDE_DO_EDGE), 'o aviso de rede aparece antes de abrir a janela');
 });
 
-test('o processo aberto sai, mas o Edge ainda tem processos do perfil: espera sumirem antes de declarar fechado', SO_WINDOWS, async () => {
-  let consultas = 0;
-  const edge = edgeFalso(({ processo }) => edge.fechar(processo));
-  const { opcoes, encerrados } = await dependencias({ listarProcessos: async () => (++consultas < 4 ? [111, 222] : []), graciaMs: 3_000 });
+test('perfilEmUso: só "não existe" conta como livre; qualquer outro erro conta como em uso', async () => {
+  const base = await baseDeTeste();
+  assert.equal(await perfilEmUso(base), false);
+  writeFileSync(path.join(base, 'lockfile'), '');
+  assert.equal(await perfilEmUso(base), true);
+  const falha = (code) => async () => { throw Object.assign(new Error(code), { code }); };
+  assert.equal(await perfilEmUso(base, falha('ENOENT')), false);
+  for (const code of ['EPERM', 'EBUSY', 'EACCES']) assert.equal(await perfilEmUso(base, falha(code)), true, code);
+});
+
+test('o processo aberto sai, mas o perfil continua em uso (janela repassada): espera o perfil ser liberado', SO_WINDOWS, async () => {
+  let liberadoEm = null;
+  const edge = edgeFalso(({ processo }) => {
+    processo.emit('exit', 0); // sai, mas o lockfile fica
+    setTimeout(() => { liberadoEm = Date.now(); rmSync(processo.trava, { force: true }); }, 1_200);
+  });
+  const { opcoes, logs } = await dependencias();
   const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
-  assert.equal(r.codigo, CODIGOS.ok);
+  assert.ok(liberadoEm && Date.now() >= liberadoEm, 'só terminou depois de o perfil ser liberado (mesmo passado o prazo)');
+  assert.equal(r.codigo, CODIGOS.ok, logs.join('\n'));
   assert.equal(r.fechamentoConfirmado, true);
-  assert.ok(consultas >= 4);
-  assert.deepEqual(encerrados, []);
+  assert.match(logs.join(' '), /a janela segue aberta/);
+  assert.equal(edge.aberturas[0].processo.encerramentos, 0);
 });
 
-test('se os processos do perfil não somem, o fechamento NÃO é declarado: código próprio, só eles são encerrados', SO_WINDOWS, async () => {
-  const edge = edgeFalso(({ processo }) => edge.fechar(processo));
-  const { opcoes, logs, encerrados } = await dependencias({ listarProcessos: async () => [333, 444] });
+test('o perfil some só por um instante (troca de processo): não é declarado fechado', SO_WINDOWS, async () => {
+  let reaberto = false;
+  const edge = edgeFalso(({ processo }) => {
+    processo.emit('exit', 0);
+    rmSync(processo.trava, { force: true });
+    setTimeout(() => { writeFileSync(processo.trava, ''); reaberto = true; }, 100);
+    setTimeout(() => rmSync(processo.trava, { force: true }), 700);
+  });
+  const { opcoes } = await dependencias({ estabilidadeMs: 400 });
+  const antes = Date.now();
+  const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
+  assert.equal(reaberto, true);
+  assert.ok(Date.now() - antes >= 150 + 700 + 400, 'esperou a liberação definitiva');
+  assert.equal(r.fechamentoConfirmado, true);
+});
+
+test('sem o sinal do perfil, o fechamento NÃO é declarado (e o servidor é encerrado mesmo assim)', SO_WINDOWS, async () => {
+  const edge = edgeFalso(({ processo }) => processo.emit('exit', 0), { semSinal: true });
+  const { opcoes, logs } = await dependencias();
   const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
   assert.equal(r.codigo, CODIGOS.fechamentoNaoConfirmado);
   assert.equal(r.fechamentoConfirmado, false);
-  assert.deepEqual(r.processosRestantes, [333, 444]);
-  assert.deepEqual(encerrados, [333, 444]);
-  assert.match(logs.join(' '), /NÃO CONFIRMADO/);
-  assert.equal(vivo(r.pidDoServidor), false);
-  assert.equal(r.travaLiberada, true);
-});
-
-test('se não der para listar os processos, o fechamento NÃO é declarado (e o servidor é encerrado mesmo assim)', SO_WINDOWS, async () => {
-  const edge = edgeFalso(({ processo }) => edge.fechar(processo));
-  const { opcoes, logs } = await dependencias({ listarProcessos: async () => { throw new Error('não foi possível listar os processos do Edge'); } });
-  const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
-  assert.equal(r.codigo, CODIGOS.fechamentoNaoConfirmado);
-  assert.equal(r.fechamentoConfirmado, false);
+  assert.equal(r.sinalDoPerfilVisto, false);
   assert.match(logs.join(' '), /NÃO CONFIRMADO/);
   assert.equal(vivo(r.pidDoServidor), false);
   assert.equal(r.temporariosRemovidos, true);
+  assert.equal(r.travaLiberada, true);
+});
+
+test('perfil liberado mas o processo continua: NÃO CONFIRMADO e só o processo aberto é encerrado', SO_WINDOWS, async () => {
+  const edge = edgeFalso(({ processo }) => rmSync(processo.trava, { force: true }));
+  const { opcoes, logs } = await dependencias();
+  const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
+  assert.equal(r.codigo, CODIGOS.fechamentoNaoConfirmado);
+  assert.equal(r.fechamentoConfirmado, false);
+  assert.equal(edge.aberturas[0].processo.encerramentos, 1);
+  assert.match(logs.join(' '), /NÃO CONFIRMADO/);
 });
 
 test('interrupção (Ctrl+C / console fechado): encerra a janela que abriu, o servidor e os temporários', SO_WINDOWS, async () => {
   const controle = new AbortController();
   const edge = edgeFalso(() => controle.abort());
-  const { opcoes, encerrados } = await dependencias({ sinal: controle.signal });
+  const { opcoes, logs } = await dependencias({ sinal: controle.signal });
   const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
+  assert.equal(r.codigo, CODIGOS.ok, logs.join('\n'));
   assert.equal(r.interrompido, true);
-  assert.deepEqual(encerrados, [r.pidDoEdge]);
+  assert.equal(r.fechamentoConfirmado, true);
+  assert.equal(edge.aberturas[0].processo.encerramentos, 1);
   assert.equal(vivo(r.pidDoServidor), false);
   assert.equal(r.temporariosRemovidos, true);
   assert.equal(r.travaLiberada, true);
 });
 
+test('interrupção em que o perfil não é liberado: NÃO CONFIRMADO e a pasta em uso não é apagada', SO_WINDOWS, async () => {
+  const controle = new AbortController();
+  const edge = edgeFalso(() => controle.abort(), { naoLibera: true });
+  const { opcoes, logs } = await dependencias({ sinal: controle.signal });
+  const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
+  assert.equal(r.codigo, CODIGOS.fechamentoNaoConfirmado);
+  assert.equal(r.fechamentoConfirmado, false);
+  assert.equal(r.perfilEmUso, true);
+  assert.equal(r.temporariosRemovidos, false);
+  assert.equal(existsSync(r.perfil), true);
+  assert.match(logs.join(' '), /não foi apagada/);
+  assert.equal(vivo(r.pidDoServidor), false);
+  assert.equal(r.travaLiberada, true);
+});
+
 test('se o servidor cair com a janela aberta, a janela é encerrada e o código indica o problema', SO_WINDOWS, async () => {
-  let resultado = null;
   const edge = edgeFalso(() => {});
   // So o PID do SERVIDOR (o processo que o proprio teste criou) e derrubado.
-  const { opcoes, encerrados } = await dependencias({ log: (m) => { const pid = /^Servidor de teste em .*\(PID (\d+)\)\.$/.exec(m)?.[1]; if (pid) setTimeout(() => process.kill(Number(pid)), 200); } });
-  resultado = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
-  assert.equal(resultado.codigo, CODIGOS.servidor);
-  assert.deepEqual(encerrados, [resultado.pidDoEdge]);
-  assert.equal(resultado.temporariosRemovidos, true);
-  assert.equal(resultado.travaLiberada, true);
+  const { opcoes } = await dependencias({ log: (m) => { const pid = /^Servidor de teste em .*\(PID (\d+)\)\.$/.exec(m)?.[1]; if (pid) setTimeout(() => process.kill(Number(pid)), 400); } });
+  const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
+  assert.equal(r.codigo, CODIGOS.servidor);
+  assert.equal(edge.aberturas[0].processo.encerramentos, 1);
+  assert.equal(r.temporariosRemovidos, true);
+  assert.equal(r.travaLiberada, true);
+});
+
+test('o ciclo não usa PowerShell, shell nem outro executável para consultar ou encerrar processos', async () => {
+  for (const arquivo of ['ciclo.js', 'portatil/lancar.js', 'portatil/iniciar.js', 'portatil/corda-de-vida.js']) {
+    const fonte = (await readFile(path.join(PASTA_DO_DESKTOP, arquivo), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(fonte, /powershell|pwsh|taskkill|tasklist|wmic|Win32_Process|cmd\.exe|execFile|\bexec(Sync)?\(|shell:\s*true/i, arquivo);
+  }
 });
 
 test('o Edge que não consegue iniciar não deixa servidor, pasta nem trava', SO_WINDOWS, async () => {
-  const edge = edgeFalso(({ processo }) => processo.emit('error', new Error('ENOENT')));
+  const edge = edgeFalso(({ processo }) => processo.emit('error', new Error('ENOENT')), { semSinal: true }); // nunca chegou a rodar
   const { opcoes } = await dependencias();
   const r = await executarPrototipo({ ...opcoes, abrirEdge: edge.abrir });
   assert.equal(r.codigo, CODIGOS.edgeAusente);

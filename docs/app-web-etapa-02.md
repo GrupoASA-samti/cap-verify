@@ -31,6 +31,8 @@ Nenhum conector foi alterado.
   carregar: descarta entradas com código fora de 7 dígitos, UF fora do padrão,
   nome vazio/longo demais ou repetidas. Se o navegador não permitir
   armazenamento, a seleção vale até recarregar a página.
+  *(Descrição desta etapa em 06/11/2026. **Desde 03/12/2026 a seleção fica num arquivo
+  local**, não no navegador: ver "Revisão 2".)*
 - Acessibilidade básica: rótulos nos campos, `aria-label` completo nos botões,
   `aria-pressed` no alternar, regiões `aria-live` para as mensagens e foco
   levado ao próximo item depois de remover.
@@ -132,6 +134,72 @@ carregar ("2 unidade(s) sem prefeitura foram retiradas da seleção salva"); a
 remoção e o filtro por UF=DF funcionaram; a consulta por código de Tauá
 continuou com os 4 blocos `ok`. Sem erros no console.
 
+## Revisão 2: seleção salva neste computador (opção A, 03/12/2026)
+
+**Motivo.** No pacote portátil o perfil do Edge é temporário e a porta muda a cada abertura, então o `localStorage` não
+sobrevivia entre aberturas.
+
+**Local.** `selecao-municipios.json` na pasta de preferências, separada de `dados/` e `exportacoes/`:
+
+| Como o aplicativo roda | Arquivo |
+|---|---|
+| Pacote portátil | `%LOCALAPPDATA%\ConsultaPrefeituras\preferencias\selecao-municipios.json` (fora do pacote) |
+| Com `APP_DADOS` definida | `<APP_DADOS>\preferencias\selecao-municipios.json` |
+| `npm.cmd run web` | `preferencias/selecao-municipios.json` na pasta do projeto (fora do Git e dos backups) |
+
+`PREFERENCIAS_DIR` (caminho absoluto) vence as outras regras, como `DADOS_DIR` faz para os dados.
+
+**Conteúdo (e só isto):**
+
+```json
+{ "versao": 1, "municipios": [ { "codigoIbge": "2399999", "nome": "Município Fictício de Teste", "uf": "CE", "ufNome": "Ceará" } ] }
+```
+
+Não há resultados de consultas, responsáveis, observações nem dados das rotas do Google. A seleção não vai para o Excel
+por si, para as conferências manuais nem para o `localStorage`.
+
+**Comportamento:**
+- A tela **carrega a seleção antes** de liberar "Adicionar", "Remover" e "Remover todos", e nada é gravado antes disso
+  (a lista salva não é substituída por uma vazia).
+- Arquivo ausente = seleção vazia (ler não cria nada). "Remover todos" grava uma lista vazia.
+- Cada mudança envia a lista inteira; as gravações são **em série** e **atômicas** (arquivo temporário e troca).
+- Limites: até 100 municípios, código de 7 dígitos, só os quatro campos, nome até 100 caracteres, sem repetidos, arquivo
+  até 128 KB. **Brasília e Fernando de Noronha** são recusados na gravação; se aparecerem num arquivo, ficam de fora, com aviso.
+- `GET /api/selecao` e `PUT /api/selecao` (corpo `{ "municipios": [...] }`, JSON, origem local).
+
+**Avisos na tela:**
+
+| Situação | O que acontece com o arquivo | Na tela |
+|---|---|---|
+| Não deu para carregar (servidor) | Nada | Botões desativados e "Tentar carregar de novo" |
+| Gravação falhou | O anterior continua inteiro | "A seleção NÃO foi salva", a seleção da janela é mantida e há "Tentar salvar de novo" |
+| JSON inválido ou fora do formato | Copiado para `selecao-municipios.corrompido-AAAAMMDD-HHMMSS-mmm.json` (sem sobrescrever cópias) e retirado do lugar | Aviso; a seleção começa vazia |
+| Versão desconhecida | **Intacto**; gravação bloqueada até alguém resolver | Aviso; dá para selecionar nesta janela, sem salvar |
+| Arquivo ilegível (acesso negado etc.) | Intacto; gravação bloqueada | Aviso; depois de resolver, fechar e abrir |
+
+**Migração da seleção antiga (`npm.cmd run web`).** Só quando ainda **não existe arquivo**: a lista do `localStorage` é
+enviada ao servidor e a chave `municipiosSelecionados.v1` é removida **somente depois** da gravação confirmada. Se falhar,
+a chave fica. Como o `localStorage` depende do endereço e da porta, só migra quem abrir no mesmo endereço de antes. O pacote
+portátil não depende disso.
+
+**Limitações:**
+- Com duas abas ou janelas abertas, vale a **última gravação**.
+- Uma mudança feita no instante de fechar a janela pode não ser salva.
+- Para sair do estado "versão desconhecida", é preciso mover ou apagar o arquivo à mão (o aplicativo não apaga).
+- As cópias de quarentena da seleção **não** entram no aviso de 90 dias e nunca são apagadas.
+- Sem backup: perda do computador = perda da seleção.
+- Os códigos são conferidos pelo formato (7 dígitos), não contra a lista do IBGE.
+
+**Validação (03/12/2026, só dados fictícios ou públicos, Google desligado, nenhuma chamada externa):** testes
+`tests/unitarios/selecao-armazenamento.test.js`, `selecao-rotas.test.js` (servidor real isolado) e
+`selecao-interface.test.js` (página num DOM de teste); suíte 516 de 516; pacote portátil com Edge falso 31 de 31, com a
+seleção gravada numa abertura e lida na seguinte, em outra porta. No navegador embutido do aplicativo de desktop, com o
+servidor isolado: a seleção voltou depois de recarregar e o aviso de versão desconhecida apareceu.
+
+**Verificação com janela real do Edge, pelo usuário (03/12/2026):** `testar-pacote.js --janela-selecao`, pacote portátil, dados
+fictícios. Saída colada por ele: 42 de 42, com a seleção gravada na 1ª janela e mantida na 2ª, em outra porta; ele informa que o
+município fictício apareceu em "Municípios selecionados" na 2ª janela. O assistente não viu as janelas.
+
 ## O que não foi confirmado
 
 - Nove códigos do IBGE não passam na minha verificação de dígito verificador
@@ -158,8 +226,8 @@ continuou com os 4 blocos `ok`. Sem erros no console.
 - Continua só em 127.0.0.1, com validação de `Host`, só GET/HEAD e CSP.
 - Entradas novas (busca, UF, limite) validadas no servidor; a busca nunca vira
   URL nem caminho de arquivo.
-- Nome e UF vindos da API e do `localStorage` entram na página com
-  `textContent`; a seleção salva é revalidada ao carregar.
+- Nome e UF vindos da API e da seleção salva entram na página com
+  `textContent`; a seleção salva é revalidada ao carregar (no servidor e na tela).
 - O cache é gravado em `cache/` (ignorado pelo Git) e não guarda segredos; são
   dados públicos do IBGE.
 

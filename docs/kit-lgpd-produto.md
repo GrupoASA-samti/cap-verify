@@ -179,7 +179,8 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
      armazenamento, nada quebra). Os campos "Responsável pela conferência" e "Quem está retirando?" começam vazios; o de responsável só
      vem preenchido com o nome **da própria conferência**, que vem do servidor local, como antes.
    - A pessoa continua digitando o nome e ele é **salvo como parte da conferência**, como antes. **Nomes já registrados** em
-     conferências, histórico, cópias e exportações **não foram alterados**. A seleção de municípios no navegador não mudou.
+     conferências, histórico, cópias e exportações **não foram alterados**. A seleção de municípios no navegador não mudou
+     (naquela data; **desde 03/12/2026 ela fica num arquivo local**, ver a Fase 8).
    - Testes: `tests/unitarios/manual-responsavel-navegador.test.js` (nenhuma gravação ou leitura no navegador; o único uso é remover a
      chave antiga; a remoção é a primeira coisa ao abrir; os campos começam sem nome lembrado; a função de limpeza, executada com um
      armazenamento simulado, apaga só a chave antiga e não quebra sem armazenamento).
@@ -235,7 +236,8 @@ as cópias locais protegem contra isso. Lista dos textos revistos (com a frase a
 | Exportações Excel | `exportacoes/*.xlsx` | **Nunca apagadas** nem sobrescritas. Nome só com data e id do lote; o conteúdo traz responsável e observações. | Sim |
 | Contador do Google e cópias | `dados/rotas-google-contador.json`, `dados/rotas-google-contador-copias/` | Só números; 20 cópias; histórico mensal cresce 1 linha por mês; quarentena (`*.corrompido-*`) nunca limpa. | Não |
 | Cache de fontes públicas | `cache/municipios.json` (7 dias), `cache/localidades-ibge-2022.json` (30 dias) | Sobrescrito ao renovar. | Não |
-| Navegador | `localStorage` | Último responsável digitado e seleção de municípios, até limpar o navegador. | Sim (nome) |
+| Navegador | `localStorage` | Nada novo é gravado (nome: desde 30/11/2026; seleção: desde 03/12/2026). Só resta a leitura única da seleção antiga, removida após a migração. | Não |
+| Seleção de municípios | `preferencias/selecao-municipios.json` e cópias `selecao-municipios.corrompido-*` | Só versão do formato e municípios. Sobrescrito a cada mudança; a quarentena nunca é apagada (e não entra no aviso de 90 dias). | Não (pode revelar interesse comercial) |
 | Memória e logs | RAM e console | Lotes somem ao reiniciar; não há arquivo de log. | Não |
 | Temporários e trava | `dados/.tmp-*`, arquivo de trava | Apagados automaticamente (temporários após 60 s; trava ao fim da gravação). | Não |
 
@@ -401,7 +403,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
   3. Servidor real no protótipo (pastas temporárias, Google desligado, fontes simuladas) — **IMPLEMENTADA como ensaio em 02/12/2026**
      (detalhes abaixo).
   4. Pacote portátil (`node.exe` embutido, `node_modules` de produção, teste de pacote sem `.env`, `dados/`, `exportacoes/`, `cache/`,
-     backups nem chave) — **não implementada**.
+     backups nem chave) — **CONCLUÍDA em 03/12/2026** (implementada em 02/12/2026; verificação final e o que não foi executado estão no
+     fim dos detalhes abaixo).
   5. Instalador por usuário (script no repositório; desinstalar não apaga dados) — **não implementada**.
   6. Assistente da primeira execução (chave da empresa digitada pelo cliente, contador inicial, recurso desligado) — **não implementada**.
   7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **não implementada**.
@@ -423,14 +426,17 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     lançador a definirá), **não do `.env`**, que fica dentro dela; nada muda para quem não a define. **Atenção:** uma máquina com `APP_DADOS`
     definida no ambiente faz falhar os testes antigos que comparam com as constantes padrão: rode `npm.cmd test` sem `APP_DADOS`.
     Testes: `tests/unitarios/caminhos.test.js` (12, só pastas temporárias, IBGE simulado, sem rede nem servidor nem Google).
+    *(03/12/2026: há um quinto caminho, `preferencias/` — `PREFERENCIAS_DIR` ou `<APP_DADOS>/preferencias` —, também retirado do
+    ambiente dos ensaios e bloqueado pelo isolamento, junto com a pasta real `%LOCALAPPDATA%\ConsultaPrefeituras`.)*
   - **Etapa 2 — o protótipo.** `desktop/` (fora de `src/`, sem dependências): `lancador.js` (`node desktop/lancador.js`), `ciclo.js` e
     `servidor-teste.js` (desde a etapa 3, esta página falsa roda com `--servidor-de-teste`). **Não é o aplicativo:** o servidor só devolve uma página falsa em `127.0.0.1`; `src/app/server.js` não é iniciado e
     nenhum `.env`, `dados/` ou `exportacoes/` é lido. Sequência: acha o `msedge.exe` (se não houver, avisa claramente e não cria nada) →
     trava de instância única (um *named pipe* do Windows por usuário: o Windows o solta sozinho se o processo morrer; não há arquivo de
     trava) → pastas temporárias para `APP_DADOS` e para o perfil do Edge, em `desktop/.tmp/` (fora do `%LOCALAPPDATA%`, ignorada pelo Git) →
-    servidor de teste numa porta livre → `msedge --app` → quando o processo sai, **confere que nenhum processo com aquele perfil continua** →
-    encerra o servidor, apaga as pastas e solta a trava. Se a conferência falhar, o resultado diz **"não confirmado"** (código 5) em vez de
-    presumir. O servidor também se encerra sozinho se o lançador morrer.
+    servidor de teste numa porta livre → `msedge --app` → acompanha o processo aberto e o perfil → encerra o servidor, apaga as pastas
+    e solta a trava. Se o fechamento não puder ser confirmado, o resultado diz **"não confirmado"** (código 5) em vez de presumir. O servidor
+    também se encerra sozinho se o lançador morrer. **Na etapa 2 a confirmação consultava os processos pelo PowerShell; desde a etapa 4
+    não consulta mais (ver abaixo).**
     - **Validação manual (02/12/2026, uma execução, Edge 158, página falsa):** a janela abriu em modo de aplicativo (a página informou
       `standalone`); o processo aberto era o principal do Edge (sem repasse a outro processo); a segunda instância foi recusada; a janela foi
       fechada por `WM_CLOSE` (o efeito de clicar no X) e o lançador detectou o fim em cerca de 27 s de janela aberta; servidor encerrado,
@@ -449,7 +455,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - **Decisão do usuário (02/12/2026): aceitar que o processo do Edge faça conexões externas** (ver Fase 7). As opções de bloqueio continuam
       nos argumentos do protótipo, sem serem tratadas como garantia. Políticas de grupo ou firewall exigiriam administrador e mudança de
       configuração de segurança, e não foram tentadas.
-    - Testes: `tests/unitarios/prototipo-desktop.test.js` (19; Edge **falso**, nenhuma janela, listagem e encerramento de processos simulados).
+    - Testes: `tests/unitarios/prototipo-desktop.test.js` (Edge **falso**, nenhuma janela; o arquivo de uso do perfil é simulado).
   - **Etapa 3 — o servidor real dentro do protótipo, com as fontes SIMULADAS.** `node desktop/lancador.js` agora sobe `src/app/server.js`
     (**sem alterá-lo**, nem nada em `src/`) em pastas temporárias; `--servidor-de-teste` mantém a página falsa da etapa 2. O que o ensaio garante:
     - **ambiente:** `APP_DADOS` temporária e inédita; `ENV_FILE` apontando para um arquivo que não existe; `GOOGLE_ROTAS_ATIVO=nao`; sem
@@ -490,6 +496,86 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       - **Nas duas:** nenhum bloqueio de rede, arquivo ou processo registrado; janela fechada, código 0, servidor encerrado, temporários
         removidos e trava solta. As conexões do processo do Edge não foram medidas; destino, protocolo e conteúdo seguem não identificados.
       - **A planilha exportada não foi aberta no Excel** neste ensaio.
+  - **Etapa 4 — pacote portátil (sem instalador). CONCLUÍDA em 03/12/2026** (ver "Conclusão" abaixo).
+    - **Node embutido:** 24.23.0 LTS ("Krypton", 30/11/2026), `node-v24.23.0-win-x64.zip` (37.837.704 bytes) e `SHASUMS256.txt`, baixados
+      só de `https://nodejs.org/dist/v24.23.0/`. SHA-256 conferido: `7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772`.
+      O `node.exe` extraído tem assinatura válida da OpenJS Foundation. A assinatura PGP do `SHASUMS256.txt` **não** foi conferida.
+    - **Gerar:** `node desktop/portatil/gerar-pacote.js` (sem rede e sem npm; o download é feito à parte, para `dist-portatil/downloads/`).
+      Confere o checksum **antes** de extrair, monta em staging e grava em `dist-portatil/ConsultaPrefeituras-portatil-0.1.0-win-x64/`
+      (ignorada pelo Git; nunca sobrescrita). As dependências de produção são copiadas do `node_modules` local, com a versão igual à do
+      `package-lock` (a integridade contra o registro npm **não** é reconferida).
+    - **Conteúdo (972 arquivos, 98 MB):** `iniciar.cmd`, `LEIA-ME.txt`, `manifesto.json` (SHA-256 de cada arquivo), `runtime/node.exe`,
+      `licencas/`, `app/src/`, `app/desktop/` (ciclo de vida e iniciador) e `app/node_modules/` (8 bibliotecas de produção).
+      Verificação de conteúdo: `desktop/portatil/conferir-pacote.js` (lista fechada; recusa `.env`, `dados/`, `exportacoes/`, `cache/`,
+      `backups/`, `.git`, planilhas, temporários, chave do Google e arquivo diferente do manifesto).
+    - **Licença do `worker-f` 0.1.20** (dependência do `read-excel-file`): o pacote npm declara MIT, mas **não traz o texto da licença**.
+      Conferido em 02/12/2026 nos metadados do npm e no repositório oficial (`gitlab.com/catamphetamine/worker-f`): a tag `v0.1.20`
+      (commit `32742a0f`) **não tinha `LICENSE`**; o texto MIT está no ramo `main`, criado em 17/11/2026 (commit `5c43fa5c`), depois da
+      versão (07/08/2026). **Decisão do usuário, para o pacote de teste:** manter a 0.1.20 e incluir em `licencas/` o texto
+      (`worker-f-LICENCA-MIT-do-repositorio.txt`, transcrito da página) e a nota `worker-f-PROVENIENCIA.txt`, guardados em
+      `desktop/portatil/licencas/`. Nada é acrescentado dentro de `app/node_modules/worker-f`; `package.json`, `package-lock.json` e a
+      biblioteca não mudaram. Outra versão do `worker-f` interrompe a geração. **Isto não é parecer jurídico: confirmar a licença antes de
+      qualquer distribuição comercial.**
+    - **Em uso:** dados, exportações, cache e `.env` em `%LOCALAPPDATA%\ConsultaPrefeituras` (ou na `APP_DADOS` definida); temporários em
+      `<APP_DADOS>\tmp`, apagados ao fechar. Sobras de uma queda em `<APP_DADOS>\tmp` ainda não são limpas.
+    - **Seleção de municípios entre aberturas (opção A, 03/12/2026).** O perfil do Edge é temporário e a porta muda a cada abertura,
+      então a seleção deixou o `localStorage` e passou a `<APP_DADOS>\preferencias\selecao-municipios.json` (sem `APP_DADOS`:
+      `%LOCALAPPDATA%\ConsultaPrefeituras\preferencias\`), fora do pacote e independente de `dados/` e `exportacoes/`. Conteúdo,
+      avisos e limitações: `docs/app-web-etapa-02.md` (Revisão 2). Proteções: o verificador recusa pasta `preferencias/` e arquivos
+      `selecao-municipios*` no pacote; o iniciador não repassa `PREFERENCIAS_DIR`; os ensaios bloqueiam `preferencias/` do projeto e a
+      pasta real `%LOCALAPPDATA%\ConsultaPrefeituras`. O ciclo de fechamento do Edge **não mudou** (só a lista de variáveis retiradas
+      do ambiente do servidor, em `desktop/ciclo.js`).
+    - **O bloqueio que apareceu:** na primeira versão, o fechamento era confirmado consultando os processos pelo PowerShell, e o Windows
+      recusou abri-lo (`spawn EPERM`) a partir de `.js` com o `node.exe` do pacote; o teste ficou em 25 de 26. **Causa não confirmada**
+      (há Kaspersky Endpoint Security gerenciado e Microsoft Defender; nenhum evento achado nos registros do Windows consultados; os do
+      Kaspersky não foram consultados). **Não foi contornado:** nada de trocar extensão, criar exceção ou mexer no antivírus.
+    - **Confirmação do fechamento sem PowerShell** (autorizada pelo usuário; `desktop/ciclo.js`, vale para o protótipo e o pacote). Nenhum
+      comando, shell ou outro executável consulta ou encerra processos (nada de PowerShell, `tasklist`, `taskkill` ou WMI). A janela só é
+      declarada fechada quando **(1)** o processo do Edge que foi aberto saiu **e (2)** o arquivo `lockfile` do perfil temporário, visto
+      durante a sessão, sumiu e continuou sumido por 2 s (um `stat` do Node; qualquer erro diferente de "não existe" conta como em uso).
+      - **Por que os dois:** medido com o Edge 158.0.4370.45 e perfil temporário, o `lockfile` apareceu em cerca de 0,2 s, permaneceu com
+        a janela aberta e sumiu quando o processo foi encerrado; num segundo lançamento no mesmo perfil o processo saiu (código 0) com a
+        janela ainda aberta. **O processo sozinho não basta.**
+      - Processo saiu e perfil ainda em uso: a janela segue aberta e o aplicativo espera. Sinal nunca visto, ou perfil liberado com o
+        processo preso: **"NÃO CONFIRMADO"** (código 5). Perfil ainda em uso na limpeza: a pasta **não é apagada**.
+      - Em Ctrl+C ou queda do servidor, só o processo que o aplicativo abriu é encerrado (pela referência do Node).
+      - **Limites:** o `lockfile` é um detalhe interno do Chromium, **não uma interface documentada**; uma versão do Edge sem ele daria
+        "NÃO CONFIRMADO". Um sinal de vida enviado pela página foi considerado e **não implementado** (exigiria mudar `src/app`).
+    - **Teste do pacote** (`desktop/portatil/testar-pacote.js`, com o `node.exe` do pacote, cópia fora do projeto, `APP_DADOS` temporária,
+      `ENV_FILE` inexistente, Google desligado, fontes simuladas; o teste também não usa PowerShell nem consulta a lista de processos):
+      - Edge **falso**: **25 de 25** verificações.
+      - **Janela real** com perfil temporário (`--janela-automatica`): **31 de 31**. A página abriu inteira; o teste encerrou **somente o
+        processo do Edge que abriu**; processo saído, perfil liberado, servidor encerrado, temporários apagados. **Isso não é o clique no X.**
+        Duas execuções anteriores com janela real falharam por um critério errado do próprio teste (esperava um pedido que a página só
+        faz ao digitar); nelas o fechamento, a limpeza e o servidor passaram.
+      - **Janela real fechada pelo usuário no X** (`--janela`, 02/12/2026): **31 de 31**. A janela carregou a interface (12 pedidos), ficou
+        aberta por cerca de 11 s; processo saído, perfil liberado, servidor encerrado, temporários apagados e trava solta. **Fonte:** o
+        usuário informa que fechou no X e colou a saída do terminal; o assistente não viu a janela, e o teste não distingue o X de outra
+        forma manual de fechar.
+      - Nenhum bloqueio do Windows foi observado nessas execuções. O teste ainda usa o `cmd.exe` para rodar `iniciar.cmd --verificar`, e o
+        gerador usa o `tar.exe` do Windows para extrair o Node; nenhum dos dois faz parte da confirmação do fechamento.
+      - As conexões do processo do Edge não foram medidas; destino, protocolo e conteúdo seguem não identificados.
+    - **Conclusão: verificação manual da seleção entre aberturas, pelo usuário (03/12/2026).** Comando, na pasta do projeto:
+      `& .\dist-portatil\ConsultaPrefeituras-portatil-0.1.0-win-x64\runtime\node.exe desktop\portatil\testar-pacote.js --janela-selecao`
+      (pacote com a seleção salva, 973 arquivos, Node 24.23.0; duas janelas reais, fontes simuladas, pasta de dados temporária).
+      - **Saída colada pelo usuário: 42 de 42.** A seleção da 1ª janela foi gravada (1 município); a 2ª, em outra porta, pediu a seleção
+        ao servidor e ela continuou gravada. Nas duas: fechamento confirmado, servidor encerrado, temporários removidos, nenhuma
+        chamada recusada e nenhum bloqueio de rede, arquivo ou processo; pacote não alterado; a pasta real
+        `%LOCALAPPDATA%\ConsultaPrefeituras` não foi criada.
+      - **Na tela:** o usuário informa que o município fictício apareceu em "Municípios selecionados" quando a 2ª janela abriu. O teste
+        não enxerga a tela, e o assistente não viu as janelas. A forma de fechar (X) não é distinguida pelo teste.
+      - **Limite:** vale para este computador, com dados fictícios; não prova nada sobre os serviços reais. As conexões do processo do
+        Edge não foram medidas.
+    - **Antes de distribuir comercialmente** (não impede o pacote de teste): confirmar a licença do `worker-f` na revisão jurídica.
+    - **Não executado:** abrir pelo `iniciar.cmd` sem `--verificar` (usaria as fontes reais); Ctrl+C e fechamento do console numa sessão
+      real; outro computador, sem Node instalado ou com outro antivírus.
+    - **Pacote regerado com a licença do `worker-f`** (02/12/2026): teste com Edge **falso** **26 de 26**, incluindo a presença do texto e
+      da nota. **Esse pacote novo não foi testado com janela real**: os testes com janela real acima são do pacote anterior (mesmo código
+      de ciclo e iniciador).
+    - **Suíte unitária:** 483 de 483 (Node 24.21.0 instalado, pasta temporária própria).
+    - **Pacote regerado com a seleção salva** (03/12/2026; 973 arquivos): teste com Edge **falso** **31 de 31**, incluindo a seleção
+      gravada numa abertura e lida na seguinte em outra porta, e nada dentro do pacote. O teste com janela real deste pacote veio
+      depois, feito pelo usuário (ver "Conclusão"). Suíte unitária: **516 de 516**.
 
 #### Fase 9 — Configuração por cliente (M)
 - **O quê:** tirar do código os valores que são nossos (limite de 300/mês, cotas exibidas de 100/100, intervalo entre consultas) e

@@ -115,7 +115,7 @@ test('recarregar volta sempre ao simplificado: nada é lido nem gravado no naveg
     const chamadas = pagina.armazenamento.chamadas;
     assert.equal(chamadas.some(([operacao]) => operacao === 'setItem'), false, 'nenhuma gravação no localStorage');
     assert.deepEqual(chamadas.filter(([, chave]) => /visualiza|modo/i.test(chave)), [], 'nenhuma chave de preferência');
-    assert.deepEqual(chamadas, [['getItem', 'municipiosSelecionados.v1'], ['removeItem', 'manualUltimoResponsavel.v1']], 'só o que já existia antes: ler a seleção e limpar a chave antiga');
+    assert.deepEqual(chamadas, [['removeItem', 'manualUltimoResponsavel.v1']], 'só a limpeza da chave antiga (a seleção vem do servidor)');
   }
 });
 
@@ -126,7 +126,7 @@ test('código: o modo não usa localStorage, sessionStorage, cookie nem IndexedD
   assert.doesNotMatch(secao, /localStorage|sessionStorage|indexedDB|document\.cookie|history\./);
   assert.match(secao, /const MODO_INICIAL = 'simplificada';/);
   assert.match(app, /aplicarVisualizacao\(MODO_INICIAL\);/, 'ao abrir, aplica o modo inicial');
-  assert.deepEqual([...app.matchAll(/localStorage\.setItem\(([^,]+),/g)].map((m) => m[1].trim()), ['CHAVE_SELECAO'], 'a única gravação continua sendo a seleção de municípios');
+  assert.doesNotMatch(app, /localStorage\.setItem/, 'nada é gravado no navegador');
 });
 
 // ------------------------------------------------------------------------------------------ alternancia

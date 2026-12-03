@@ -1,0 +1,17 @@
+worker-f 0.1.20 - de onde veio o texto de licença
+
+O pacote npm worker-f 0.1.20, incluído em app\node_modules\worker-f, NÃO traz arquivo com o texto da licença.
+O arquivo worker-f-LICENCA-MIT-do-repositorio.txt, nesta pasta, NÃO faz parte daquele pacote.
+
+1. Os metadados npm da versão 0.1.20 declaram a licença MIT (o package.json instalado também).
+   https://registry.npmjs.org/worker-f/0.1.20
+
+2. A tag v0.1.20 do repositório oficial não continha o arquivo LICENSE
+   (commit 32742a0f8a57f19968c73539a09ecb3606efa3f9, o mesmo informado pelo npm, de 07/08/2026).
+
+3. O texto MIT foi obtido do ramo main do repositório oficial e foi criado depois daquela versão
+   (commit 5c43fa5c7ff6f17d2d95500e39c4ec6749e68a79, de 17/11/2026).
+   https://gitlab.com/catamphetamine/worker-f/-/raw/main/LICENSE
+   Consultado em 02/12/2026. Foi transcrito do texto exibido na página; não é cópia byte a byte do arquivo.
+
+4. Isto NÃO é parecer jurídico. A licença deve ser confirmada antes de qualquer distribuição comercial.

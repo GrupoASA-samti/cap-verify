@@ -8,19 +8,21 @@
  * Fica fora de src/ de proposito: usa node:child_process e node:net, que o teste de telemetria proibe em src/. Sem
  * dependencias. So Windows e so Edge.
  *
- * Sequencia: achar o Edge -> pegar a trava de instancia unica -> criar pastas TEMPORARIAS (APP_DADOS e perfil do Edge) ->
- * subir o servidor de teste -> abrir a janela (--app) -> esperar o processo do Edge sair -> CONFERIR que nenhum processo
- * com aquele perfil continua -> encerrar o servidor -> apagar as pastas temporarias -> soltar a trava.
+ * Sequencia: achar o Edge -> pegar a trava de instancia unica -> criar pastas TEMPORARIAS (perfil do Edge e, no prototipo,
+ * APP_DADOS) -> subir o servidor -> abrir a janela (--app) -> acompanhar o processo aberto e o perfil -> encerrar o servidor ->
+ * apagar as pastas temporarias -> soltar a trava.
  *
- * "Janela fechada" nunca e presumido: so e declarado depois que o processo aberto saiu E a lista de processos do Edge com o
- * perfil temporario (unico) ficou vazia. Se isso nao acontecer, o resultado diz "nao confirmado".
+ * "Janela fechada" nunca e presumido: so e declarado quando (1) o processo do Edge que foi aberto saiu E (2) o perfil
+ * temporario, visto em uso durante a sessao, deixou de estar em uso (ver perfilEmUso). Se isso nao acontecer, o resultado diz
+ * "nao confirmado". NENHUM comando, shell ou outro executavel e usado para consultar ou encerrar processos: os unicos
+ * processos iniciados sao o servidor (Node) e o Edge, e so esses dois sao encerrados, pela referencia que o Node tem deles.
  */
 
-import { spawn, execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, rmdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, rmdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -82,32 +84,25 @@ export function argumentosDoEdge({ url, perfil }) {
   ];
 }
 
-/** PIDs de msedge.exe cuja linha de comando cita ESTE perfil (unico por execucao). Nunca casa com o Edge do dia a dia. */
-export function listarProcessosDoPerfil(perfil) {
-  const comando =
-    "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:CP_PERFIL) } | ForEach-Object { $_.ProcessId }";
-  return new Promise((resolve, reject) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', comando],
-      { env: { ...process.env, CP_PERFIL: perfil }, windowsHide: true, timeout: 20_000 },
-      (erro, saida) => {
-        if (erro) return reject(new Error('não foi possível listar os processos do Edge'));
-        resolve(String(saida).split(/\r?\n/).map((l) => Number(l.trim())).filter((n) => Number.isInteger(n) && n > 0));
-      });
-  });
-}
-
-/** Encerra (com a arvore de filhos) os PIDs informados. So e usado com processos que o proprio prototipo abriu. */
-export async function encerrarProcessos(pids) {
-  for (const pid of pids) {
-    await new Promise((resolve) => execFile('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve()));
+/**
+ * O perfil do Edge esta em uso? O navegador mantem o arquivo `lockfile` na pasta do perfil enquanto roda, e o Windows o apaga
+ * quando ele termina (detalhe interno do Chromium, observado no Edge em 02/12/2026; nao e uma interface documentada). E so um
+ * `stat` do Node. Qualquer erro que nao seja "nao existe" conta como EM USO: fechado nunca e presumido.
+ */
+export async function perfilEmUso(perfil, consultar = stat) {
+  try {
+    await consultar(path.join(perfil, 'lockfile'));
+    return true;
+  } catch (erro) {
+    return erro.code !== 'ENOENT';
   }
 }
 
 // ------------------------------------------------------------------------------------------------ trava de instancia unica
 /** Nome da trava: um "named pipe" do Windows, proprio de cada usuario. O Windows o solta sozinho se o processo morrer. */
-export function nomeDaTravaPadrao(identidade = os.userInfo().username) {
+export function nomeDaTravaPadrao(identidade = os.userInfo().username, prefixo = 'consulta-prefeituras-prototipo') {
   const marca = createHash('sha256').update(String(identidade).toLowerCase()).digest('hex').slice(0, 16);
-  return `\\\\.\\pipe\\consulta-prefeituras-prototipo-${marca}`;
+  return `\\\\.\\pipe\\${prefixo}-${marca}`;
 }
 
 /**
@@ -126,7 +121,7 @@ export function adquirirTrava(nome) {
 }
 
 // ------------------------------------------------------------------------------------------------ servidor de teste
-const VARIAVEIS_QUE_NAO_VAO_PARA_O_SERVIDOR = ['DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'ENV_FILE', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO', 'NODE_OPTIONS'];
+const VARIAVEIS_QUE_NAO_VAO_PARA_O_SERVIDOR = ['DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO', 'NODE_OPTIONS'];
 
 /**
  * Ambiente do processo do servidor: APP_DADOS temporaria e SEM as variaveis que a venceriam (DADOS_DIR etc., que poderiam
@@ -184,12 +179,40 @@ const dentroDe = (pasta, alvo) => {
 };
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Espera a lista de processos do perfil ficar vazia. Devolve os PIDs que restaram ([] = confirmado). Lanca se nao der para listar. */
-async function esperarSemProcessos(listar, perfil, graciaMs, intervaloMs) {
-  const limite = Date.now() + graciaMs;
+/**
+ * Acompanha a janela ate haver uma conclusao:
+ *   'fechada'        o processo aberto saiu e o perfil, antes visto em uso, ficou livre por `estabilidadeMs`;
+ *   'sem-sinal'      o processo saiu e o perfil nunca foi visto em uso (nada a confirmar);
+ *   'processo-preso' o perfil foi liberado, mas o processo aberto continua depois de `graciaMs`;
+ *   'prazo'          (so depois de um pedido de encerramento) nao houve conclusao no prazo;
+ *   null             o acompanhamento foi cancelado.
+ * Se o processo aberto sair com o perfil AINDA em uso (o Edge repassou a janela a outro processo), a janela segue aberta e o
+ * acompanhamento continua, sem prazo.
+ */
+async function acompanharJanela({ r, edgeSaiu, estaEmUso, estado, graciaMs, intervaloMs, estabilidadeMs, log }) {
+  let livreDesde = null;
+  let saiuDesde = null;
+  let avisou = false;
   for (;;) {
-    const restantes = await listar(perfil);
-    if (restantes.length === 0 || Date.now() >= limite) return restantes;
+    if (estado.cancelado) return null;
+    const emUso = await estaEmUso(r.perfil);
+    const agora = Date.now();
+    r.perfilEmUso = emUso;
+    if (emUso) {
+      r.sinalDoPerfilVisto = true;
+      livreDesde = null;
+    } else livreDesde ??= agora;
+    const saiu = edgeSaiu();
+    if (saiu) saiuDesde ??= agora;
+    const livreHa = livreDesde === null ? 0 : agora - livreDesde;
+    if (saiu && r.sinalDoPerfilVisto && !emUso && livreHa >= estabilidadeMs) return 'fechada';
+    if (saiu && !r.sinalDoPerfilVisto && agora - saiuDesde >= graciaMs) return 'sem-sinal';
+    if (!saiu && r.sinalDoPerfilVisto && !emUso && livreHa >= graciaMs) return 'processo-preso';
+    if (estado.limite !== null && agora >= estado.limite) return 'prazo';
+    if (saiu && emUso && !avisou && agora - saiuDesde >= graciaMs) {
+      log('O processo aberto saiu, mas o perfil temporário continua em uso: a janela segue aberta. Aguardando o fechamento.');
+      avisou = true;
+    }
     await pausa(intervaloMs);
   }
 }
@@ -201,8 +224,7 @@ async function esperarSemProcessos(listar, perfil, graciaMs, intervaloMs) {
 export async function executarPrototipo({
   localizar = () => localizarEdge(),
   abrirEdge = (executavel, argumentos) => spawn(executavel, argumentos, { stdio: 'ignore' }),
-  listarProcessos = listarProcessosDoPerfil,
-  encerrar = encerrarProcessos,
+  estaEmUso = perfilEmUso,
   iniciarServidor = ({ env: ambiente, aoRelatorio }) => iniciarServidorDeTeste({ env: ambiente, aoRelatorio }),
   nomeTrava = nomeDaTravaPadrao(),
   baseTemporaria = BASE_TEMPORARIA_PADRAO,
@@ -211,34 +233,40 @@ export async function executarPrototipo({
   sinal = undefined,
   graciaMs = 15_000,
   intervaloMs = 500,
+  estabilidadeMs = 2_000,
+  // Usadas pelo pacote portatil (desktop/portatil/): APP_DADOS permanente, temporarios dentro dela e textos do aplicativo.
+  appDados: appDadosPermanente = null,
+  proibirEmLocalAppData = true,
+  nomeDoPrograma = 'protótipo',
+  mensagemSemEdge = MENSAGEM_SEM_EDGE,
 } = {}) {
   const r = {
     codigo: CODIGOS.ok, porta: null, perfil: null, base: null, pidDoServidor: null, pidDoEdge: null, relatorioDaPagina: null,
-    fechamentoConfirmado: false, interrompido: false, processosRestantes: [], servidorEncerrado: null, temporariosRemovidos: null,
-    travaLiberada: null, tempoDeJanelaMs: null,
+    fechamentoConfirmado: false, interrompido: false, sinalDoPerfilVisto: false, processoDoEdgeSaiu: false, perfilEmUso: false,
+    servidorEncerrado: null, temporariosRemovidos: null, travaLiberada: null, tempoDeJanelaMs: null,
   };
-  if (env.LOCALAPPDATA && dentroDe(env.LOCALAPPDATA, baseTemporaria)) {
+  if (proibirEmLocalAppData && env.LOCALAPPDATA && dentroDe(env.LOCALAPPDATA, baseTemporaria)) {
     log('A pasta temporária do protótipo não pode ficar dentro de %LOCALAPPDATA%. Nada foi criado.');
     return { ...r, codigo: CODIGOS.erroDeConfiguracao };
   }
   const executavel = localizar();
   if (!executavel) {
-    log(MENSAGEM_SEM_EDGE);
+    log(mensagemSemEdge);
     return { ...r, codigo: CODIGOS.edgeAusente };
   }
   const trava = await adquirirTrava(nomeTrava);
   if (!trava) {
-    log('O protótipo já está aberto neste usuário. Feche a janela existente antes de abrir outra. Nada foi criado.');
+    log(`O ${nomeDoPrograma} já está aberto neste usuário. Feche a janela existente antes de abrir outra. Nada foi criado.`);
     return { ...r, codigo: CODIGOS.jaAberto };
   }
 
   let servidor = null;
   let edge = null;
-  let edgeSaiu = null;
+  const estado = { cancelado: false, limite: null };
   try {
     await mkdir(baseTemporaria, { recursive: true });
     r.base = await mkdtemp(path.join(baseTemporaria, 'execucao-'));
-    const appDados = path.join(r.base, 'app-dados');
+    const appDados = appDadosPermanente ?? path.join(r.base, 'app-dados');
     r.perfil = path.join(r.base, 'perfil-edge');
 
     try {
@@ -261,10 +289,10 @@ export async function executarPrototipo({
     log(AVISO_DE_REDE_DO_EDGE);
     edge = abrirEdge(executavel, argumentosDoEdge({ url: servidor.url, perfil: r.perfil }));
     r.pidDoEdge = edge.pid ?? null;
-    edgeSaiu = new Promise((resolve) => {
-      edge.once('exit', () => resolve('edge-saiu'));
+    const erroDoEdge = new Promise((resolve) => {
       edge.once('error', () => resolve('edge-erro'));
     });
+    edge.once('exit', () => { r.processoDoEdgeSaiu = true; });
     log(`Janela do Edge aberta (PID ${r.pidDoEdge}). Feche a janela para encerrar.`);
 
     const interrompido = new Promise((resolve) => {
@@ -272,7 +300,8 @@ export async function executarPrototipo({
       if (sinal.aborted) resolve('interrompido');
       else sinal.addEventListener('abort', () => resolve('interrompido'), { once: true });
     });
-    const motivo = await Promise.race([edgeSaiu, interrompido, esperarSaida(servidor.filho).then(() => 'servidor-saiu')]);
+    const janela = acompanharJanela({ r, edgeSaiu: () => r.processoDoEdgeSaiu, estaEmUso, estado, graciaMs, intervaloMs, estabilidadeMs, log });
+    let motivo = await Promise.race([janela, erroDoEdge, interrompido, esperarSaida(servidor.filho).then(() => 'servidor-saiu')]);
     r.tempoDeJanelaMs = Date.now() - inicio;
 
     if (motivo === 'edge-erro') {
@@ -280,29 +309,28 @@ export async function executarPrototipo({
       r.codigo = CODIGOS.edgeAusente;
       return r;
     }
-    if (motivo !== 'edge-saiu') {
-      // Interrupcao (Ctrl+C, console fechado) ou queda do servidor: fecha a janela que NOS abrimos.
+    if (motivo === 'interrompido' || motivo === 'servidor-saiu') {
+      // Interrupcao (Ctrl+C, console fechado) ou queda do servidor: encerra SOMENTE o processo do Edge que nos abrimos.
       r.interrompido = motivo === 'interrompido';
       if (motivo === 'servidor-saiu') { r.codigo = CODIGOS.servidor; log('O servidor caiu: fechando a janela.'); }
-      const abertos = await listarProcessos(r.perfil);
-      await encerrar([...new Set([r.pidDoEdge, ...abertos].filter(Boolean))]);
+      estado.limite = Date.now() + graciaMs;
+      edge.kill?.();
+      motivo = await janela;
     }
 
-    // Confirmacao: nenhum processo do Edge com o perfil temporario pode continuar.
-    try {
-      const restantes = await esperarSemProcessos(listarProcessos, r.perfil, graciaMs, intervaloMs);
-      if (restantes.length === 0) {
-        r.fechamentoConfirmado = true;
-        log('Janela fechada: nenhum processo do Edge com o perfil temporário continua em execução.');
-      } else {
-        r.processosRestantes = restantes;
-        r.codigo = CODIGOS.fechamentoNaoConfirmado;
-        log(`NÃO CONFIRMADO: o processo aberto saiu, mas o Edge continuou com o perfil temporário (PIDs ${restantes.join(', ')}). Encerrando esses processos do protótipo.`);
-        await encerrar(restantes);
-      }
-    } catch (erro) {
+    if (motivo === 'fechada') {
+      r.fechamentoConfirmado = true;
+      log('Janela fechada: o processo aberto saiu e o perfil temporário deixou de estar em uso.');
+    } else {
       r.codigo = CODIGOS.fechamentoNaoConfirmado;
-      log(`NÃO CONFIRMADO: ${erro.message}.`);
+      if (motivo === 'processo-preso') {
+        log('NÃO CONFIRMADO: o perfil temporário foi liberado, mas o processo aberto continua. Encerrando somente esse processo.');
+        edge.kill?.();
+      } else if (motivo === 'sem-sinal') {
+        log('NÃO CONFIRMADO: o processo aberto saiu sem que o perfil temporário fosse visto em uso. Se a janela ainda estiver aberta, feche-a.');
+      } else {
+        log(`NÃO CONFIRMADO: o ${nomeDoPrograma} não conseguiu confirmar o fechamento da janela. Se ela ainda estiver aberta, feche-a.`);
+      }
     }
     return r;
   } finally {
@@ -311,7 +339,13 @@ export async function executarPrototipo({
       if (servidor.resumo) r.isolamento = servidor.resumo(); // o que o isolamento registrou (so no servidor real simulado)
       if (!r.servidorEncerrado && r.codigo === CODIGOS.ok) r.codigo = CODIGOS.limpeza;
     }
-    if (r.base) {
+    estado.cancelado = true;
+    if (edge) r.perfilEmUso = await estaEmUso(r.perfil);
+    if (r.base && r.perfilEmUso) {
+      // Nao se apaga um perfil que ainda esta em uso.
+      r.temporariosRemovidos = false;
+      log(`A pasta temporária não foi apagada porque o perfil do Edge ainda está em uso: ${r.base}`);
+    } else if (r.base) {
       try {
         await rm(r.base, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
         r.temporariosRemovidos = true;

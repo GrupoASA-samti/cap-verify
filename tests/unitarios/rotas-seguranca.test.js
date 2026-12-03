@@ -77,7 +77,7 @@ test('o painel de rotas nao usa NENHUM armazenamento do navegador (localStorage,
   }
   const app = semComentarios(await ler('src/app/public/app.js'));
   const gravacoes = [...app.matchAll(/localStorage\.setItem\(([^,]+),/g)].map((m) => m[1].trim());
-  assert.deepEqual(gravacoes, ['CHAVE_SELECAO'], 'o app so grava a selecao (codigos e nomes) no navegador');
+  assert.deepEqual(gravacoes, [], 'o app nao grava nada no navegador (a selecao vai para o servidor local)');
 });
 
 test('atribuicao "Google Maps": texto com translate="no", nos tres lugares do painel, com o estilo exigido pelo Google', async () => {

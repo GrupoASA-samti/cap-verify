@@ -38,7 +38,8 @@ Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
   `xlsx` de CDN.
 - **Nunca versionar** `.env`, chaves, `node_modules/`, arquivos temporários nem
   `backups/` (backups antigos), nem **`dados/`** (conferências manuais do
-  Transferegov e cópias de recuperação: podem conter informação comercial).
+  Transferegov e cópias de recuperação: podem conter informação comercial), nem
+  **`preferencias/`** (seleção de municípios salva: pode revelar interesse comercial).
 - **Google Maps (rotas): resultado só na tela.** Os termos do Google **proíbem guardar e exportar**
   distâncias: nunca pôr valor do Google em cache, histórico, `dados/`, JSON, logs, `localStorage`,
   resultado do lote nem Excel. **Nunca** criar chave, ligar o recurso ou fazer chamada real ao Google
@@ -46,7 +47,7 @@ Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
   em `.env` (fora do Git), no cabeçalho `X-Goog-Api-Key`; nunca no navegador, em log ou URL.
 - **Backups:** ao concluir cada etapa, `backups/etapa-NN-nome/` (ou
   `backups/estado-...`), sem segredos (**nem `.env`**), sem `node_modules`, sem `.git`, **sem `dados/`**
-  (nunca copiar registros manuais para backups do projeto) e sem sobrescrever
+  (nunca copiar registros manuais para backups do projeto), **sem `preferencias/`** e sem sobrescrever
   backups anteriores.
 
 ## Estado atual (validado só para Tauá, em 06/11/2026)
@@ -206,14 +207,14 @@ manual, detalhe das cotas do Google). Município e UF, indicadores, estados (ind
 atribuição "Google Maps" ficam nos dois modos. Detalhes, áreas fora da alternância e como manter: `docs/app-web-visualizacao.md`. Testes em
 `tests/unitarios/visualizacao-interface.test.js` (22, dados simulados) e conferência visual em computador e celular com servidor simulado.
 **Caminhos locais configuráveis (etapa 1 do plano de instalação por usuário, 02/12/2026; só esta etapa foi implementada):** `src/app/caminhos.js`
-resolve num só lugar `dados/`, `exportacoes/`, `cache/` e o `.env`. Para cada um: variável explícita absoluta (`DADOS_DIR`, `EXPORT_DIR`,
-`CACHE_DIR`, `ENV_FILE`) > `APP_DADOS` (raiz opcional: `<APP_DADOS>/dados`, `/exportacoes`, `/cache`, `/.env`) > padrão de sempre na pasta do
+resolve num só lugar `dados/`, `exportacoes/`, `cache/`, `preferencias/` (desde 03/12/2026) e o `.env`. Para cada um: variável explícita absoluta (`DADOS_DIR`, `EXPORT_DIR`,
+`CACHE_DIR`, `PREFERENCIAS_DIR`, `ENV_FILE`) > `APP_DADOS` (raiz opcional: `<APP_DADOS>/dados`, `/exportacoes`, `/cache`, `/preferencias`, `/.env`) > padrão de sempre na pasta do
 projeto. **Sem `APP_DADOS` nada muda.** `APP_DADOS` relativa é erro de configuração. O cache da lista de municípios também usa a pasta
-configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Instalador e etapas 4 a 8 **não existem**:
+configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Instalador e etapas 5 a 8 **não existem** (a 4 foi **concluída** em 03/12/2026, ver abaixo):
 plano e decisões pendentes em `docs/kit-lgpd-produto.md` (Fase 8). Testes em `tests/unitarios/caminhos.test.js` (12).
 **Protótipo do ciclo de vida (etapa 2 do plano, 02/12/2026), em `desktop/` e fora de `src/`:** janela dedicada do Edge + servidor de **teste**
 com página falsa; **não** inicia o app real nem lê `.env`, `dados/` ou `exportacoes/`. Trava de instância única, temporários em `desktop/.tmp/`,
-fechamento só declarado quando nenhum processo do perfil continua. **Rede:** o código do servidor de teste e da página falsa só usa `127.0.0.1`.
+fechamento só declarado quando o processo aberto saiu e o perfil deixou de estar em uso (ver etapa 4; antes se consultavam os processos). **Rede:** o código do servidor de teste e da página falsa só usa `127.0.0.1`.
 Na validação foram observadas **duas conexões TCP atribuídas ao processo do Microsoft Edge, para um IP na porta 443**; destino, protocolo,
 conteúdo e causa **não foram determinados**. Como o protótipo iniciou o Edge, **não afirmar que eram independentes do lançamento**, nem que
 dados do aplicativo foram enviados, nem que foi comprovado que nenhum foi, nem que a execução não usa rede. O usuário aceitou que o processo
@@ -225,17 +226,40 @@ sem alterar nada em `src/`, com `APP_DADOS` temporária, `ENV_FILE` inexistente,
 por `--import`: `fetch` não simulado, rede fora do `127.0.0.1`, processos filhos e arquivos reais são **recusados** (falha fechada).
 `--servidor-de-teste` mantém a página falsa da etapa 2. **Nunca rodar o ensaio sem o isolamento.** Dados são fictícios (município `2399999`);
 não prova nada sobre os serviços reais. O processo do Edge não é coberto pelo bloqueio. Testes em `tests/unitarios/app-simulado.test.js`.
+**Etapa 4 (02/12/2026): pacote portátil, CONCLUÍDA em 03/12/2026.** Gerado por `node desktop/portatil/gerar-pacote.js` com o Node
+24.23.0 de `nodejs.org` (SHA-256 fixado) em `dist-portatil/` (fora do Git e dos backups). **O fechamento da janela é confirmado sem
+PowerShell nem consulta de processos** (processo aberto saiu **e** `lockfile` do perfil temporário sumiu): o Windows recusou o PowerShell
+(`spawn EPERM`, causa não confirmada; há Kaspersky gerenciado). **Não reintroduzir** PowerShell, `tasklist`, `taskkill` ou WMI no ciclo e
+**não contornar** o antivírus. Teste do pacote: 31 de 31 com janela real encerrada pelo próprio teste e, em 02/12/2026, 31 de 31
+com a janela fechada no X pelo usuário (saída colada por ele). **Seleção entre aberturas (03/12/2026, abaixo), verificada pelo usuário
+com duas janelas reais** (`testar-pacote.js --janela-selecao`): 42 de 42 na saída colada por ele, e ele informa que o município
+fictício apareceu em "Municípios selecionados" na 2ª janela (o assistente não viu as janelas). Só dados fictícios e fontes simuladas.
+**Continua não executado:** abrir pelo `iniciar.cmd` sem `--verificar` (fontes reais), Ctrl+C e fechamento do console numa sessão real,
+outro computador ou antivírus. **`worker-f` 0.1.20** não traz o texto da licença: o pacote de teste leva em `licencas/` o texto MIT do ramo `main`
+do repositório oficial (posterior à versão) e uma nota de proveniência (`desktop/portatil/licencas/`); **não é parecer jurídico** e
+**confirmar a licença antes de distribuir comercialmente**.
+Detalhes em `docs/kit-lgpd-produto.md` (Fase 8).
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;
-  texto de fontes e do `localStorage` sempre com `textContent`; exportações do
-  usuário e o cache (`cache/`) ficam fora do Git.
+  texto de fontes, da seleção salva e do `localStorage` sempre com `textContent`; exportações do
+  usuário, o cache (`cache/`) e as preferências (`preferencias/`) ficam fora do Git.
+- **Seleção de municípios salva no computador (03/12/2026, opção A aprovada pelo usuário):** `<preferências>/selecao-municipios.json`
+  (no pacote: `%LOCALAPPDATA%\ConsultaPrefeituras\preferencias\`), independente de `dados/` e `exportacoes/`, com **só** a versão do
+  formato e a lista (`codigoIbge`, `nome`, `uf`, `ufNome`; até 100): **nunca** resultados, responsáveis ou rotas do Google. Código em
+  `src/app/selecao-armazenamento.js`; rota `GET`/`PUT /api/selecao`. **A tela não grava nada no `localStorage`.** Ausente = seleção vazia;
+  "remover todos" grava lista vazia; a tela carrega antes de permitir mudanças; gravação em série e atômica; falha = aviso, original
+  preservado e seleção da sessão mantida; JSON corrompido vai para quarentena sem sobrescrever cópias; **versão desconhecida fica intacta e
+  bloqueada**; Brasília e Fernando de Noronha são recusados. A chave antiga do navegador é migrada uma única vez (só quando ainda não há
+  arquivo) e removida só depois da gravação confirmada; no pacote, o perfil do Edge é temporário, então não há migração. Limitações: com duas
+  abas vale a última gravação; mudança no instante de fechar a janela pode se perder; sem backup; a quarentena da seleção não entra no aviso
+  de 90 dias. Testes: `tests/unitarios/selecao-*.test.js`. Documento: `docs/app-web-etapa-02.md` (Revisão 2).
 - **Etapa 2 (busca e seleção) implementada e validada na interface em
   06/11/2026:** `src/app/municipios.js` guarda a lista do IBGE (5.571
   registros, `listarMunicipios()` sem alteração) em cache de memória e arquivo
   (`cache/municipios.json`, validade de 7 dias, cópia antiga marcada como
-  desatualizada se o IBGE falhar). A seleção (até 100) persiste no navegador e
-  **não dispara consultas**. Detalhes: `docs/app-web-etapa-02.md`.
+  desatualizada se o IBGE falhar). A seleção (até 100) persiste (desde 03/12/2026
+  num arquivo local; antes, no navegador) e **não dispara consultas**. Detalhes: `docs/app-web-etapa-02.md`.
 - **Unidades sem prefeitura** (decisão do usuário): **Brasília (5300108)** e
   **Fernando de Noronha (2605459)** aparecem na busca com a etiqueta "Sem
   prefeitura" e não podem ser selecionadas; ficam numa lista fixa

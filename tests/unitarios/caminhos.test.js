@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   RAIZ_DO_PROJETO, PADROES_SEM_APP_DADOS, ErroDeCaminhos,
-  raizDosDadosDoApp, pastaDosDados, pastaDasExportacoes, pastaDoCache, arquivoDeAmbiente, caminhosEfetivos,
+  raizDosDadosDoApp, pastaDosDados, pastaDasExportacoes, pastaDoCache, pastaDasPreferencias, arquivoDeAmbiente, caminhosEfetivos,
 } from '../../src/app/caminhos.js';
 import { carregarEnv } from '../../src/app/env.js';
 import { pastaDosDadosManuais, PASTA_PADRAO_DOS_DADOS } from '../../src/app/manual-servico.js';
@@ -33,6 +33,7 @@ async function criarBase() {
       DADOS_DIR: path.join(base, 'explicito-dados'),
       EXPORT_DIR: path.join(base, 'explicito-exportacoes'),
       CACHE_DIR: path.join(base, 'explicito-cache'),
+      PREFERENCIAS_DIR: path.join(base, 'explicito-preferencias'),
       ENV_FILE: path.join(base, 'explicito', 'ambiente.env'),
     },
   };
@@ -43,16 +44,17 @@ const caminhos = (efetivos) => Object.fromEntries(Object.entries(efetivos).map((
 const origens = (efetivos) => Object.fromEntries(Object.entries(efetivos).map(([k, v]) => [k, v.origem]));
 
 // ------------------------------------------------------------------------------- 1. sem APP_DADOS
-test('sem APP_DADOS: os caminhos atuais (dados/, exportacoes/, cache/ e .env do projeto) continuam sendo usados', (t) => {
+test('sem APP_DADOS: os caminhos atuais (dados/, exportacoes/, cache/ e .env do projeto) continuam sendo usados, e as preferências ficam em preferencias/', (t) => {
   assert.equal(path.resolve(RAIZ_DO_PROJETO), raizReal, 'a raiz do projeto é a pasta que contém src/ e package.json');
   const esperado = {
     dados: path.join(raizReal, 'dados'), exportacoes: path.join(raizReal, 'exportacoes'),
-    cache: path.join(raizReal, 'cache'), ambiente: path.join(raizReal, '.env'),
+    cache: path.join(raizReal, 'cache'), preferencias: path.join(raizReal, 'preferencias'), ambiente: path.join(raizReal, '.env'),
   };
   for (const env of [{}, { APP_DADOS: '' }, { APP_DADOS: undefined }]) {
     const efetivos = caminhosEfetivos(env);
     assert.deepEqual(caminhos(efetivos), esperado, JSON.stringify(env));
-    assert.deepEqual(origens(efetivos), { dados: 'padrao', exportacoes: 'padrao', cache: 'padrao', ambiente: 'padrao' });
+    assert.deepEqual(origens(efetivos), { dados: 'padrao', exportacoes: 'padrao', cache: 'padrao', preferencias: 'padrao', ambiente: 'padrao' });
+    assert.equal(pastaDasPreferencias(env), esperado.preferencias);
     assert.equal(pastaDosDados(env), esperado.dados);
     assert.equal(pastaDasExportacoes(env), esperado.exportacoes);
     assert.equal(pastaDoCache(env), esperado.cache);
@@ -67,13 +69,14 @@ test('sem APP_DADOS: os caminhos atuais (dados/, exportacoes/, cache/ e .env do 
 });
 
 // ------------------------------------------------------------------------------- 2. APP_DADOS
-test('APP_DADOS deriva os quatro caminhos: <APP_DADOS>/dados, /exportacoes, /cache e /.env', async (t) => {
+test('APP_DADOS deriva os cinco caminhos: <APP_DADOS>/dados, /exportacoes, /cache, /preferencias e /.env', async (t) => {
   const { app } = await criarBase();
   const efetivos = caminhosEfetivos({ APP_DADOS: app });
   assert.deepEqual(caminhos(efetivos), {
-    dados: path.join(app, 'dados'), exportacoes: path.join(app, 'exportacoes'), cache: path.join(app, 'cache'), ambiente: path.join(app, '.env'),
+    dados: path.join(app, 'dados'), exportacoes: path.join(app, 'exportacoes'), cache: path.join(app, 'cache'),
+    preferencias: path.join(app, 'preferencias'), ambiente: path.join(app, '.env'),
   });
-  assert.deepEqual(origens(efetivos), { dados: 'APP_DADOS', exportacoes: 'APP_DADOS', cache: 'APP_DADOS', ambiente: 'APP_DADOS' });
+  assert.deepEqual(origens(efetivos), { dados: 'APP_DADOS', exportacoes: 'APP_DADOS', cache: 'APP_DADOS', preferencias: 'APP_DADOS', ambiente: 'APP_DADOS' });
   assert.equal(raizDosDadosDoApp({ APP_DADOS: app }), app);
   // Separador no fim, ou ".." no caminho, resultam no mesmo lugar (sem sair da raiz da instalacao).
   assert.deepEqual(caminhos(caminhosEfetivos({ APP_DADOS: app + path.sep })), caminhos(efetivos));
@@ -84,20 +87,20 @@ test('APP_DADOS deriva os quatro caminhos: <APP_DADOS>/dados, /exportacoes, /cac
 });
 
 // ------------------------------------------------------------------------------- 3. explicitas vencem
-test('DADOS_DIR, EXPORT_DIR, CACHE_DIR e ENV_FILE sobrescrevem, cada uma, só o seu caminho derivado de APP_DADOS', async (t) => {
+test('DADOS_DIR, EXPORT_DIR, CACHE_DIR, PREFERENCIAS_DIR e ENV_FILE sobrescrevem, cada uma, só o seu caminho derivado de APP_DADOS', async (t) => {
   const { app, explicitos } = await criarBase();
   const derivados = caminhos(caminhosEfetivos({ APP_DADOS: app }));
-  const chaveDe = { DADOS_DIR: 'dados', EXPORT_DIR: 'exportacoes', CACHE_DIR: 'cache', ENV_FILE: 'ambiente' };
+  const chaveDe = { DADOS_DIR: 'dados', EXPORT_DIR: 'exportacoes', CACHE_DIR: 'cache', PREFERENCIAS_DIR: 'preferencias', ENV_FILE: 'ambiente' };
   for (const [variavel, chave] of Object.entries(chaveDe)) {
     const efetivos = caminhosEfetivos({ APP_DADOS: app, [variavel]: explicitos[variavel] });
     assert.deepEqual(caminhos(efetivos), { ...derivados, [chave]: explicitos[variavel] }, `${variavel} sozinha`);
-    assert.deepEqual(origens(efetivos), { dados: 'APP_DADOS', exportacoes: 'APP_DADOS', cache: 'APP_DADOS', ambiente: 'APP_DADOS', [chave]: variavel });
+    assert.deepEqual(origens(efetivos), { dados: 'APP_DADOS', exportacoes: 'APP_DADOS', cache: 'APP_DADOS', preferencias: 'APP_DADOS', ambiente: 'APP_DADOS', [chave]: variavel });
     mostrar(t, `CENÁRIO 3.${Object.keys(chaveDe).indexOf(variavel) + 1} — APP_DADOS + só ${variavel}`, efetivos);
   }
-  // As quatro juntas.
+  // As cinco juntas.
   const todas = caminhosEfetivos({ APP_DADOS: app, ...explicitos });
-  assert.deepEqual(caminhos(todas), { dados: explicitos.DADOS_DIR, exportacoes: explicitos.EXPORT_DIR, cache: explicitos.CACHE_DIR, ambiente: explicitos.ENV_FILE });
-  mostrar(t, 'CENÁRIO 3.5 — APP_DADOS + as quatro explícitas', todas);
+  assert.deepEqual(caminhos(todas), { dados: explicitos.DADOS_DIR, exportacoes: explicitos.EXPORT_DIR, cache: explicitos.CACHE_DIR, preferencias: explicitos.PREFERENCIAS_DIR, ambiente: explicitos.ENV_FILE });
+  mostrar(t, 'CENÁRIO 3.5 — APP_DADOS + as cinco explícitas', todas);
   // Sem APP_DADOS, a explicita vale e as outras ficam no padrao de sempre.
   const sozinha = caminhosEfetivos({ CACHE_DIR: explicitos.CACHE_DIR });
   assert.deepEqual(caminhos(sozinha), { ...caminhos(caminhosEfetivos({})), cache: explicitos.CACHE_DIR });
@@ -106,7 +109,7 @@ test('DADOS_DIR, EXPORT_DIR, CACHE_DIR e ENV_FILE sobrescrevem, cada uma, só o 
 
 test('variável explícita vazia ou relativa continua sendo ignorada (como sempre), com ou sem APP_DADOS', async () => {
   const { app } = await criarBase();
-  for (const variavel of ['DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'ENV_FILE']) {
+  for (const variavel of ['DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE']) {
     for (const valor of ['', 'relativo/pasta', './aqui', '..\\fora']) {
       const semApp = caminhosEfetivos({ [variavel]: valor });
       assert.deepEqual(caminhos(semApp), caminhos(caminhosEfetivos({})), `${variavel}=${valor} sem APP_DADOS`);
@@ -118,7 +121,7 @@ test('variável explícita vazia ou relativa continua sendo ignorada (como sempr
 
 test('APP_DADOS definida mas relativa é um ERRO de configuração (nunca cai em silêncio na pasta do projeto) e a mensagem é fixa', () => {
   for (const valor of ['relativo/pasta', './aqui', '..\\fora', 'instalacao', ' ']) {
-    for (const funcao of [pastaDosDados, pastaDasExportacoes, pastaDoCache, arquivoDeAmbiente, caminhosEfetivos, raizDosDadosDoApp]) {
+    for (const funcao of [pastaDosDados, pastaDasExportacoes, pastaDoCache, pastaDasPreferencias, arquivoDeAmbiente, caminhosEfetivos, raizDosDadosDoApp]) {
       assert.throws(() => funcao({ APP_DADOS: valor }), (erro) => erro instanceof ErroDeCaminhos && /APP_DADOS precisa ser um caminho absoluto/.test(erro.message) && !erro.message.includes(valor.trim() || 'sem-valor-algum'), `${funcao.name}(${JSON.stringify(valor)})`);
     }
   }
@@ -138,7 +141,7 @@ test('o módulo só calcula caminhos: não usa node:fs e não cria nenhuma pasta
 // ------------------------------------------------------------------------------- 4. integracao com os modulos reais
 async function comAmbiente(valores, corpo) {
   const guardado = {};
-  for (const k of ['APP_DADOS', 'DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'ENV_FILE']) { guardado[k] = process.env[k]; delete process.env[k]; }
+  for (const k of ['APP_DADOS', 'DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE']) { guardado[k] = process.env[k]; delete process.env[k]; }
   Object.assign(process.env, valores);
   try {
     return await corpo();
@@ -278,7 +281,7 @@ test('o servidor usa a pasta de cache central para a lista de localidades; nenhu
   const servidor = semComentarios(await readFile(new URL('../../src/app/server.js', import.meta.url), 'utf8'));
   assert.match(servidor, /const pastaDoCacheDeLocalidades = pastaDoCache\(\);/);
   assert.match(servidor, /obterLocalidades\(\{ pastaDoCache: pastaDoCacheDeLocalidades \}\)/);
-  assert.match(servidor, /import \{ pastaDoCache \} from '\.\/caminhos\.js';/);
+  assert.match(servidor, /import \{ pastaDoCache, pastaDasPreferencias \} from '\.\/caminhos\.js';/);
   assert.doesNotMatch(servidor, /CACHE_DIR|process\.env\.(DADOS_DIR|EXPORT_DIR|ENV_FILE|APP_DADOS)/);
 
   const raizSrc = fileURLToPath(new URL('../../src', import.meta.url));
@@ -288,9 +291,9 @@ test('o servidor usa a pasta de cache central para a lista de localidades; nenhu
     if (arquivo === permitidoSoAqui) continue;
     const codigo = semComentarios(await readFile(arquivo, 'utf8'));
     const nome = path.relative(raizReal, arquivo);
-    assert.doesNotMatch(codigo, /\b(DADOS_DIR|EXPORT_DIR|CACHE_DIR|ENV_FILE|APP_DADOS)\b/, `${nome}: só caminhos.js lê as variáveis de caminho`);
+    assert.doesNotMatch(codigo, /\b(DADOS_DIR|EXPORT_DIR|CACHE_DIR|PREFERENCIAS_DIR|ENV_FILE|APP_DADOS)\b/, `${nome}: só caminhos.js lê as variáveis de caminho`);
     if (arquivo === path.join(raizSrc, 'connectors', 'localidades-ibge', 'index.js')) continue; // conector isolado: tem o proprio padrao e recebe a pasta do servidor
-    assert.doesNotMatch(codigo, /path\.join\(\s*RAIZ[\w_]*\s*,\s*['"](dados|exportacoes|cache|\.env)['"]/, `${nome}: o padrão das pastas fica em caminhos.js`);
+    assert.doesNotMatch(codigo, /path\.join\(\s*RAIZ[\w_]*\s*,\s*['"](dados|exportacoes|cache|preferencias|\.env)['"]/, `${nome}: o padrão das pastas fica em caminhos.js`);
   }
 });
 

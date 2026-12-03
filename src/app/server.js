@@ -5,7 +5,8 @@
  * - Sem dependencias externas (node:http).
  * - Rejeita requisicoes cujo cabecalho Host nao seja 127.0.0.1/localhost na
  *   porta do servidor (protecao contra DNS rebinding).
- * - So GET/HEAD, exceto POST em /api/lotes (criar/cancelar lote), que exige
+ * - So GET/HEAD, exceto POST em /api/lotes (criar/cancelar lote), PUT da
+ *   conferencia manual e da selecao e POST das rotas; todos exigem
  *   Content-Type application/json (impede formularios de outros sites) e, se
  *   houver cabecalho Origin, que seja esta mesma aplicacao.
  *   Arquivos estaticos por lista fixa (sem caminho livre).
@@ -28,7 +29,8 @@ import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, listarExportac
 import { readFileSync } from 'node:fs';
 import { criarArmazenamento } from './manual-armazenamento.js';
 import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
-import { pastaDoCache } from './caminhos.js';
+import { pastaDoCache, pastaDasPreferencias } from './caminhos.js';
+import { criarArmazenamentoDaSelecao, ErroDeSelecao } from './selecao-armazenamento.js';
 import { listarQuarentena } from './quarentena.js';
 import { carregarEnv } from './env.js';
 import { criarContador } from './rotas-contador.js';
@@ -180,6 +182,38 @@ async function tratarRotaManual(req, res, url) {
   }
 }
 
+// ---- Selecao de municipios: um arquivo proprio na pasta de preferencias; guardar nao consulta nenhuma fonte ----
+const armazenamentoDaSelecao = criarArmazenamentoDaSelecao({ pasta: pastaDasPreferencias(), semPrefeitura: SEM_PREFEITURA });
+// 100 municipios com os textos no limite ficam abaixo disto.
+const TAMANHO_MAXIMO_DO_CORPO_DA_SELECAO = 64 * 1024;
+
+/**
+ * Rota /api/selecao. Devolve true se tratou a requisicao.
+ *   GET   selecao guardada, se pode ser gravada e o aviso (arquivo invalido, ilegivel ou de outra versao)
+ *   PUT   { municipios }: grava a lista inteira (JSON, origem local)
+ */
+async function tratarRotaDaSelecao(req, res, url) {
+  if (url.pathname !== '/api/selecao') return false;
+  try {
+    if (req.method === 'PUT') {
+      if (!origemPermitida(req.headers.origin)) return responderJson(res, 403, { erro: 'Origem não permitida.' }), true;
+      const corpo = await lerCorpoJson(req, TAMANHO_MAXIMO_DO_CORPO_DA_SELECAO);
+      if (corpo === null || typeof corpo !== 'object' || Object.keys(corpo).join() !== 'municipios') {
+        return responderJson(res, 400, { erro: 'Envie somente a lista de municípios.' }), true;
+      }
+      responderJson(res, 200, await armazenamentoDaSelecao.salvar(corpo.municipios));
+      return true;
+    }
+    if (req.method !== 'GET') return responderJson(res, 405, { erro: 'Método não permitido.' }), true;
+    responderJson(res, 200, { ...(await armazenamentoDaSelecao.carregar()), semPrefeitura: Object.keys(SEM_PREFEITURA) });
+    return true;
+  } catch (erro) {
+    if (erro instanceof ErroDeSelecao) return responderJson(res, erro.status, { erro: erro.message, codigo: erro.codigo }), true;
+    if (erro instanceof ErroDeLote) return responderJson(res, erro.status, { erro: erro.message }), true;
+    throw erro;
+  }
+}
+
 /**
  * Rotas /api/rotas-google (consulta TEMPORARIA ao Google; nada e guardado). Devolve true se tratou a requisicao.
  *   GET  /estado                 situacao, limites e contador (nunca a chave)
@@ -222,6 +256,7 @@ const servidor = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${HOST}:${PORTA}`);
 
     if (await tratarRotaManual(req, res, url)) return;
+    if (await tratarRotaDaSelecao(req, res, url)) return;
     if (await tratarRotaGoogle(req, res, url)) return;
 
     // POST: criar, cancelar e exportar lotes (com Content-Type JSON e origem local).

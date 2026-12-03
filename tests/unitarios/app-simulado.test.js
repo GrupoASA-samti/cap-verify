@@ -7,16 +7,17 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import http from 'node:http';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readExcelFile from 'read-excel-file/node';
 import { BASE_TEMPORARIA_PADRAO, CODIGOS, adquirirTrava, executarPrototipo } from '../../desktop/ciclo.js';
 import { ambienteDoAppSimulado, iniciarAppSimulado, resumirEventos } from '../../desktop/simulacao/app-simulado.js';
 import { MUNICIPIO_FICTICIO, URL_DA_PLANILHA, URL_DO_CSV, responderSimulado } from '../../desktop/simulacao/fontes-falsas.js';
-import { RAIZ_DO_PROJETO, caminhosProtegidos, ehProtegido, problemasDoAmbiente } from '../../desktop/simulacao/protecao.js';
+import { PASTA_REAL_DO_USUARIO, RAIZ_DO_PROJETO, caminhosProtegidos, ehProtegido, problemasDoAmbiente } from '../../desktop/simulacao/protecao.js';
 
 const SO_WINDOWS = { skip: process.platform !== 'win32' && 'protótipo só para Windows' };
 const RAIZ = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
@@ -80,6 +81,8 @@ test('o isolamento se recusa a iniciar se algo não está isolado (o código seg
     'Google ligado': { GOOGLE_ROTAS_ATIVO: 'sim' },
     'com chave': { GOOGLE_MAPS_ROUTES_API_KEY: 'chave-de-teste' },
     'com DADOS_DIR': { DADOS_DIR: path.join(base, 'x') },
+    'com PREFERENCIAS_DIR': { PREFERENCIAS_DIR: path.join(base, 'x') },
+    'APP_DADOS na pasta real do usuário': { APP_DADOS: PASTA_REAL_DO_USUARIO },
   };
   for (const [nome, extra] of Object.entries(casos)) {
     const env = Object.fromEntries(Object.entries(ambienteIsolado(base, extra)).filter(([, v]) => v !== undefined));
@@ -91,8 +94,14 @@ test('o isolamento se recusa a iniciar se algo não está isolado (o código seg
   }
 });
 
-test('proteção de caminhos (regra pura): dados/, exportacoes/, cache/, backups/ e .env reais; o resto fica livre', () => {
-  assert.deepEqual(caminhosProtegidos(RAIZ).map((p) => path.relative(RAIZ, p)), ['dados', 'exportacoes', 'cache', 'backups']);
+test('proteção de caminhos (regra pura): dados/, exportacoes/, cache/, preferencias/, backups/, .env reais e a pasta real do usuário do pacote; o resto fica livre', () => {
+  assert.deepEqual(caminhosProtegidos(RAIZ).map((p) => path.relative(RAIZ, p)), ['dados', 'exportacoes', 'cache', 'preferencias', 'backups']);
+  assert.equal(PASTA_REAL_DO_USUARIO, path.join(homedir(), 'AppData', 'Local', 'ConsultaPrefeituras'));
+  for (const alvo of ['', 'preferencias', 'preferencias/selecao-municipios.json', 'dados/x.json', '.env']) {
+    assert.equal(ehProtegido(path.join(PASTA_REAL_DO_USUARIO, alvo)), true, `pasta real do usuário: ${alvo}`);
+    assert.equal(ehProtegido(path.join(PASTA_REAL_DO_USUARIO, alvo), []), true, 'vale mesmo sem raiz de projeto');
+  }
+  assert.equal(ehProtegido(path.join(RAIZ, 'preferencias', 'selecao-municipios.json')), true);
   assert.equal(path.resolve(RAIZ_DO_PROJETO), RAIZ);
   for (const protegido of ['dados', 'dados/transferegov-manual.json', 'DADOS/x', 'exportacoes/a.xlsx', 'cache/municipios.json', 'backups/x/y', '.env', '.env.local', 'src/../.env']) {
     assert.equal(ehProtegido(path.join(RAIZ, protegido)), true, protegido);
@@ -215,11 +224,18 @@ const pedir = (url, { metodo = 'GET', corpo, cabecalhos = {} } = {}) => new Prom
 });
 function edgeFalso(aoAbrir) {
   return (executavel, argumentos) => {
+    // Como o Edge de verdade, o falso mantem o arquivo lockfile no perfil enquanto "roda".
+    const perfil = argumentos.find((a) => a.startsWith('--user-data-dir=')).slice('--user-data-dir='.length);
+    mkdirSync(perfil, { recursive: true });
+    writeFileSync(path.join(perfil, 'lockfile'), '');
     const processo = new EventEmitter();
     processo.pid = 4_000_000_000;
-    setImmediate(async () => {
-      try { await aoAbrir(argumentos.find((a) => a.startsWith('--app=')).slice('--app='.length)); } finally { processo.emit('exit', 0); }
-    });
+    setTimeout(async () => {
+      try { await aoAbrir(argumentos.find((a) => a.startsWith('--app=')).slice('--app='.length)); } finally {
+        rmSync(path.join(perfil, 'lockfile'), { force: true });
+        processo.emit('exit', 0);
+      }
+    }, 150);
     return processo;
   };
 }
@@ -234,8 +250,8 @@ test('fluxo completo no app REAL isolado: página, municípios fictícios, consu
     localizar: () => 'C:\\falso\\msedge.exe',
     nomeTrava: trava,
     baseTemporaria: baseDoTeste,
-    listarProcessos: async () => [],
-    encerrar: async () => {},
+    intervaloMs: 50,
+    estabilidadeMs: 150,
     log: (m) => logs.push(m),
     iniciarServidor: async ({ env, appDados, base }) => {
       const servidor = await iniciarAppSimulado({ env, appDados, base });
