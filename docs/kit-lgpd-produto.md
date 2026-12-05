@@ -566,6 +566,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
         não enxerga a tela, e o assistente não viu as janelas. A forma de fechar (X) não é distinguida pelo teste.
       - **Limite:** vale para este computador, com dados fictícios; não prova nada sobre os serviços reais. As conexões do processo do
         Edge não foram medidas.
+    - **Depois da etapa 4: primeiro uso real assistido, com as fontes oficiais** (03/12/2026): **preparado, NÃO EXECUTADO.** Roteiro e
+      ficha em `docs/roteiro-primeiro-uso-real-pacote.md`. Não é a última etapa global.
     - **Antes de distribuir comercialmente** (não impede o pacote de teste): confirmar a licença do `worker-f` na revisão jurídica.
     - **Não executado:** abrir pelo `iniciar.cmd` sem `--verificar` (usaria as fontes reais); Ctrl+C e fechamento do console numa sessão
       real; outro computador, sem Node instalado ou com outro antivírus.
