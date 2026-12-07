@@ -1,7 +1,8 @@
 # Primeiro uso real assistido do pacote portátil: roteiro e ficha
 
-**Situação (03/12/2026): PREPARADO, NÃO EXECUTADO.** Escrito só a partir da leitura do código e da documentação: o aplicativo não foi
-aberto e nenhuma fonte foi consultada. **As consultas reais só acontecem quando você executar este roteiro.**
+**Situação (registro de 07/12/2026): EXECUTADO PELO USUÁRIO, que relatou "TUDO deu certo".** É uma declaração geral: os valores por
+fonte e os itens do Excel **não foram informados** e não foram conferidos pelo assistente (ver a ficha). O roteiro foi preparado em
+03/12/2026 só a partir da leitura do código e da documentação.
 **Esta não é a última etapa global** (ver o fim do documento).
 
 ## 1. Antes de começar
@@ -119,24 +120,33 @@ copie o texto antes.
 
 Preencha com **OK**, **FALHA** ou **NÃO EXECUTADO**. Não escreva nomes de pessoas.
 
-- Data e hora de início: ____________
-- Computador: ( ) o de desenvolvimento ( ) outro
+- Data e hora de início: não informada
+- Computador: (x) o de desenvolvimento ( ) outro
 - Pacote: `ConsultaPrefeituras-portatil-0.1.0-win-x64` (código do projeto no commit `a5168f6`)
+
+**Como ler este registro**
+- **Terminal:** lido pelo assistente no painel Terminal, em comandos executados pelo usuário.
+- **Usuário:** resposta dada pelo usuário para aquele item.
+- **Não detalhado:** coberto apenas pelo relato geral "TUDO deu certo"; sem resposta específica. Não é conferência do item.
+- O assistente não viu as janelas do aplicativo nem a planilha, não leu `.env` nem dados locais e não consultou nenhuma fonte.
 
 ### A. Abertura
 
 | Item | Resultado | Mensagem ou observação |
 |---|---|---|
-| `$env:APP_DADOS` vazio | | |
-| `iniciar.cmd --verificar` | | |
-| `iniciar.cmd` abriu a janela | | |
-| Rotas DESLIGADAS ao abrir | | |
-| Tauá adicionado, seleção com 1 | | |
+| `$env:APP_DADOS` vazio | OK | Terminal: nada impresso |
+| `iniciar.cmd --verificar` | OK | Terminal: "VERIFICADO: Node v24.23.0 (x64) carregou o aplicativo e as bibliotecas." |
+| `iniciar.cmd` abriu a janela | OK | Terminal: "Janela do Edge aberta" |
+| Rotas DESLIGADAS ao abrir | Não detalhado | |
+| Tauá adicionado, seleção com 1 | Não detalhado | |
 
 ### B. Consulta de Tauá
 
 A última coluna é o que o projeto registrou em consultas anteriores. **Não é critério de aprovação:** os dados podem ter mudado de
 período. Registre a diferença.
+
+**Não detalhado:** status, valores, períodos e mensagens não foram informados. As colunas ficam em branco, e os valores da última
+coluna **não** valem como resultado deste teste.
 
 | Fonte e campo | Status | Valor mostrado | Período ou referência | Mensagem de indisponibilidade | Registrado antes |
 |---|---|---|---|---|---|
@@ -157,38 +167,41 @@ Tempo aproximado do lote: ____________
 
 | Item | Resultado | Observação |
 |---|---|---|
-| Mensagem "Arquivo salvo em…" (anote o nome do arquivo) | | |
-| Arquivo encontrado na pasta indicada | | |
-| Abriu no Excel sem aviso de arquivo danificado | | |
-| 7 abas: Resumo, Detalhes, CAUC itens, Transferegov (manual), Transferegov ocorrências, Rotas, Fontes e notas | | |
-| Valores iguais aos da tela; ausentes em célula vazia (não zero) | | |
-| Transferegov como "não conferido" | | |
-| Aba "Rotas" sem distância | | |
+| Mensagem "Arquivo salvo em…" (anote o nome do arquivo) | Não detalhado | |
+| Arquivo encontrado na pasta indicada | Não detalhado | |
+| Abriu no Excel sem aviso de arquivo danificado | Não detalhado | |
+| 7 abas: Resumo, Detalhes, CAUC itens, Transferegov (manual), Transferegov ocorrências, Rotas, Fontes e notas | Não detalhado | |
+| Valores iguais aos da tela; ausentes em célula vazia (não zero) | Não detalhado | |
+| Transferegov como "não conferido" | Não detalhado | |
+| Aba "Rotas" sem distância | Não detalhado | |
 
 ### D. Encerramento e reabertura
 
 | Item | Resultado | Mensagem ou observação |
 |---|---|---|
-| Fechou no X; mensagem de janela fechada | | |
-| `$LASTEXITCODE` igual a 0 | | |
-| Reabriu com duplo clique | | |
-| Tauá continuou selecionado | | |
-| Rotas DESLIGADAS na reabertura | | |
-| Segundo fechamento sem erro; janela preta fechou sozinha | | |
+| Fechou no X; mensagem de janela fechada | OK | Terminal: "Janela fechada: o processo aberto saiu e o perfil temporário deixou de estar em uso." |
+| `$LASTEXITCODE` igual a 0 | OK | Terminal: 0 |
+| Reabriu com duplo clique | Não detalhado | |
+| Tauá continuou selecionado | OK | Usuário: sim |
+| Rotas DESLIGADAS na reabertura | OK | Usuário: sim |
+| Segundo fechamento sem erro; janela preta fechou sozinha | OK | Usuário: a janela preta fechou sozinha |
 
 ### E. Erros, mensagens e diferenças observadas
 
 Passo, o que você fez, mensagem copiada e o que esperava:
 
-1. 
-2. 
-3. 
+1. Terminal: `iniciar.cmd` digitado no PowerShell sem o caminho respondeu que o termo não é reconhecido. Foi o jeito de chamar o
+   comando, não uma falha do aplicativo.
+
+Nenhum outro erro, mensagem ou diferença foi relatado.
 
 ### F. Conclusão
 
-( ) Tudo OK ( ) Concluído com diferenças ( ) Interrompido no passo ____
+(x) Tudo OK ( ) Concluído com diferenças ( ) Interrompido no passo ____
 
-Não executado: ____________
+Marcado pelo relato geral do usuário ("TUDO deu certo"), não por conferência item a item.
+
+Não executado: nada foi relatado como não executado. Os itens "Não detalhado" não têm confirmação específica.
 
 ## 5. Depois deste teste (não é a última etapa global)
 

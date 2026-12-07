@@ -239,8 +239,9 @@ PowerShell nem consulta de processos** (processo aberto saiu **e** `lockfile` do
 com a janela fechada no X pelo usuário (saída colada por ele). **Seleção entre aberturas (03/12/2026, abaixo), verificada pelo usuário
 com duas janelas reais** (`testar-pacote.js --janela-selecao`): 42 de 42 na saída colada por ele, e ele informa que o município
 fictício apareceu em "Municípios selecionados" na 2ª janela (o assistente não viu as janelas). Só dados fictícios e fontes simuladas.
-**Continua não executado:** abrir pelo `iniciar.cmd` sem `--verificar` (fontes reais), Ctrl+C e fechamento do console numa sessão real,
-outro computador ou antivírus. **`worker-f` 0.1.20** não traz o texto da licença: o pacote de teste leva em `licencas/` o texto MIT do ramo `main`
+**Primeiro uso real do pacote, com as fontes oficiais (registrado em 07/12/2026):** executado pelo usuário, que relatou "TUDO deu
+certo"; é declaração geral, sem valores por fonte nem itens do Excel informados (`docs/roteiro-primeiro-uso-real-pacote.md`).
+**Continua não executado:** Ctrl+C e fechamento do console numa sessão real, outro computador ou antivírus. **`worker-f` 0.1.20** não traz o texto da licença: o pacote de teste leva em `licencas/` o texto MIT do ramo `main`
 do repositório oficial (posterior à versão) e uma nota de proveniência (`desktop/portatil/licencas/`); **não é parecer jurídico** e
 **confirmar a licença antes de distribuir comercialmente**.
 Detalhes em `docs/kit-lgpd-produto.md` (Fase 8).
