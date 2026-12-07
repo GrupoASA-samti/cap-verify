@@ -603,7 +603,37 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
         instalação, atualização, `iniciar.cmd --verificar` e dados falsos intactos.
       - **Versão 0.2.0** coerente em `package.json`, `package-lock.json`, manifesto, `app/package.json`, pasta e `LEIA-ME`.
       - A falha de validação e o retorno à versão anterior foram exercitados só com falhas **simuladas**.
-    - **Não executado: os testes com rede** (`tests/rede/`, `npm.cmd run test:rede`).
+    - **Testes com rede (07/12/2026): duas execuções autorizadas; cada um dos 31 testes passou em uma delas** (não houve uma
+      execução única da suíte inteira). Valem para o código-fonte, não para o pacote nem para a cópia instalada.
+    - **Primeira execução: incompleta, com 1 falha.**
+      - **Como:** código-fonte do commit `bc045ff` (não a cópia instalada nem o pacote), Node 24.21.0, os arquivos de `tests/rede/`
+        um a um para parar na primeira falha. `ENV_FILE` inexistente, `GOOGLE_ROTAS_ATIVO=nao`, sem chave no ambiente; dados,
+        exportações, cache e preferências em pastas temporárias. Uma guarda temporária, fora do projeto, recusava outros destinos
+        e o acesso ao `.env` e aos dados reais.
+      - **Resultado: 25 passaram e 1 falhou, de 26 executados.** `exportar` 2/2, `localidades-ibge` 1/1, `lote-pequeno` 2/2,
+        `manual-servidor` 8/8, `rotas-google-servidor` 12/13. **Não executados** por causa da parada: `transferencias-correntes`
+        (3) e `um-municipio` (1).
+      - **Destinos reais** (82 requisições registradas pela guarda): `servicodados.ibge.gov.br` (41),
+        `apidatalake.tesouro.gov.br` (32), `www.tesourotransparente.gov.br` (8) e `geoftp.ibge.gov.br` (1). A guarda não recusou
+        nada; ela observa só o `fetch` e as funções comuns de arquivo do Node.
+      - **Google:** só o "Google falso", com chave falsa; o teste de rotas liga o recurso internamente contra ele. Nenhuma
+        requisição ao Google chegou à guarda.
+      - **Falha:** teste "o recurso NAO guarda o resultado em lugar nenhum: nem em dados/, cache/, exportacoes/ nem na saida do
+        servidor" (`tests/rede/rotas-google-servidor.test.js:229`): `municipios.json nao pode ter dado do Google`.
+      - **Causa (análise sem repetir o teste):** o mesmo padrão, aplicado a outra cópia da lista do IBGE gravada na mesma
+        execução, casa uma única vez: `330480` dentro do código IBGE `3304805` (São Fidélis-RJ); `330480` é a distância falsa,
+        em metros. A lista passou a ser gravada no `CACHE_DIR` do teste no commit `7b1f35c` (02/12/2026). Indica **falso positivo
+        do teste**, não dado do Google guardado nesse arquivo. Como o teste parou ali, os arquivos restantes e as conferências
+        finais (só o contador em `dados/`; saída do servidor sem município nem valor) **não foram verificados** nesta execução.
+    - **Correção do teste (07/12/2026).** Só o arquivo de teste mudou: os arquivos JSON passam a ser examinados campo a campo
+      (nomes, números e textos), e em texto a distância só conta como número inteiro em si, não como parte de outro (como
+      `3304805`); a conferência da saída do servidor segue a mesma regra. Há um teste novo do próprio detector (o arquivo passa
+      de 13 para 14 testes; a suíte com rede, de 30 para 31).
+    - **Segunda execução, depois da correção: 18 de 18, nenhuma falha, nenhum pulado.** `rotas-google-servidor` 14/14 (inclui o
+      teste que falhou, agora até o fim, e o do detector), `transferencias-correntes` 3/3 e `um-municipio` 1/1. Mesmas condições
+      de isolamento; a guarda ganhou a recusa de resolver nomes do Google, e o bloqueio foi conferido antes, sem rede, com pastas
+      falsas. **Destinos reais** (66 requisições): `servicodados.ibge.gov.br` (58), `apidatalake.tesouro.gov.br` (4) e
+      `www.tesourotransparente.gov.br` (4). Nenhum bloqueio registrado; o Google foi só o falso.
     - **Instalação real neste computador (registrada em 07/12/2026), feita e relatada pelo usuário.** O assistente não instalou,
       não abriu o aplicativo e não viu as janelas.
       - **Instalação limpa** (não havia instalação anterior): OK. No texto da janela do `instalar.cmd`, colado pelo usuário:
@@ -618,8 +648,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       - desinstalação feita à mão;
       - atualização real por cima de uma instalação existente (só em pastas temporárias);
       - validação de bloqueio por antivírus (ou política que bloqueie programas em `AppData`);
-      - validação de falha real durante a troca de pastas (processo morto, queda de energia);
-      - testes com rede.
+      - validação de falha real durante a troca de pastas (processo morto, queda de energia).
     - **Limites:** o manifesto não é assinado (detecta cópia incompleta, não adulteração); se o processo morrer entre as duas
       trocas de nome, `atual` fica ausente e a anterior continua guardada, e instalar de novo resolve (conclusão da leitura do
       código, não testada); as versões anteriores se acumulam até serem apagadas à mão.

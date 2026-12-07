@@ -19,6 +19,38 @@ const PRELOAD = pathToFileURL(path.join(RAIZ, 'tests', 'rede', 'suporte', 'prelo
 const CHAVE_FALSA = 'CHAVE-FALSA-DE-TESTE-ABCDEF1234567890';
 const json = { 'Content-Type': 'application/json' };
 
+// A distancia que o "Google falso" devolve, nas formas em que poderia ser guardada.
+const DISTANCIA_FALSA_EM_METROS = 330_480;
+const VALORES_DA_DISTANCIA = [
+  DISTANCIA_FALSA_EM_METROS, // metros
+  DISTANCIA_FALSA_EM_METROS / 1000, // km
+  Math.round(DISTANCIA_FALSA_EM_METROS / 100) / 10, // km com uma casa, como a tela mostra
+];
+// Em texto, so vale como numero INTEIRO em si: digitos antes ou depois significam outro numero (ex.: codigo IBGE 3304805).
+const DISTANCIA_EM_TEXTO = /(?<!\d)330(?:[.,]?480|[.,]48|[.,]5)(?!\d)/;
+const MARCAS_DO_GOOGLE = /distanciaKm|distanceMeters|Google|X-Goog|Routes API/i;
+const HASH_SHA256 = /^[0-9a-f]{64}$/i; // o hash do contador pode conter qualquer sequencia de digitos
+
+/** Procura a distancia ou marcas do Google como DADO (nomes de campo, numeros e textos). Devolve onde achou. */
+function dadosDoGoogleEm(valor, onde = '$') {
+  if (typeof valor === 'number') return VALORES_DA_DISTANCIA.includes(valor) ? [onde] : [];
+  if (typeof valor === 'string') {
+    const temDistancia = !HASH_SHA256.test(valor) && DISTANCIA_EM_TEXTO.test(valor);
+    return temDistancia || MARCAS_DO_GOOGLE.test(valor) ? [onde] : [];
+  }
+  if (valor === null || typeof valor !== 'object') return [];
+  return Object.entries(valor).flatMap(([campo, v]) => [
+    ...(MARCAS_DO_GOOGLE.test(campo) ? [`${onde}.${campo} (nome do campo)`] : []),
+    ...dadosDoGoogleEm(v, `${onde}.${campo}`),
+  ]);
+}
+/** Arquivo JSON e examinado campo a campo; o que nao for JSON, como um texto unico. */
+function dadosDoGoogleNoArquivo(conteudo) {
+  let dados;
+  try { dados = JSON.parse(conteudo); } catch { return dadosDoGoogleEm(conteudo); }
+  return dadosDoGoogleEm(dados);
+}
+
 const limpezas = [];
 afterEach(async () => { for (const f of limpezas.splice(0).reverse()) await f(); });
 
@@ -37,7 +69,7 @@ async function ambiente() {
     envInexistente: path.join(raiz, 'nao-existe', '.env'),
   };
   await writeFile(a.zip, montarZipDeLocalidadesCompleto());
-  await writeFile(a.controle, JSON.stringify({ http: 200, corpo: { routes: [{ distanceMeters: 330_480 }] } }));
+  await writeFile(a.controle, JSON.stringify({ http: 200, corpo: { routes: [{ distanceMeters: DISTANCIA_FALSA_EM_METROS }] } }));
   await writeFile(a.log, '');
   return a;
 }
@@ -216,6 +248,14 @@ test('a chave pode vir do .env (ENV_FILE), e nada a expoe: nem o estado, nem os 
   assert.equal(s.saida.texto.includes(CHAVE_FALSA), false, 'a chave nunca aparece na saida do servidor');
 });
 
+test('o detector acha a distancia como DADO e nao a confunde com parte de um codigo IBGE', () => {
+  const comDado = [{ x: 330_480 }, { x: 330.48 }, { x: [330.5] }, { x: '330,5 km' }, { x: '330.480 m' }, { distanciaKm: null }];
+  for (const exemplo of comDado) assert.notDeepEqual(dadosDoGoogleEm(exemplo), [], JSON.stringify(exemplo));
+  const semDado = [{ codigoIbge: '3304805', nome: 'São Fidélis' }, { codigo: 3304805 }, { x: '13304800' }, { x: 3304.8 }];
+  for (const exemplo of semDado) assert.deepEqual(dadosDoGoogleEm(exemplo), [], JSON.stringify(exemplo));
+  assert.deepEqual(dadosDoGoogleNoArquivo('isto nao e JSON: 330480 m'), ['$']);
+});
+
 test('o recurso NAO guarda o resultado em lugar nenhum: nem em dados/, cache/, exportacoes/ nem na saida do servidor', async () => {
   const a = await ambiente();
   inicializarContador(a);
@@ -225,14 +265,16 @@ test('o recurso NAO guarda o resultado em lugar nenhum: nem em dados/, cache/, e
   const arquivos = [...(await todosOsArquivos(a.dados)), ...(await todosOsArquivos(a.cache)), ...(await todosOsArquivos(a.exportacoes))];
   assert.ok(arquivos.length > 0);
   for (const arquivo of arquivos) {
-    const conteudo = await readFile(arquivo, 'latin1');
-    assert.doesNotMatch(conteudo, /distanciaKm|distanceMeters|330[.,]5|330480|Google|X-Goog|Routes API/i, `${path.basename(arquivo)} nao pode ter dado do Google`);
+    const conteudo = await readFile(arquivo, 'utf8');
+    assert.deepEqual(dadosDoGoogleNoArquivo(conteudo), [], `${path.basename(arquivo)} nao pode ter dado do Google`);
     assert.equal(conteudo.includes(CHAVE_FALSA), false, path.basename(arquivo));
   }
   // Em dados/ so existem o contador e as suas copias; nada de municipio ou valor.
   const emDados = (await todosOsArquivos(a.dados)).map((x) => path.relative(a.dados, x).replaceAll('\\', '/'));
   assert.ok(emDados.every((n) => n === NOME_DO_ARQUIVO || n.startsWith('rotas-google-contador-copias/')), emDados.join(', '));
-  assert.doesNotMatch(s.saida.texto, /330|distancia|Tauá|2313302|Sobral|2312908|Fortaleza/i, 'a saida do servidor nao tem municipio nem valor');
+  assert.doesNotMatch(s.saida.texto, /distancia|Tauá|2313302|Sobral|2312908|Fortaleza/i, 'a saida do servidor nao tem municipio nem valor');
+  assert.doesNotMatch(s.saida.texto, DISTANCIA_EM_TEXTO, 'a saida do servidor nao tem a distancia');
+  assert.doesNotMatch(s.saida.texto, /(?<!\d)330(?!\d)/, 'a saida do servidor nao tem a distancia em km inteiros');
 });
 
 test('capital: "nao se aplica", sem contar e sem chamar o Google; Brasilia e Noronha, 400', async () => {
