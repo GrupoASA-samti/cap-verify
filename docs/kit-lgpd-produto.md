@@ -406,8 +406,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
      backups nem chave) — **CONCLUÍDA em 03/12/2026** (implementada em 02/12/2026; verificação final e o que não foi executado estão no
      fim dos detalhes abaixo).
   5. Instalador por usuário (script no repositório; desinstalar não apaga dados) — **etapa 5a implementada em 07/12/2026, para uso
-     interno, NÃO CONCLUÍDA** (`instalar.cmd` no pacote; detalhes abaixo). Não há instalador `.exe`/`.msi`; nunca foi instalado de
-     verdade.
+     interno, NÃO CONCLUÍDA** (`instalar.cmd` no pacote; detalhes abaixo). Não há instalador `.exe`/`.msi`; instalado de verdade só
+     neste computador, pelo usuário.
   6. Assistente da primeira execução (chave da empresa digitada pelo cliente, contador inicial, recurso desligado) — **não implementada**.
   7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **não implementada**.
   8. Atualização manual com versão visível e assinatura do instalador — **não implementada**.
@@ -582,7 +582,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       gravada numa abertura e lida na seguinte em outra porta, e nada dentro do pacote. O teste com janela real deste pacote veio
       depois, feito pelo usuário (ver "Conclusão"). Suíte unitária: **516 de 516**.
 
-  - **Etapa 5a — instalação por usuário para uso interno (07/12/2026): IMPLEMENTADA, NÃO CONCLUÍDA** (faltam os testes reais
+  - **Etapa 5a — instalação por usuário para uso interno (07/12/2026): IMPLEMENTADA, NÃO CONCLUÍDA** (há testes pendentes,
     abaixo). Opções aprovadas pelo usuário: programa por usuário, dados e
     exportações onde já estavam, atualização manual, sem assinatura e sem ferramenta de instalador.
     - **O que faz** (`desktop/portatil/instalacao.js`, chamado por `instalar.cmd` com o Node do pacote; sem administrador, PowerShell,
@@ -604,13 +604,22 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       - **Versão 0.2.0** coerente em `package.json`, `package-lock.json`, manifesto, `app/package.json`, pasta e `LEIA-ME`.
       - A falha de validação e o retorno à versão anterior foram exercitados só com falhas **simuladas**.
     - **Não executado: os testes com rede** (`tests/rede/`, `npm.cmd run test:rede`).
-    - **Pendente, e por isso a etapa 5a NÃO está concluída:**
-      - instalação real neste computador;
+    - **Instalação real neste computador (registrada em 07/12/2026), feita e relatada pelo usuário.** O assistente não instalou,
+      não abriu o aplicativo e não viu as janelas.
+      - **Instalação limpa** (não havia instalação anterior): OK. No texto da janela do `instalar.cmd`, colado pelo usuário:
+        "Instalado: versão 0.2.0.", em `Programs\ConsultaPrefeituras\atual`.
+      - **Atalho criado à mão:** OK.
+      - **Abertura da versão 0.2.0 pelo atalho:** OK.
+      - **Seleção de municípios mantida:** OK.
+      - **Rotas desligadas:** OK.
+      - **Janela preta fechada junto com o aplicativo:** OK (o usuário primeiro respondeu "não" e depois esclareceu).
+    - **Pendente, não testado, e por isso a etapa 5a NÃO está concluída:**
       - teste em outro computador;
-      - atalho e desinstalação feitos à mão;
-      - janela real do Edge com a versão 0.2.0;
+      - desinstalação feita à mão;
+      - atualização real por cima de uma instalação existente (só em pastas temporárias);
       - validação de bloqueio por antivírus (ou política que bloqueie programas em `AppData`);
-      - validação de falha real durante a troca de pastas (processo morto, queda de energia).
+      - validação de falha real durante a troca de pastas (processo morto, queda de energia);
+      - testes com rede.
     - **Limites:** o manifesto não é assinado (detecta cópia incompleta, não adulteração); se o processo morrer entre as duas
       trocas de nome, `atual` fica ausente e a anterior continua guardada, e instalar de novo resolve (conclusão da leitura do
       código, não testada); as versões anteriores se acumulam até serem apagadas à mão.

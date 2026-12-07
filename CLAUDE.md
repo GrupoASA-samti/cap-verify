@@ -251,9 +251,12 @@ aplicativo, guarda a versão anterior e a restaura se falhar. **Nunca lê, copia
 (dados e exportações). Sem PowerShell, administrador, `.exe`/`.msi`, assinatura ou atualização automática; atalho e desinstalação
 manuais. Versão do projeto **0.2.0**; cada entrega instalável precisa de número novo. Em 07/12/2026: **`npm.cmd test` 528 de 528**,
 `testar-pacote.js` 31 de 31 (Edge falso, fontes simuladas, `LOCALAPPDATA` falso) e `instalar.cmd` só em pastas temporárias; **testes
-com rede não executados**. **Faltam, antes de concluir a etapa:** instalação real neste computador, teste em outro computador,
-atalho e desinstalação à mão, janela real do Edge com a 0.2.0 e validação de bloqueio por antivírus e de falha real durante a troca.
-A instalação real só quando o usuário pedir.
+com rede não executados**. **Instalação real neste computador, feita e relatada pelo usuário (registrada em 07/12/2026):**
+instalação limpa, atalho criado à mão, abertura da versão 0.2.0 pelo atalho, seleção mantida, rotas desligadas e janela preta
+fechada junto com o aplicativo (o assistente não viu as janelas). **Pendente e não testado, antes de concluir a etapa:** outro
+computador, desinstalação à mão, atualização real por cima de uma instalação existente (só em pastas temporárias), validação de
+bloqueio por antivírus e de falha real durante a troca, e os testes com rede. O assistente não instala, desinstala nem abre o
+aplicativo sem pedido do usuário.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;
