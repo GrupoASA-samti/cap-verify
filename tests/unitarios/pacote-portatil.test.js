@@ -87,7 +87,8 @@ test('o pacote leva só o necessário para produção, passa na verificação e 
   assert.deepEqual((await conferirPacote(r.destino, { dependencias })).problemas, []);
   assert.deepEqual((await readdir(path.join(r.destino, 'app', 'node_modules'))).sort(), [...dependencias].sort());
   assert.deepEqual(arquivos.filter((a) => a.startsWith('app/desktop/')), [
-    'app/desktop/ciclo.js', 'app/desktop/portatil/corda-de-vida.js', 'app/desktop/portatil/iniciar.js', 'app/desktop/portatil/lancar.js',
+    'app/desktop/ciclo.js', 'app/desktop/portatil/corda-de-vida.js', 'app/desktop/portatil/iniciar.js',
+    'app/desktop/portatil/instalacao.js', 'app/desktop/portatil/instalar.js', 'app/desktop/portatil/lancar.js',
   ]);
   assert.ok(!arquivos.some((a) => /(^|\/)(tests|docs|exemplos|simulacao)\/|\.env|\.xlsx$|CLAUDE\.md|servidor-teste/.test(a.replace(/^app\/node_modules\/.*/, ''))));
   assert.deepEqual(r.semArquivoDeLicenca, ['worker-f']);
@@ -285,7 +286,7 @@ test('corda de vida: o processo se encerra quando o pipe de entrada fecha', { ..
 
 // ------------------------------------------------------------------------------------------ estatico
 test('o código que vai no pacote não usa a simulação, não tem dependências nem endereço fora de 127.0.0.1', async () => {
-  for (const arquivo of ['lancar.js', 'iniciar.js', 'corda-de-vida.js']) {
+  for (const arquivo of ['lancar.js', 'iniciar.js', 'corda-de-vida.js', 'instalacao.js', 'instalar.js']) {
     const fonte = (await readFile(path.join(RAIZ, 'desktop', 'portatil', arquivo), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     for (const [, origem] of fonte.matchAll(/(?:from |import\()'([^']+)'/g)) {
       assert.ok(/^(node:|\.\.?\/)|^(read|write)-excel-file\/node$/.test(origem), `${arquivo}: import ${origem}`);

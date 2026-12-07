@@ -22,6 +22,8 @@ import { raizDosDadosDoApp } from '../../src/app/caminhos.js';
 export const RAIZ_DO_APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const NOME_DA_PASTA_DE_DADOS = 'ConsultaPrefeituras';
 export const PREFIXO_DA_TRAVA = 'consulta-prefeituras';
+/** A trava de instancia unica do aplicativo. O instalador usa a MESMA para recusar instalar com o aplicativo aberto. */
+export const nomeDaTravaDoAplicativo = () => nomeDaTravaPadrao(undefined, PREFIXO_DA_TRAVA);
 
 export const MENSAGEM_SEM_EDGE_NO_PACOTE =
   'O Microsoft Edge (msedge.exe) não foi encontrado neste computador. O aplicativo usa uma janela do Edge: instale o Edge e abra de novo. ' +
@@ -110,7 +112,7 @@ export async function iniciarServidorDoPacote({
  */
 export async function executarPortatil({
   env = process.env, raizDoPacote = path.dirname(RAIZ_DO_APP), iniciarServidor = ({ env: ambiente }) => iniciarServidorDoPacote({ env: ambiente }),
-  nomeTrava = nomeDaTravaPadrao(undefined, PREFIXO_DA_TRAVA), log = () => {}, ...opcoes
+  nomeTrava = nomeDaTravaDoAplicativo(), log = () => {}, ...opcoes
 } = {}) {
   let appDados;
   try {

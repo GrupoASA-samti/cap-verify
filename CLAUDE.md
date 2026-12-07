@@ -215,7 +215,7 @@ atribuição "Google Maps" ficam nos dois modos. Detalhes, áreas fora da altern
 resolve num só lugar `dados/`, `exportacoes/`, `cache/`, `preferencias/` (desde 03/12/2026) e o `.env`. Para cada um: variável explícita absoluta (`DADOS_DIR`, `EXPORT_DIR`,
 `CACHE_DIR`, `PREFERENCIAS_DIR`, `ENV_FILE`) > `APP_DADOS` (raiz opcional: `<APP_DADOS>/dados`, `/exportacoes`, `/cache`, `/preferencias`, `/.env`) > padrão de sempre na pasta do
 projeto. **Sem `APP_DADOS` nada muda.** `APP_DADOS` relativa é erro de configuração. O cache da lista de municípios também usa a pasta
-configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). Instalador e etapas 5 a 8 **não existem** (a 4 foi **concluída** em 03/12/2026, ver abaixo):
+configurada. O módulo só calcula caminhos (não cria, migra, copia nem apaga nada). As etapas 6 a 8 **não existem** (a 4 foi **concluída** em 03/12/2026; a **5a** foi implementada em 07/12/2026 e **não está concluída**, ver abaixo):
 plano e decisões pendentes em `docs/kit-lgpd-produto.md` (Fase 8). Testes em `tests/unitarios/caminhos.test.js` (12).
 **Protótipo do ciclo de vida (etapa 2 do plano, 02/12/2026), em `desktop/` e fora de `src/`:** janela dedicada do Edge + servidor de **teste**
 com página falsa; **não** inicia o app real nem lê `.env`, `dados/` ou `exportacoes/`. Trava de instância única, temporários em `desktop/.tmp/`,
@@ -245,6 +245,15 @@ certo"; é declaração geral, sem valores por fonte nem itens do Excel informad
 do repositório oficial (posterior à versão) e uma nota de proveniência (`desktop/portatil/licencas/`); **não é parecer jurídico** e
 **confirmar a licença antes de distribuir comercialmente**.
 Detalhes em `docs/kit-lgpd-produto.md` (Fase 8).
+**Etapa 5a (07/12/2026): instalação por usuário, uso interno. IMPLEMENTADA, NÃO CONCLUÍDA.** `instalar.cmd` do pacote copia o programa para
+`%LOCALAPPDATA%\Programs\ConsultaPrefeituras\atual` (`desktop/portatil/instalacao.js`): confere pelo manifesto, usa a mesma trava do
+aplicativo, guarda a versão anterior e a restaura se falhar. **Nunca lê, copia, altera nem apaga `%LOCALAPPDATA%\ConsultaPrefeituras`**
+(dados e exportações). Sem PowerShell, administrador, `.exe`/`.msi`, assinatura ou atualização automática; atalho e desinstalação
+manuais. Versão do projeto **0.2.0**; cada entrega instalável precisa de número novo. Em 07/12/2026: **`npm.cmd test` 528 de 528**,
+`testar-pacote.js` 31 de 31 (Edge falso, fontes simuladas, `LOCALAPPDATA` falso) e `instalar.cmd` só em pastas temporárias; **testes
+com rede não executados**. **Faltam, antes de concluir a etapa:** instalação real neste computador, teste em outro computador,
+atalho e desinstalação à mão, janela real do Edge com a 0.2.0 e validação de bloqueio por antivírus e de falha real durante a troca.
+A instalação real só quando o usuário pedir.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;

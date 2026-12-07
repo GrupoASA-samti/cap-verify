@@ -13,6 +13,7 @@ export const OBRIGATORIOS = Object.freeze([
   'iniciar.cmd', 'LEIA-ME.txt', 'manifesto.json', 'runtime/node.exe', 'licencas/LICENSE-node.txt', 'licencas/DEPENDENCIAS.txt',
   'app/package.json', 'app/src/app/server.js', 'app/src/app/public/index.html', 'app/desktop/ciclo.js',
   'app/desktop/portatil/lancar.js', 'app/desktop/portatil/iniciar.js', 'app/desktop/portatil/corda-de-vida.js',
+  'instalar.cmd', 'app/desktop/portatil/instalacao.js', 'app/desktop/portatil/instalar.js',
 ]);
 
 // Bibliotecas que nao trazem o texto da licenca: o texto obtido a parte e a nota de proveniencia (em desktop/portatil/licencas/)
@@ -33,13 +34,13 @@ const CHAVE_ATRIBUIDA = /GOOGLE_MAPS_ROUTES_API_KEY[ \t]*=[ \t]*["']?[A-Za-z0-9_
 const escapar = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function permitido(caminho, dependencias) {
-  return /^(iniciar\.cmd|LEIA-ME\.txt|manifesto\.json)$/.test(caminho)
+  return /^(iniciar\.cmd|instalar\.cmd|LEIA-ME\.txt|manifesto\.json)$/.test(caminho)
     || caminho === 'runtime/node.exe'
     || /^licencas\/(LICENSE-node|DEPENDENCIAS)\.txt$/.test(caminho)
     || LICENCAS_SUPLEMENTARES.some((l) => dependencias.includes(l.nome) && (caminho === `licencas/${l.texto}` || caminho === `licencas/${l.nota}`))
     || caminho === 'app/package.json'
     || /^app\/src\/.+\.(js|html|css)$/.test(caminho)
-    || /^app\/desktop\/(ciclo|portatil\/(lancar|iniciar|corda-de-vida))\.js$/.test(caminho)
+    || /^app\/desktop\/(ciclo|portatil\/(lancar|iniciar|corda-de-vida|instalacao|instalar))\.js$/.test(caminho)
     || dependencias.some((nome) => new RegExp(`^app/node_modules/${escapar(nome)}/`).test(caminho));
 }
 

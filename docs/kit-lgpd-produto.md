@@ -405,7 +405,9 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
   4. Pacote portátil (`node.exe` embutido, `node_modules` de produção, teste de pacote sem `.env`, `dados/`, `exportacoes/`, `cache/`,
      backups nem chave) — **CONCLUÍDA em 03/12/2026** (implementada em 02/12/2026; verificação final e o que não foi executado estão no
      fim dos detalhes abaixo).
-  5. Instalador por usuário (script no repositório; desinstalar não apaga dados) — **não implementada**.
+  5. Instalador por usuário (script no repositório; desinstalar não apaga dados) — **etapa 5a implementada em 07/12/2026, para uso
+     interno, NÃO CONCLUÍDA** (`instalar.cmd` no pacote; detalhes abaixo). Não há instalador `.exe`/`.msi`; nunca foi instalado de
+     verdade.
   6. Assistente da primeira execução (chave da empresa digitada pelo cliente, contador inicial, recurso desligado) — **não implementada**.
   7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **não implementada**.
   8. Atualização manual com versão visível e assinatura do instalador — **não implementada**.
@@ -579,6 +581,41 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - **Pacote regerado com a seleção salva** (03/12/2026; 973 arquivos): teste com Edge **falso** **31 de 31**, incluindo a seleção
       gravada numa abertura e lida na seguinte em outra porta, e nada dentro do pacote. O teste com janela real deste pacote veio
       depois, feito pelo usuário (ver "Conclusão"). Suíte unitária: **516 de 516**.
+
+  - **Etapa 5a — instalação por usuário para uso interno (07/12/2026): IMPLEMENTADA, NÃO CONCLUÍDA** (faltam os testes reais
+    abaixo). Opções aprovadas pelo usuário: programa por usuário, dados e
+    exportações onde já estavam, atualização manual, sem assinatura e sem ferramenta de instalador.
+    - **O que faz** (`desktop/portatil/instalacao.js`, chamado por `instalar.cmd` com o Node do pacote; sem administrador, PowerShell,
+      outros processos, rede ou dependências): confere o manifesto → pega a **mesma trava do aplicativo** (recusa se estiver aberto) →
+      copia **só o que o manifesto lista** para uma pasta temporária ao lado do destino → confere a cópia → renomeia a versão instalada
+      para `anterior-<versão>-<data em UTC>` → coloca a nova em `%LOCALAPPDATA%\Programs\ConsultaPrefeituras\atual` → confere de novo.
+      Falha depois de mover a anterior: ela volta. Se nem isso for possível, a mensagem diz onde ela está.
+    - **Dados:** `%LOCALAPPDATA%\ConsultaPrefeituras` não é lida, copiada, alterada nem apagada. Pastas de dados misturadas ao programa
+      ou ao pacote, e junção no lugar da pasta do programa, são recusadas.
+    - **Atalho e desinstalação são manuais** (`LEIA-ME.txt`): apagar só a pasta do programa e o atalho; os dados permanecem.
+    - **Versão do projeto: 0.2.0.** Cada entrega instalável precisa de um número novo.
+    - **Testes executados (07/12/2026), sem fontes reais:**
+      - **`npm.cmd test`: 528 de 528, nenhum pulado** (os 516 de antes mais os 12 de `tests/unitarios/instalador.test.js`). Inclui
+        `app-simulado.test.js` e o teste que sobe o servidor do pacote, com o servidor isolado e fontes simuladas.
+      - **`testar-pacote.js`: 31 de 31**, com um pacote 0.2.0 gerado para o teste (e apagado depois), Edge **falso**, fontes
+        simuladas e `LOCALAPPDATA` falso. Por isso a verificação dele sobre a pasta real do usuário valeu só para a pasta falsa.
+      - **`instalar.cmd`** de um pacote 0.2.0 em pasta temporária, com `LOCALAPPDATA` falso: recusa com a trava ocupada,
+        instalação, atualização, `iniciar.cmd --verificar` e dados falsos intactos.
+      - **Versão 0.2.0** coerente em `package.json`, `package-lock.json`, manifesto, `app/package.json`, pasta e `LEIA-ME`.
+      - A falha de validação e o retorno à versão anterior foram exercitados só com falhas **simuladas**.
+    - **Não executado: os testes com rede** (`tests/rede/`, `npm.cmd run test:rede`).
+    - **Pendente, e por isso a etapa 5a NÃO está concluída:**
+      - instalação real neste computador;
+      - teste em outro computador;
+      - atalho e desinstalação feitos à mão;
+      - janela real do Edge com a versão 0.2.0;
+      - validação de bloqueio por antivírus (ou política que bloqueie programas em `AppData`);
+      - validação de falha real durante a troca de pastas (processo morto, queda de energia).
+    - **Limites:** o manifesto não é assinado (detecta cópia incompleta, não adulteração); se o processo morrer entre as duas
+      trocas de nome, `atual` fica ausente e a anterior continua guardada, e instalar de novo resolve (conclusão da leitura do
+      código, não testada); as versões anteriores se acumulam até serem apagadas à mão.
+    - **Continua pendente:** etapas 6 a 8; confirmação jurídica da licença do `worker-f` antes de distribuição comercial. **Não é a
+      última etapa global.**
 
 #### Fase 9 — Configuração por cliente (M)
 - **O quê:** tirar do código os valores que são nossos (limite de 300/mês, cotas exibidas de 100/100, intervalo entre consultas) e

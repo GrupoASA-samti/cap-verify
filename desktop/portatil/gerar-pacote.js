@@ -1,5 +1,5 @@
 /**
- * Monta o PACOTE PORTATIL para Windows x64 (nao vai dentro do pacote). Sem instalador, sem rede e sem npm:
+ * Monta o PACOTE PORTATIL para Windows x64 (nao vai dentro do pacote). Sem rede e sem npm; leva o instalar.cmd (etapa 5a):
  *
  *   1. le o zip oficial do Node JA BAIXADO e o SHASUMS256.txt da mesma versao, em dist-portatil/downloads/;
  *   2. confere o SHA-256 (contra o SHASUMS256.txt e contra o valor fixado aqui) ANTES de extrair qualquer coisa;
@@ -27,7 +27,10 @@ export const NODE_EMBUTIDO = Object.freeze({
   sha256: '7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772',
 });
 
-const CODIGO_DE_PRODUCAO = ['desktop/ciclo.js', 'desktop/portatil/lancar.js', 'desktop/portatil/iniciar.js', 'desktop/portatil/corda-de-vida.js'];
+const CODIGO_DE_PRODUCAO = [
+  'desktop/ciclo.js', 'desktop/portatil/lancar.js', 'desktop/portatil/iniciar.js', 'desktop/portatil/corda-de-vida.js',
+  'desktop/portatil/instalacao.js', 'desktop/portatil/instalar.js',
+];
 const EXTENSOES_DO_SRC = new Set(['.js', '.html', '.css']);
 
 /** Falha (lanca) se o SHA-256 nao puder ser confirmado. */
@@ -75,13 +78,50 @@ const INICIAR_CMD = crlf([
   'exit /b %CODIGO%',
 ]);
 
+// Pausa sempre: aberto com dois cliques, a pessoa precisa ler o resultado da instalacao.
+const INSTALAR_CMD = crlf([
+  '@echo off',
+  'setlocal',
+  'set "NODE_OPTIONS="',
+  '"%~dp0runtime\\node.exe" "%~dp0app\\desktop\\portatil\\instalar.js"',
+  'set "CODIGO=%ERRORLEVEL%"',
+  'pause',
+  'exit /b %CODIGO%',
+]);
+
 const leiaMe = (versaoDoApp) => crlf([
-  `Consulta de Prefeituras ${versaoDoApp} - pacote portátil para Windows (64 bits)`,
+  `Consulta de Prefeituras ${versaoDoApp} - para Windows (64 bits), uso interno`,
+  '',
+  'COMO INSTALAR (só para o seu usuário, sem administrador)',
+  '  1. Feche o aplicativo, se estiver aberto.',
+  '  2. Dê dois cliques em instalar.cmd, nesta pasta, e leia o resultado.',
+  '  O programa é copiado para %LOCALAPPDATA%\\Programs\\ConsultaPrefeituras\\atual',
   '',
   'COMO ABRIR',
-  '  Dê dois cliques em iniciar.cmd. Abre uma janela do Microsoft Edge (o Edge precisa estar instalado).',
+  '  Dê dois cliques em iniciar.cmd da pasta instalada, ou no atalho. (Sem instalar, o iniciar.cmd desta pasta também abre.)',
+  '  Abre uma janela do Microsoft Edge (o Edge precisa estar instalado).',
   '  Feche a janela para encerrar. Uma janela preta de comando fica aberta enquanto o aplicativo roda.',
-  '  Para só conferir o pacote, sem abrir nada: iniciar.cmd --verificar',
+  '  Para só conferir, sem abrir nada: iniciar.cmd --verificar',
+  '',
+  'COMO CRIAR O ATALHO (à mão)',
+  '  1. Tecla Windows + R, cole %LOCALAPPDATA%\\Programs\\ConsultaPrefeituras\\atual e confirme.',
+  '  2. Clique em iniciar.cmd com o botão direito (no Windows 11, escolha "Mostrar mais opções").',
+  '  3. Escolha "Enviar para" e "Área de trabalho (criar atalho)".',
+  '  O atalho continua valendo depois de atualizar.',
+  '',
+  'COMO ATUALIZAR (manual; não há atualização automática)',
+  '  Feche o aplicativo e dê dois cliques no instalar.cmd do pacote novo.',
+  '  A versão anterior é guardada na pasta do programa como anterior-<versão>-<data>. Apague-a depois de conferir a nova.',
+  '',
+  'COMO DESINSTALAR',
+  '  1. Feche o aplicativo.',
+  '  2. Apague SOMENTE a pasta do programa: %LOCALAPPDATA%\\Programs\\ConsultaPrefeituras',
+  '  3. Apague o atalho.',
+  '  OS SEUS DADOS E EXPORTAÇÕES PERMANECEM NO COMPUTADOR, em %LOCALAPPDATA%\\ConsultaPrefeituras.',
+  '  Atenção: o nome é parecido, mas a pasta dos dados NÃO tem "Programs" no caminho. Não a apague ao desinstalar.',
+  '',
+  'SE O WINDOWS OU O ANTIVÍRUS BLOQUEAR',
+  '  Pare e avise quem administra o computador. Não desative a proteção nem tente contornar o bloqueio.',
   '',
   'ONDE FICAM OS SEUS DADOS',
   '  Fora desta pasta, em %LOCALAPPDATA%\\ConsultaPrefeituras (dados, exportações, cache, preferências e o arquivo .env).',
@@ -92,7 +132,9 @@ const leiaMe = (versaoDoApp) => crlf([
   '  Desligadas por padrão. Este pacote não traz nenhuma chave.',
   '',
   'LIMITES DESTA VERSÃO',
-  '  - Não é um instalador: não cria atalhos, não se atualiza e não é assinado digitalmente.',
+  '  - instalar.cmd só copia o programa: não há instalador .exe ou .msi, atalho automático, atualização automática nem',
+  '    assinatura digital.',
+  '  - O manifesto confere se a cópia está completa; não protege contra adulteração do pacote.',
   '  - Uma mudança na seleção feita no instante de fechar a janela pode não chegar a ser salva.',
   '  - O processo do Microsoft Edge pode fazer conexões próprias, cujo destino e conteúdo não foram identificados.',
   '',
@@ -188,6 +230,7 @@ export async function gerarPacote({
     await colocar('licencas/DEPENDENCIAS.txt', crlf(['Bibliotecas incluídas no pacote:', '', ...linhasDeLicenca]));
 
     await colocar('iniciar.cmd', INICIAR_CMD);
+    await colocar('instalar.cmd', INSTALAR_CMD);
     await colocar('LEIA-ME.txt', `\uFEFF${leiaMe(manifestoDoProjeto.version)}`);
 
     const registrados = [];
