@@ -257,8 +257,11 @@ código IBGE `3304805`), e parada. O **teste foi corrigido** (verificação camp
 (`rotas-google-servidor` 14/14, `transferencias-correntes`, `um-municipio`). Código-fonte sobre o commit `bc045ff` (não o pacote
 nem a cópia instalada), Google só falso. **Instalação real neste computador, feita e relatada pelo usuário (registrada em 07/12/2026):**
 instalação limpa, atalho criado à mão, abertura da versão 0.2.0 pelo atalho, seleção mantida, rotas desligadas e janela preta
-fechada junto com o aplicativo (o assistente não viu as janelas). **Pendente e não testado, antes de concluir a etapa:** outro
-computador, desinstalação à mão, atualização real por cima de uma instalação existente (só em pastas temporárias), validação de
+fechada junto com o aplicativo (o assistente não viu as janelas). **Desinstalação à mão e reinstalação neste computador (relato do
+usuário, registrado em 08/12/2026):** removidos só `Programs\ConsultaPrefeituras\atual` e o atalho; dados preservados; reinstalada a
+0.2.0, atalho recriado e aberto, seleção mantida, rotas desligadas. Não testados: o procedimento do `LEIA-ME` (apagar a pasta do
+programa inteira) e a preservação de `anterior-...`. **Pendente e não testado, antes de concluir a etapa:** outro
+computador, atualização real por cima de uma instalação existente (só em pastas temporárias), validação de
 bloqueio por antivírus e de falha real durante a troca. O assistente não instala, desinstala nem abre o
 aplicativo sem pedido do usuário.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.

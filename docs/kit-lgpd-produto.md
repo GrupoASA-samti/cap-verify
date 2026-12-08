@@ -643,9 +643,19 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       - **Seleção de municípios mantida:** OK.
       - **Rotas desligadas:** OK.
       - **Janela preta fechada junto com o aplicativo:** OK (o usuário primeiro respondeu "não" e depois esclareceu).
+    - **Desinstalação à mão e reinstalação neste computador (registradas em 08/12/2026), feitas e relatadas pelo usuário.** O
+      assistente não desinstalou, não instalou e não abriu o aplicativo; antes da exclusão, viu só uma captura da pasta `atual`,
+      com o caminho e os 7 itens esperados.
+      - **Removidos só a pasta `Programs\ConsultaPrefeituras\atual` e o atalho:** OK (a Lixeira não foi esvaziada).
+      - **Pasta de dados `%LOCALAPPDATA%\ConsultaPrefeituras` continuou existindo**, sem nada apagado nela: OK.
+      - **Reinstalação da mesma versão 0.2.0:** OK.
+      - **Atalho recriado e aplicativo aberto por ele:** OK.
+      - **Seleção de municípios mantida, rotas desligadas e janela preta fechada junto com o aplicativo:** OK.
+      - **Não coberto por esse teste:** o procedimento do `LEIA-ME.txt`, que apaga a pasta `Programs\ConsultaPrefeituras`
+        inteira; a preservação de pastas `anterior-...` (a instalação era limpa, então não se esperava nenhuma); e a atualização
+        por cima de uma instalação existente (desinstalar e reinstalar não a exercita).
     - **Pendente, não testado, e por isso a etapa 5a NÃO está concluída:**
       - teste em outro computador;
-      - desinstalação feita à mão;
       - atualização real por cima de uma instalação existente (só em pastas temporárias);
       - validação de bloqueio por antivírus (ou política que bloqueie programas em `AppData`);
       - validação de falha real durante a troca de pastas (processo morto, queda de energia).
