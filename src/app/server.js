@@ -26,7 +26,7 @@ import { criarGerenciadorDeLotes, ErroDeLote } from './lote.js';
 import { estadoDosCaches } from './cache-fontes.js';
 import { montarPlanilhas, gerarBuffer } from './exportar-excel.js';
 import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, listarExportacoes, pastaDasExportacoes, TIPO_XLSX } from './exportacoes.js';
-import { readFileSync } from 'node:fs';
+import { lerVersaoDoApp, inserirVersaoNaPagina } from './versao.js';
 import { criarArmazenamento } from './manual-armazenamento.js';
 import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
 import { pastaDoCache, pastaDasPreferencias } from './caminhos.js';
@@ -111,12 +111,8 @@ const servicoRotasGoogle = criarServicoRotasGoogle({
   semPrefeitura: SEM_PREFEITURA,
 });
 
-let versaoDoApp = '';
-try {
-  versaoDoApp = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version ?? '';
-} catch {
-  // Sem versao: a aba de notas simplesmente nao a cita.
-}
+// Versao (do package.json): mostrada no rodape da pagina e citada na aba de notas do Excel. Sem ela, nenhum dos dois a cita.
+const versaoDoApp = lerVersaoDoApp();
 
 /** Origem do navegador (quando enviada) precisa ser esta mesma aplicacao local. */
 function origemPermitida(cabecalhoOrigin) {
@@ -402,7 +398,9 @@ const servidor = http.createServer(async (req, res) => {
 
     const estatico = ARQUIVOS_ESTATICOS[url.pathname];
     if (estatico) {
-      const conteudo = await readFile(path.join(PASTA_PUBLICA, estatico.arquivo));
+      let conteudo = await readFile(path.join(PASTA_PUBLICA, estatico.arquivo));
+      // So a pagina recebe a versao, ja no HTML: o navegador nao faz nenhum pedido a mais por isso.
+      if (estatico.arquivo === 'index.html') conteudo = inserirVersaoNaPagina(conteudo.toString('utf8'), versaoDoApp);
       return responder(res, 200, estatico.tipo, req.method === 'HEAD' ? undefined : conteudo);
     }
 

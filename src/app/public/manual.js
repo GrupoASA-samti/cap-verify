@@ -210,15 +210,88 @@ function manualFechar() {
   $('manual-municipio').textContent = '';
 }
 
+// ---------------------------------------------------------------- alerta de CPF, e-mail e telefone
+// Nos mesmos campos de texto livre que trazem o aviso fixo. So avisa na tela: NAO bloqueia o salvamento, NAO
+// apaga nem corrige o texto, NAO repete o trecho encontrado e NAO guarda, envia ou registra nada. E uma
+// conferencia de FORMATO, que pode errar nos dois sentidos; nao reconhece nomes, enderecos nem dados sensiveis.
+const FORMATO_DE_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
+// 000.000.000-00, 000000000-00 ou 11 digitos seguidos, fora de numeros maiores e de valores em R$.
+const CANDIDATO_A_CPF = /(?<!\d)(?<!\d[.,\/-])(?<!R\$[ \u00a0]?)(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{9}-?\d{2})(?!\d|[.,\/-]\d)/g;
+// So telefone COM DDD. Datas, valores, codigos IBGE (7 digitos) e numeros de processo nao tem estes formatos.
+const FORMATOS_DE_TELEFONE = [
+  // (85) 98888-7777 e (085) 3437-1234
+  /(?<![\d.,])\(0?[1-9][1-9]\)[ \u00a0.-]?(?:9[ \u00a0]?\d{4}|[2-5]\d{3})[ \u00a0.-]?\d{4}(?!\d|[.,\/-]\d)/,
+  // +55 85 98888-7777 e +5585988887777
+  /\+55[ \u00a0.-]?\(?[1-9][1-9]\)?[ \u00a0.-]?(?:9[ \u00a0]?\d{4}|[2-5]\d{3})[ \u00a0.-]?\d{4}(?!\d|[.,\/-]\d)/,
+  // 85 98888-7777 e 85-3437-1234 (um intervalo de anos como "2025-2026" nao conta)
+  /(?<!\d)(?<!\d[.,\/-])(?<!R\$[ \u00a0]?)[1-9][1-9][ \u00a0-](?!(?:19|20)\d{2}-(?:19|20)\d{2})(?:9[ \u00a0]?\d{4}|[2-5]\d{3})-\d{4}(?!\d|[.,\/-]\d)/,
+  // 85 98888 7777 (so celular)
+  /(?<!\d)(?<!\d[.,\/-])(?<!R\$[ \u00a0]?)[1-9][1-9][ \u00a0]9\d{4}[ \u00a0]\d{4}(?!\d|[.,\/-]\d)/,
+  // 85988887777 (so celular, sem separador)
+  /(?<!\d)(?<!\d[.,\/-])(?<!R\$[ \u00a0]?)[1-9][1-9]9\d{8}(?!\d|[.,\/-]\d)/,
+];
+
+function cpfComDigitosValidos(trecho) {
+  const digitos = trecho.replace(/\D/g, '');
+  if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) return false;
+  const verificador = (quantos) => {
+    let soma = 0;
+    for (let i = 0; i < quantos; i += 1) soma += Number(digitos[i]) * (quantos + 1 - i);
+    return ((soma * 10) % 11) % 10;
+  };
+  return verificador(9) === Number(digitos[9]) && verificador(10) === Number(digitos[10]);
+}
+
+/** Tipos que o texto PARECE conter. Devolve so os nomes dos tipos, nunca o trecho encontrado. */
+function tiposDeDadoPessoalNoTexto(texto) {
+  const original = String(texto ?? '');
+  let temCpf = false;
+  // O que ja foi reconhecido como CPF sai do texto, para nao ser contado tambem como telefone.
+  const semCpf = original.replace(CANDIDATO_A_CPF, (trecho) => {
+    if (!cpfComDigitosValidos(trecho)) return trecho;
+    temCpf = true;
+    return ' ';
+  });
+  const tipos = [];
+  if (temCpf) tipos.push('CPF');
+  if (FORMATO_DE_EMAIL.test(original.replace(/%40/gi, '@'))) tipos.push('e-mail'); // %40: o "@" dentro de um endereco
+  if (FORMATOS_DE_TELEFONE.some((formato) => formato.test(semCpf))) tipos.push('telefone');
+  return tipos;
+}
+
+function mensagemDoAlertaDeDados(tipos) {
+  if (tipos.length === 0) return '';
+  const lista = tipos.length === 1 ? tipos[0] : `${tipos.slice(0, -1).join(', ')} e ${tipos[tipos.length - 1]}`;
+  return `Atenção: este texto parece conter ${lista}. Confira antes de salvar.`;
+}
+
+/**
+ * Elemento do alerta de um campo. Fica sempre na pagina (vazio quando nao ha o que avisar), para o leitor de
+ * tela anunciar quando o texto aparece. Usa so aria-live, SEM role="status": a mensagem de "salvo" procura o
+ * primeiro role="status" do editor.
+ */
+function ligarAlertaDeDados(controle) {
+  const alerta = el('p', { class: 'alerta-dados', id: `${controle.id}-alerta-dados`, 'aria-live': 'polite', 'aria-atomic': 'true' });
+  const atualizar = () => {
+    const mensagem = mensagemDoAlertaDeDados(tiposDeDadoPessoalNoTexto(controle.value));
+    if (alerta.textContent !== mensagem) alerta.textContent = mensagem; // so muda (e e anunciado) quando o resultado muda
+  };
+  controle.addEventListener('input', atualizar);
+  atualizar(); // vale tambem para o texto ja preenchido ao abrir; so mostra, nao altera o registro
+  return alerta;
+}
+
 function rotuloCampo(texto, controle, ajuda = null, avisoDeDados = null) {
   let aviso = null;
+  let alerta = null;
   if (avisoDeDados) {
     // Aviso visivel logo abaixo do campo e ligado a ele para leitores de tela (aria-describedby).
     aviso = el('p', { class: 'aviso-dados', id: `${controle.id}-aviso-dados` }, avisoDeDados);
+    alerta = ligarAlertaDeDados(controle);
     const descritos = (controle.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
-    controle.setAttribute('aria-describedby', [...descritos, aviso.id].join(' '));
+    controle.setAttribute('aria-describedby', [...descritos, aviso.id, alerta.id].join(' '));
   }
-  return el('div', {}, el('label', { for: controle.id }, texto), controle, aviso, ajuda ? el('p', { class: 'dica' }, ajuda) : null);
+  return el('div', {}, el('label', { for: controle.id }, texto), controle, aviso, alerta, ajuda ? el('p', { class: 'dica' }, ajuda) : null);
 }
 
 function manualDesenharEditor(rascunho = null) {

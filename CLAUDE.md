@@ -172,6 +172,15 @@ telemetria" formalizada em `tests/unitarios/sem-telemetria.test.js` (só IBGE, T
 a página do aplicativo só fala com o servidor local). Isso vale para o **código do aplicativo**; o teste **não cobre o comportamento do processo
 do navegador** (decisão do usuário em 02/12/2026: aceitar que o processo do Edge faça conexões externas; nunca afirmar que usar o aplicativo
 não gera tráfego de rede). O resto não foi implementado. Cada fase só começa com autorização expressa, uma por vez.
+**Alerta de CPF, e-mail e telefone (parte opcional da Fase 1, autorizado em 08/12/2026): IMPLEMENTADO; testes escritos e NÃO
+executados, tela não conferida.** Em `src/app/public/manual.js`, nos mesmos campos de texto livre: **só avisa** (nunca bloqueia,
+apaga, corrige ou repete o trecho), só na tela e em memória (nada novo enviado, guardado ou registrado em log). Reconhece formato,
+não nomes nem dados sensíveis. Detalhes e limites: `docs/kit-lgpd-produto.md` (Fase 1).
+**Versão do aplicativo no rodapé (08/12/2026): IMPLEMENTADA; testes escritos e NÃO executados, tela não conferida.** Nas duas
+visualizações. Fonte única: `version` do `package.json`, lida por `src/app/versao.js`; o servidor escreve o número no HTML (sem rota
+nem pedido a mais). Cada entrega instalável precisa de número novo (`docs/app-web-visualizacao.md`).
+**Orientação do usuário (08/12/2026):** implementar as funcionalidades restantes e voltar à validação mais completa depois. Não rodar
+testes sem pedido; manter os testes escritos marcados como **pendentes** e nunca dizer que passaram.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
 porta padrão, sem credenciais, caminho só da API `package_show` ou dos recursos do próprio dataset; redirecionamentos
@@ -260,10 +269,10 @@ instalação limpa, atalho criado à mão, abertura da versão 0.2.0 pelo atalho
 fechada junto com o aplicativo (o assistente não viu as janelas). **Desinstalação à mão e reinstalação neste computador (relato do
 usuário, registrado em 08/12/2026):** removidos só `Programs\ConsultaPrefeituras\atual` e o atalho; dados preservados; reinstalada a
 0.2.0, atalho recriado e aberto, seleção mantida, rotas desligadas. Não testados: o procedimento do `LEIA-ME` (apagar a pasta do
-programa inteira) e a preservação de `anterior-...`. **Pendente e não testado, antes de concluir a etapa:** outro
-computador, atualização real por cima de uma instalação existente (só em pastas temporárias), validação de
-bloqueio por antivírus e de falha real durante a troca. O assistente não instala, desinstala nem abre o
-aplicativo sem pedido do usuário.
+programa inteira) e a preservação de `anterior-...`. **Verificações ADIADAS (decisão do usuário em 08/12/2026) até o produto ter
+mais funcionalidades; a etapa continua NÃO concluída.** Pendentes e não testados: outro computador, atualização real por cima de
+uma instalação existente (inclusive a de teste para 0.2.1; só em pastas temporárias), validação de bloqueio por antivírus e de
+falha real durante a troca. O assistente não instala, desinstala nem abre o aplicativo sem pedido do usuário.
 - `src/app/` só **orquestra**: não altera conectores e não mistura fontes.
 - Servidor sempre em 127.0.0.1; entradas do usuário sempre validadas (código
   IBGE de 7 dígitos, busca até 60 caracteres, UF, limite numérico), nunca URL;

@@ -172,6 +172,10 @@ code { font-size: 0.9em; }
 .aviso-guarda { font-size: 0.85rem; margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: var(--parcial-fundo); color: var(--parcial-texto); }
 /* Aviso junto aos campos de texto livre: so orienta, nao bloqueia o preenchimento. */
 .aviso-dados { font-size: 0.82rem; margin: 4px 0 0; padding: 4px 8px; border-left: 3px solid var(--parcial-texto); background: var(--parcial-fundo); color: var(--parcial-texto); }
+/* Alerta quando o texto parece ter CPF, e-mail ou telefone: so avisa. Fica sempre na pagina (leitor de tela) e,
+   vazio, nao ocupa espaco. */
+.alerta-dados { font-size: 0.85rem; font-weight: 600; margin: 4px 0 0; padding: 4px 8px; border: 2px solid var(--parcial-texto); border-radius: 6px; color: var(--parcial-texto); }
+.alerta-dados:empty { margin: 0; padding: 0; border: 0; }
 .selo { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; background: var(--pend-fundo); color: var(--pend-texto); }
 .selo-conferido_sem_ocorrencia { background: var(--ok-fundo); color: var(--ok-texto); }
 .selo-conferido_com_ocorrencia { background: var(--indisp-fundo); color: var(--indisp-texto); }
@@ -227,3 +231,4 @@ body:not([data-visualizacao="simplificada"]) .so-simplificado { display: none !i
 }
 
 .rodape { color: var(--texto-suave); font-size: 0.85rem; padding-top: 24px; padding-bottom: 32px; }
+.versao-do-app { display: block; margin-top: 4px; } /* aparece nas duas visualizacoes */

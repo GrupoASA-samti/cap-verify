@@ -53,8 +53,11 @@ test('os textos dos avisos orientam sem bloquear e sem afirmar conformidade lega
   }
 });
 
-test('a tela nao bloqueia o envio por causa do aviso: nenhuma checagem de CPF, e-mail ou telefone no formulario', async () => {
+test('a tela nao bloqueia o envio: a deteccao de CPF, e-mail ou telefone nao participa do formulario nem do envio', async () => {
   const js = await ler('src/app/public/manual.js');
-  // Nenhuma expressao regular nem funcao de deteccao de CPF, e-mail ou telefone: o aviso so orienta.
-  assert.doesNotMatch(js, /\\d\{3\}|validar(Cpf|Email|Telefone)|pareceCpf|cpf\s*[:=(]/i);
+  // A deteccao existe so para o alerta junto ao campo (ver manual-alerta-dados.test.js). Do editor em diante
+  // (leitura dos dados, envio, submit e retirada) nada a consulta.
+  const inicioDoEditor = js.indexOf('function manualDesenharEditor');
+  assert.ok(inicioDoEditor > 0);
+  assert.doesNotMatch(js.slice(inicioDoEditor), /tiposDeDadoPessoalNoTexto|mensagemDoAlertaDeDados|ligarAlertaDeDados|alerta-dados/);
 });

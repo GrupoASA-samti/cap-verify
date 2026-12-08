@@ -106,7 +106,7 @@ Quem identifica, quem decide, quem comunica o encarregado, a ANPD e os titulares
 
 - Responsável **vir da sessão** (login) em vez de texto livre.
 - Mecanismo de **anonimização** do nome no histórico.
-- **Aviso e/ou bloqueio** de padrões como CPF, e-mail e telefone nos campos livres. *(O aviso fixo junto aos campos foi feito em 28/11/2026; detecção automática e bloqueio não.)*
+- **Aviso e/ou bloqueio** de padrões como CPF, e-mail e telefone nos campos livres. *(O aviso fixo junto aos campos foi feito em 28/11/2026; um alerta na tela por formato de CPF, e-mail e telefone, em 08/12/2026, ainda com os testes por executar. Bloqueio não.)*
 - **Limpeza ou arquivamento** das exportações.
 - **Trilha de auditoria** sem valores do Google, e logs de acesso com retenção definida.
 - Acesso às exportações **por perfil**.

@@ -16,8 +16,9 @@
     conferência, no histórico de revisões, nas cópias de recuperação e nas exportações Excel.
   - **Sem login, o nome digitado não comprova a identidade** de quem fez a conferência: qualquer pessoa pode digitar qualquer nome.
   - **Campos de texto livre** (observações, fonte, endereço da página, tipo e descrição das ocorrências e os motivos) **aceitam qualquer
-    texto**. O aplicativo **não detecta nem bloqueia** dados pessoais ou sensíveis neles; os avisos exibidos junto a cada campo (desde
-    28/11/2026) **apenas orientam**.
+    texto**. O aplicativo **não bloqueia** dados pessoais ou sensíveis neles; os avisos exibidos junto a cada campo (desde
+    28/11/2026) **apenas orientam**. Em 08/12/2026 o código ganhou um **alerta na tela** quando o texto tem o formato de CPF, e-mail
+    ou telefone (testes ainda por executar): ele não impede o salvamento, não reconhece nomes nem dados sensíveis e pode errar.
   - Por isso, esses campos **podem acabar contendo dados pessoais ou sensíveis de terceiros**, e esse conteúdo **pode aparecer** nos
     registros, no histórico, nas cópias de recuperação, na quarentena e nas exportações.
   - Ou seja: o nome do responsável é o dado pessoal **previsto**, mas **não é necessariamente o único** que pode existir nos arquivos.

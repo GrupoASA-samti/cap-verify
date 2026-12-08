@@ -47,9 +47,10 @@
     conferência, no histórico, nas cópias de recuperação e nas exportações. Sem login, o nome digitado **não comprova a identidade**
     de quem fez a conferência.
   - **Campos de texto livre** (observações, fonte, endereço da página, tipo e descrição das ocorrências e os motivos) **aceitam qualquer
-    texto**: o aplicativo **não detecta nem bloqueia** dados pessoais ou sensíveis, e os avisos junto a cada campo (Fase 1) **apenas
-    orientam**. Por isso esses campos **podem acabar contendo dados pessoais ou sensíveis de terceiros**, que podem aparecer nos
-    registros, no histórico, nas cópias, na quarentena e nas exportações.
+    texto**: o aplicativo **não bloqueia** dados pessoais ou sensíveis. Os avisos junto a cada campo (Fase 1) **apenas orientam**, e o
+    alerta na tela (08/12/2026) só reconhece o **formato** de CPF, e-mail e telefone (não reconhece nomes, endereços nem dados
+    sensíveis, e pode errar). Por isso esses campos **podem acabar contendo dados pessoais ou sensíveis de terceiros**, que podem
+    aparecer nos registros, no histórico, nas cópias, na quarentena e nas exportações.
   - Ou seja: o nome do responsável é o dado pessoal **previsto**, mas **não necessariamente o único** que pode existir nos arquivos.
     Detalhes em `docs/lgpd-revisao-retencao-para-juridico.md`, seção 1.
 
@@ -86,7 +87,21 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
   - Testes: `tests/unitarios/manual-avisos.test.js` (novo: cada campo livre tem aviso, aviso visível e ligado ao campo, texto sem
     afirmação legal e sem bloqueio), um teste do validador (texto que parece CPF/e-mail/telefone continua aceito e igual) e a nota do
     Excel. Conferido também na tela, com servidor isolado (Google desligado, dados em pasta temporária).
-  - **Não feito (opcional, fica para depois):** alerta automático quando o texto parecer CPF, e-mail ou telefone.
+- **Alerta de CPF, e-mail e telefone (a parte opcional), implementado em 08/12/2026. Testes escritos e NÃO executados.**
+  - Nos mesmos 9 campos de texto livre, um alerta aparece junto ao campo ("Atenção: este texto parece conter … Confira antes de
+    salvar.") e some quando o trecho é apagado. Também aparece ao abrir um registro que já tenha texto assim (só mostra).
+  - **Só avisa:** não bloqueia o salvamento, não apaga nem corrige o texto e não repete o que encontrou. A detecção é feita só na
+    tela, em memória: nenhum pedido novo ao servidor, nada em log ou armazenamento, e registros salvos não mudam. Servidor,
+    validador e Excel não mudaram.
+  - **O que reconhece:** e-mail; CPF com dígitos verificadores válidos; telefone **com DDD** (com parênteses, `+55`, hífen, ou
+    celular com 11 dígitos).
+  - **Limites:** não reconhece nomes, endereços nem dados sensíveis; não alerta para telefone sem DDD, fixo digitado só com algarismos
+    ou CPF digitado errado; um número de outra natureza com o mesmo formato (por exemplo, 11 dígitos) pode gerar alerta. Datas, valores
+    em reais, códigos IBGE e números de processo estão entre os exemplos dos testes, o que não garante todos os casos.
+  - Testes: `tests/unitarios/manual-alerta-dados.test.js` (novo). Em `manual-avisos.test.js`, o teste que exigia **nenhuma**
+    detecção no `manual.js` foi trocado: agora exige que a detecção não participe do formulário nem do envio.
+  - **Pendente:** executar os testes (`npm.cmd test`) e conferir o alerta na tela. Só a sintaxe foi conferida (`node --check`).
+    O pacote instalado (0.2.0) **não** tem o alerta.
 
 ### Fase 2 — Login e perfis (G)
 - **O quê:** contas locais (senha com hash `scrypt` do `node:crypto`, sem dependência nova), sessão com cookie seguro, perfis
@@ -594,6 +609,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       ou ao pacote, e junção no lugar da pasta do programa, são recusadas.
     - **Atalho e desinstalação são manuais** (`LEIA-ME.txt`): apagar só a pasta do programa e o atalho; os dados permanecem.
     - **Versão do projeto: 0.2.0.** Cada entrega instalável precisa de um número novo.
+    - **Versão na tela (08/12/2026):** o código passou a mostrar a versão no rodapé (`docs/app-web-visualizacao.md`); testes escritos
+      e **não executados**. O pacote instalado 0.2.0 não tem isso. Antes do próximo pacote, trocar o número.
     - **Testes executados (07/12/2026), sem fontes reais:**
       - **`npm.cmd test`: 528 de 528, nenhum pulado** (os 516 de antes mais os 12 de `tests/unitarios/instalador.test.js`). Inclui
         `app-simulado.test.js` e o teste que sobe o servidor do pacote, com o servidor isolado e fontes simuladas.
@@ -654,7 +671,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       - **Não coberto por esse teste:** o procedimento do `LEIA-ME.txt`, que apaga a pasta `Programs\ConsultaPrefeituras`
         inteira; a preservação de pastas `anterior-...` (a instalação era limpa, então não se esperava nenhuma); e a atualização
         por cima de uma instalação existente (desinstalar e reinstalar não a exercita).
-    - **Pendente, não testado, e por isso a etapa 5a NÃO está concluída:**
+    - **Verificações ADIADAS (decisão do usuário em 08/12/2026) até o produto ter mais funcionalidades, inclusive a atualização de
+      teste para 0.2.1.** Continuam pendentes e não testadas, e por isso **a etapa 5a NÃO está concluída:**
       - teste em outro computador;
       - atualização real por cima de uma instalação existente (só em pastas temporárias);
       - validação de bloqueio por antivírus (ou política que bloqueie programas em `AppData`);

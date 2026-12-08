@@ -40,6 +40,17 @@ badges de estado, valores, referência, campos e botões de entrada, avisos de a
 e de exportações antigas (quando há arquivos com mais de 90 dias), conflitos de versão, erros, os avisos e os links dos termos do Google e a
 **atribuição "Google Maps"** (exigida pelos termos).
 
+## Versão do aplicativo no rodapé (08/12/2026; testes escritos e NÃO executados, tela não conferida)
+
+- O rodapé mostra **"Versão X.Y.Z"** nas duas visualizações. Não traz código de município nem horário.
+- **Fonte única:** o campo `version` do `package.json` (no pacote, o `app/package.json`, preenchido com o mesmo número). A leitura fica em
+  `src/app/versao.js`, usada pela página e pela aba de notas do Excel.
+- **Sem pedido a mais:** o servidor escreve o número no próprio HTML, no marcador `<!--versao-do-app-->`. Não há rota nova.
+- Arquivo ausente ou número fora do formato: nada é mostrado.
+- **Limite:** o número só muda quando alguém o altera no `package.json`. O código-fonte com mudanças ainda não empacotadas mostra o mesmo
+  número do último pacote. O pacote instalado 0.2.0 não mostra a versão.
+- Testes: `tests/unitarios/versao-na-tela.test.js`.
+
 ## Fora da alternância (por decisão ou por limite)
 
 - **Consulta por código IBGE** (campo de entrada e o atalho "Tauá-CE (2313302)"): é entrada de dados, fica nos dois modos.
@@ -53,7 +64,8 @@ e de exportações antigas (quando há arquivos com mais de 90 dias), conflitos 
 
 Elemento novo com dado técnico (código IBGE, horário, URL de origem, JSON, diagnóstico) leva a classe `so-detalhado`. **Nunca** em aviso,
 motivo, estado, valor, referência, campo de entrada ou na atribuição do Google: o teste `visualizacao-interface.test.js` tem uma lista fixa
-dos elementos ocultáveis e falha se algo previsto (ou proibido) mudar. Sem URL nova e sem arquivo novo servido: o servidor não foi alterado.
+dos elementos ocultáveis e falha se algo previsto (ou proibido) mudar. A alternância em si não criou URL nova nem arquivo servido e não
+alterou o servidor (a versão no rodapé, acima, é outra mudança e passa pelo servidor).
 
 ## Testes (02/12/2026)
 
