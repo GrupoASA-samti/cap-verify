@@ -148,6 +148,26 @@ população); o valor **não é arredondado** no arquivo, só exibido.
   redirecionado), mas se isso mudar, os arquivos poderiam ser sincronizados.
 - Não testei a tela em celular nem com leitor de tela.
 
+## Lista de exportações anteriores na tela (14/12/2026; testes escritos e NÃO executados, tela não conferida)
+
+- **Para quê:** baixar de novo uma planilha já gerada, mesmo depois de fechar e reabrir o aplicativo.
+- **Onde:** painel do lote, área "Exportações anteriores (N)", **recolhida por padrão** e escondida quando não há nenhuma.
+- **O que mostra:** as **20 mais recentes**, da mais nova para a mais antiga, e quantas outras existem. A **data e a hora são as da geração do
+  arquivo** (identificam a exportação; não são de consulta municipal) e aparecem nas duas visualizações; o **nome do arquivo** só na
+  detalhada.
+- **Atualização:** ao abrir a página e depois de cada exportação.
+- **Sem rota nova:** usa `GET /api/exportacoes` (só nome e data, por `readdir` e `stat`) e o download `GET /api/exportacoes/:nome`, que já
+  existiam. O conteúdo das planilhas não é aberto nem interpretado; o download entrega os bytes do arquivo como estão.
+- **Aviso na área:** "Baixar" cria outra cópia, possivelmente fora da pasta acompanhada pelo aviso de 90 dias. **O destino do download
+  não foi verificado** e a tela não afirma onde o navegador salva.
+- **Se a lista falhar:** a área fica escondida e a tela avisa que não pôde carregá-la.
+- **Não faz:** apagar, renomear ou abrir a pasta.
+- **Nome do arquivo também fora da lista (mesma data):** o aviso dos 90 dias e a mensagem após exportar só mostram o nome na visualização
+  detalhada. Na simplificada, o aviso lista data e idade (duas exportações do mesmo dia ficam iguais ali) e a mensagem diz "Arquivo salvo
+  em exportacoes (N KB)", ainda com o link "Baixar de novo". Só apresentação: servidor, rotas e arquivos não mudaram.
+- Testes: `tests/unitarios/exportacoes-lista-na-tela.test.js` (inclui os dois pontos acima, nos dois modos). O pacote instalado 0.2.0 não
+  tem a lista nem esse ajuste.
+
 ## Segurança desta etapa
 
 - Nada é enviado a serviços externos pela exportação: geração 100% local (testada

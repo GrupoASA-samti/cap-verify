@@ -209,6 +209,8 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; pa
 .painel-google .painel-topo { border-bottom: 1px solid var(--borda); padding-bottom: 8px; margin-bottom: 8px; }
 .google-celula { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lista-simples { margin: 8px 0 0; padding-left: 18px; }
+/* Lista de exportacoes anteriores: o nome do arquivo (so no detalhado) pode ser longo e precisa quebrar no celular. */
+.exportacoes-anteriores li { margin-top: 6px; overflow-wrap: anywhere; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .GMP-attribution { color: #ffffff; }
 }

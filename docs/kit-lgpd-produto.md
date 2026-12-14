@@ -148,6 +148,9 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
    - Testes: `tests/unitarios/exportacoes-antigas.test.js` (pasta temporária: arquivo recente, **exatamente 90 dias**, 90 dias e 1
      segundo e 200 dias; só metadados; ignora outros arquivos e pastas; pasta inexistente; listar não altera nada; o código não abre o
      conteúdo nem tem caminho para apagar; a tela só faz GET e não tem botão).
+   - **Lista de exportações anteriores com "Baixar" (14/12/2026; testes escritos e NÃO executados, tela não conferida):** não muda esta
+     decisão (nada é apagado). Cada download **cria outra cópia**, possivelmente fora da pasta que o aviso de 90 dias acompanha; a
+     própria área diz isso. A revisão jurídica deve considerar essas cópias. Detalhes em `docs/app-web-etapa-04.md`.
 2. **Quarentena** (`dados/transferegov-manual.corrompido-*.json` e a do contador): **avisar depois de 90 dias**; **manter até a
    revisão**; exclusão **só por ação explícita e confirmada**. **Nunca apagar automaticamente por prazo.**
    - **Aviso IMPLEMENTADO em 01/12/2026** (só o aviso; **a exclusão NÃO foi implementada** e aguarda a revisão jurídica).

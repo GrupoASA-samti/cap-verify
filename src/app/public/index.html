@@ -65,6 +65,12 @@
       <p id="lote-estado" class="estado" role="status" aria-live="polite"></p>
       <p id="lote-exportacao" class="estado" role="status" aria-live="polite"></p>
       <div id="exportacoes-antigas" role="status" aria-live="polite"></div>
+      <details id="exportacoes-anteriores" class="exportacoes-anteriores" hidden>
+        <summary id="exportacoes-anteriores-titulo">Exportações anteriores</summary>
+        <p class="aviso-guarda" role="note">“Baixar” cria outra cópia da planilha, possivelmente fora da pasta acompanhada pelo aviso de 90 dias. Uma cópia fora dela não entra nesse aviso, e o aplicativo não a apaga. A planilha pode conter informação comercial e nomes de responsáveis.</p>
+        <ul id="exportacoes-anteriores-lista" class="lista-simples"></ul>
+        <p id="exportacoes-anteriores-resto" class="dica"></p>
+      </details>
       <progress id="lote-progresso" hidden max="1" value="0" aria-label="Progresso do lote"></progress>
       <div class="rolagem">
         <table id="lote-tabela" hidden>

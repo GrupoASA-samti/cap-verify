@@ -181,6 +181,14 @@ visualizações. Fonte única: `version` do `package.json`, lida por `src/app/ve
 nem pedido a mais). Cada entrega instalável precisa de número novo (`docs/app-web-visualizacao.md`).
 **Orientação do usuário (08/12/2026):** implementar as funcionalidades restantes e voltar à validação mais completa depois. Não rodar
 testes sem pedido; manter os testes escritos marcados como **pendentes** e nunca dizer que passaram.
+**Lista de exportações anteriores (14/12/2026, autorizada pelo usuário): IMPLEMENTADA; testes escritos e NÃO executados, tela não
+conferida.** No painel do lote, recolhida: 20 mais recentes, quantas outras há e "Baixar", pelas duas rotas que já existiam
+(`/api/exportacoes`); o conteúdo das planilhas não é aberto. Data e hora de **geração** nos dois modos (decisão do usuário); nome do
+arquivo só no detalhado (também no aviso de 90 dias e na mensagem após exportar). Avisa que "Baixar" cria outra cópia; **destino do
+download não verificado**. Sem excluir, renomear ou abrir pasta. Detalhes: `docs/app-web-etapa-04.md`.
+**Testes PENDENTES de execução (08 a 14/12/2026):** `manual-alerta-dados.test.js`, `manual-avisos.test.js` (um teste trocado),
+`versao-na-tela.test.js`, `exportacoes-lista-na-tela.test.js` e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
+atual). Versão do projeto segue **0.2.0**; o instalado não tem o alerta, a versão no rodapé nem a lista.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
 porta padrão, sem credenciais, caminho só da API `package_show` ou dos recursos do próprio dataset; redirecionamentos

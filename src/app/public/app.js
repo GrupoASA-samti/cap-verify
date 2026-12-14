@@ -660,6 +660,28 @@ function atualizarBotaoExportar() {
 // nao abre os arquivos e NAO oferece botao para apagar (a exclusao manual aguarda a revisao juridica).
 const MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS = 20;
 
+// Exportacoes anteriores: para baixar de novo depois de fechar o aplicativo. Usa os MESMOS dados do aviso acima (so
+// nome e data do arquivo) e a rota de download que ja existe. A data e a hora sao as da GERACAO do arquivo (identificam
+// a exportacao; nao sao de consulta municipal) e aparecem nos dois modos; o nome do arquivo, so no detalhado. Sem
+// exclusao, renomeacao ou abertura de pasta.
+const MAXIMO_DE_EXPORTACOES_LISTADAS = 20;
+
+function mostrarExportacoesAnteriores(arquivos) {
+  const recentes = [...arquivos].sort((a, b) => b.modificadoEm.localeCompare(a.modificadoEm) || b.nome.localeCompare(a.nome));
+  const outras = Math.max(0, recentes.length - MAXIMO_DE_EXPORTACOES_LISTADAS);
+  $('exportacoes-anteriores-titulo').textContent = `Exportações anteriores (${recentes.length})`;
+  $('exportacoes-anteriores-lista').replaceChildren(...recentes.slice(0, MAXIMO_DE_EXPORTACOES_LISTADAS).map((a) => {
+    const geradaEm = formatarData(a.modificadoEm);
+    return el('li', {},
+      `Gerada em ${geradaEm} — `,
+      el('a', { href: `/api/exportacoes/${encodeURIComponent(a.nome)}`, download: a.nome, 'aria-label': `Baixar a exportação gerada em ${geradaEm}` }, 'Baixar'),
+      el('span', { class: 'so-detalhado' }, ` ${a.nome}`));
+  }));
+  $('exportacoes-anteriores-resto').textContent = outras > 0 ? `Há mais ${outras} exportação(ões) que não aparecem aqui.` : '';
+  // So muda o "hidden": quem abriu a area continua com ela aberta depois de atualizar.
+  $('exportacoes-anteriores').hidden = recentes.length === 0;
+}
+
 async function verificarExportacoesAntigas() {
   const alvo = $('exportacoes-antigas');
   let lista;
@@ -668,9 +690,13 @@ async function verificarExportacoesAntigas() {
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
     lista = await resposta.json();
   } catch {
-    alvo.replaceChildren(el('p', { class: 'dica' }, 'Não foi possível verificar se há exportações antigas nesta pasta.'));
+    $('exportacoes-anteriores').hidden = true; // melhor nao mostrar uma lista que pode estar incompleta
+    alvo.replaceChildren(
+      el('p', { class: 'dica' }, 'Não foi possível verificar se há exportações antigas nesta pasta.'),
+      el('p', { class: 'dica' }, 'A lista de exportações anteriores também não pôde ser carregada.'));
     return;
   }
+  mostrarExportacoesAnteriores(lista.arquivos ?? []);
   if (!lista.total) { alvo.replaceChildren(); return; }
   const prazo = lista.prazoEmDias;
   if (!lista.antigas) {
@@ -679,7 +705,9 @@ async function verificarExportacoesAntigas() {
   }
   const antigas = lista.arquivos.filter((a) => a.antiga);
   const itens = antigas.slice(0, MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS).map((a) =>
-    el('li', {}, `${a.nome} — ${new Date(a.modificadoEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`));
+    el('li', {},
+      el('span', { class: 'so-detalhado' }, `${a.nome} — `), // o nome do arquivo so no detalhado
+      `${new Date(a.modificadoEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`));
   const resto = antigas.length - itens.length;
   alvo.replaceChildren(el('div', { class: 'aviso-guarda', role: 'note' },
     el('strong', {}, `${antigas.length} exportação(ões) do Excel com mais de ${prazo} dias nesta pasta (de ${lista.total} no total).`),
@@ -707,7 +735,8 @@ async function exportarLote() {
       return;
     }
     const kb = Math.max(1, Math.round(corpo.bytes / 1024));
-    const partes = [`Arquivo salvo em ${corpo.pasta}\\${corpo.arquivo} (${kb} KB). `];
+    // O nome do arquivo so no detalhado; a pasta e o tamanho aparecem nos dois modos.
+    const partes = [`Arquivo salvo em ${corpo.pasta}`, el('span', { class: 'so-detalhado' }, `\\${corpo.arquivo}`), ` (${kb} KB). `];
     if (typeof corpo.download === 'string' && corpo.download.startsWith('/api/exportacoes/')) {
       partes.push(el('a', { href: corpo.download, download: corpo.arquivo }, 'Baixar de novo'));
     }

@@ -26,7 +26,7 @@ Ficam **visíveis nos dois modos**: município e UF, indicadores com valor, **es
 |---|---|
 | Subtítulo | "e data de coleta" |
 | Busca e selecionados | chip do código IBGE; texto técnico da lista do IBGE (totais, coleta, origem do cache). O aviso de **lista desatualizada** fica visível |
-| Lote | chip do código; "Terminou em <horário>"; "Arquivos nacionais em cache (coletado em, baixado N vezes…)"; "N exportações, nenhuma com mais de 90 dias" |
+| Lote | chip do código; "Terminou em <horário>"; "Arquivos nacionais em cache (coletado em, baixado N vezes…)"; "N exportações, nenhuma com mais de 90 dias"; nome do arquivo na lista "Exportações anteriores", no aviso de exportações com mais de 90 dias e na mensagem após exportar (14/12/2026; a data e a hora de geração da lista ficam nos dois modos) |
 | Detalhe do município | "Código IBGE · consulta feita em <horário>"; linhas "Fonte:" e "Coletado em:"; link "abrir origem"; numerador e denominador do indicador A; "Detalhes" (fórmula, método, código de 6 dígitos, recurso, SIAFI…); "Dados brutos do conector (JSON)" |
 | Conferência manual | código no título do painel; "· versão N"; "(registrado em <horário>)"; "(versão N)" na mensagem de salvo; **Histórico** das revisões; "N arquivos em quarentena, nenhum com mais de 90 dias" |
 | Rotas | chip do código; "Consultado em <horário>"; "(horário do Pacífico)"; detalhe das cotas do Google por dia e por minuto |
@@ -39,6 +39,10 @@ dado de decisão.
 badges de estado, valores, referência, campos e botões de entrada, avisos de armazenamento e de dados pessoais, o aviso de quarentena
 e de exportações antigas (quando há arquivos com mais de 90 dias), conflitos de versão, erros, os avisos e os links dos termos do Google e a
 **atribuição "Google Maps"** (exigida pelos termos).
+
+**Horário que fica nos dois modos (decisão do usuário em 14/12/2026):** na lista "Exportações anteriores", a data e a hora são as da
+**geração do arquivo** e identificam a exportação; não são o horário de uma consulta municipal, por isso não levam `so-detalhado`. Detalhes em
+`docs/app-web-etapa-04.md`.
 
 ## Versão do aplicativo no rodapé (08/12/2026; testes escritos e NÃO executados, tela não conferida)
 
@@ -56,8 +60,8 @@ e de exportações antigas (quando há arquivos com mais de 90 dias), conflitos 
 - **Consulta por código IBGE** (campo de entrada e o atalho "Tauá-CE (2313302)"): é entrada de dados, fica nos dois modos.
 - **Nomes acessíveis e dicas (`aria-label`, `title`)** de botões e chips continuam trazendo o código (para distinguir municípios de mesmo nome e
   para leitores de tela); só o que aparece na tela muda.
-- **Mensagens transitórias** de estado e de erro vindas do servidor (por exemplo "Arquivo salvo em <pasta>\<arquivo>") e o texto da caixa de
-  confirmação das rotas (`confirm` do navegador) não mudam de modo.
+- **Mensagens transitórias** de estado e de erro e o texto da caixa de confirmação das rotas (`confirm` do navegador) não mudam de modo.
+  Exceção desde 14/12/2026: a mensagem após exportar mostra o nome do arquivo só no detalhado.
 - **Excel e respostas da API:** inalterados, em qualquer modo.
 
 ## Como manter
