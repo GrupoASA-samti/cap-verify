@@ -26,7 +26,10 @@ test('le so as chaves da lista fixa, ignora comentarios, linhas vazias e outras 
   assert.equal(env.PORT, undefined, 'PORT nao vem do .env');
   assert.equal(env.DADOS_DIR, undefined);
   assert.equal(env.OUTRA, undefined);
-  assert.deepEqual([...CHAVES_ACEITAS], ['GOOGLE_ROTAS_ATIVO', 'GOOGLE_MAPS_ROUTES_API_KEY']);
+  assert.deepEqual([...CHAVES_ACEITAS], [
+    'GOOGLE_ROTAS_ATIVO', 'GOOGLE_MAPS_ROUTES_API_KEY',
+    'GOOGLE_ROTAS_LIMITE_MENSAL', 'GOOGLE_ROTAS_INSTALACOES_ATIVAS', 'GOOGLE_ROTAS_COTA_POR_MINUTO', 'GOOGLE_ROTAS_COTA_DIARIA_INFORMADA', // limites por cliente (15/12/2026)
+  ]);
 });
 
 test('o ambiente real tem prioridade: o .env nao sobrescreve variavel ja definida', async () => {

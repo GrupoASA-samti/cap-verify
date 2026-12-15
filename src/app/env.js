@@ -12,7 +12,12 @@
 import { readFileSync, statSync } from 'node:fs';
 import { arquivoDeAmbiente } from './caminhos.js';
 
-export const CHAVES_ACEITAS = Object.freeze(['GOOGLE_ROTAS_ATIVO', 'GOOGLE_MAPS_ROUTES_API_KEY']);
+// As quatro ultimas sao os limites das rotas por cliente (so numeros; ver rotas-configuracao.js). Valor invalido NAO e tratado
+// aqui: o .env apenas as coloca no ambiente, e quem interpreta (e recusa) e rotas-configuracao.js.
+export const CHAVES_ACEITAS = Object.freeze([
+  'GOOGLE_ROTAS_ATIVO', 'GOOGLE_MAPS_ROUTES_API_KEY',
+  'GOOGLE_ROTAS_LIMITE_MENSAL', 'GOOGLE_ROTAS_INSTALACOES_ATIVAS', 'GOOGLE_ROTAS_COTA_POR_MINUTO', 'GOOGLE_ROTAS_COTA_DIARIA_INFORMADA',
+]);
 const TAMANHO_MAXIMO_EM_BYTES = 16 * 1024;
 
 /**

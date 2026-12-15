@@ -181,6 +181,48 @@ Cotas, limite mensal de 300 e resultado das rotas **não mudaram**.
 - **Testes:** os testes unitários conferem o valor de 7,5 s, a conta 10 × 8 ≤ 80 % de 100, a espera entre duas consultas seguidas e
   que pedidos simultâneos na mesma instalação saem um de cada vez, com pelo menos 7,5 s entre os inícios (com relógio falso, sem Google).
 
+### Limites por cliente no `.env` (decisões do usuário em 15/12/2026; **implementado, testes escritos e NÃO executados, tela não conferida**)
+
+Cada empresa cliente tem o próprio projeto, cotas e faturamento no Google; por isso os valores que antes eram fixos no código passam a
+vir da configuração do cliente, **pelo mecanismo de sempre** (`.env` da instalação, `ENV_FILE`/`APP_DADOS`; `src/app/env.js` ganhou 4
+chaves na lista fixa). Código: `src/app/rotas-configuracao.js` (só lê números e calcula: sem arquivo, rede, log nem chave).
+
+| Variável (todas opcionais) | O que é | Faixa | Padrão |
+|---|---|---|---|
+| `GOOGLE_ROTAS_LIMITE_MENSAL` | **Limite local deste computador** por mês (horário do Pacífico). Pode ser **reduzido**, **nunca passa de 300**. | 1 a 300 | 300 |
+| `GOOGLE_ROTAS_INSTALACOES_ATIVAS` | Computadores da empresa que usam a mesma chave ao mesmo tempo. **Valor informado**: o aplicativo não vê os outros computadores. | 1 a 100 | 10 |
+| `GOOGLE_ROTAS_COTA_POR_MINUTO` | Cota por minuto do **projeto** do Google, como o cliente a configurou. **Valor informado**, não verificado nem controlado. | 1 a 10.000 | 100 |
+| `GOOGLE_ROTAS_COTA_DIARIA_INFORMADA` | Cota diária do **projeto**, **só para exibição** (não entra em nenhuma conta, limite ou ritmo). **Valor informado**, não verificado nem controlado. | 1 a 1.000.000 | 100 |
+
+- **O contador continua independente em cada computador:** o limite local **não limita o total da empresa** (dez instalações podem somar
+  até 10 × o limite local). A cota diária é **compartilhada por todo o projeto**, e o aplicativo **não vê o uso agregado** dos outros
+  computadores; ela pode bloquear consultas mesmo com saldo mensal local.
+- **Intervalo entre consultas, derivado, nunca configurável diretamente:** `60 × instalações ativas ÷ (0,8 × cota por minuto)` segundos
+  (em ms: `75.000 × instalações ÷ cota`, arredondado para cima). **Piso de 7.500 ms**: se a fórmula der menos, vale o piso (uma cota por
+  minuto alta não acelera o ritmo). **Teto de 10 minutos** (acréscimo de proteção, não pedido: acima disso a tela ficaria esperando; a
+  configuração é recusada). Padrão (10 e 100) = 7,5 s, igual ao de antes. Exemplos: 20 instalações com cota 100 = 15 s; 3 com cota 7 =
+  32,143 s; 10 com cota 400 = 1,875 s, logo vale 7,5 s.
+- **Ausência de configuração mantém tudo como estava** (300, 7,5 s, cotas 100 e 100; o `.env.example` traz as quatro linhas
+  **comentadas**).
+- **Valor inválido NUNCA cai no padrão** (inteiro só com algarismos; sem sinal, decimais, expoente, zeros à esquerda nem separadores;
+  variável definida e vazia também é inválida; acima de 300 no limite mensal é inválido, não "corrigido" para 300). A configuração fica
+  **inválida** e as rotas **bloqueadas** (`CONFIGURACAO_INVALIDA`, 503) **antes de qualquer leitura ou gravação do contador e antes de
+  qualquer chamada**: nada é consultado nem contado. A tela mostra, **nos dois modos**, qual variável e qual regra (nunca o valor
+  digitado), e o botão de consultar fica desativado. Com o recurso **desligado** continua valendo "desligado", e o aviso de configuração
+  inválida aparece junto, para corrigir antes de ligar. Para corrigir: editar o `.env` e **fechar e abrir** o aplicativo (a configuração é
+  lida na partida).
+- **Tela (visualização detalhada):** bloco "Parâmetros das rotas neste computador" com o valor ativo de cada um e a origem ("padrão" ou
+  "informado no .env"), rotulando o que é **limite local**, o que é **valor informado** (não verificado nem controlado) e a **cota
+  compartilhada do projeto**, e o cálculo do intervalo. Na simplificada só aparece o aviso de configuração inválida.
+- **Não mudou:** contar e gravar **antes** de cada chamada, sem tentativas automáticas, uma consulta por vez, URL exata do Google sem
+  redirecionamento, resultado só na tela (nada guardado nem exportado), a chave só no servidor. Nenhuma chamada real ao Google foi feita.
+  O `.env` real não foi lido nem alterado.
+- **Fora desta entrega:** o assistente da primeira execução (etapa 6 do instalador) e o acompanhamento da cota diária no Google Cloud.
+  Versão do projeto segue **0.2.0**; o instalado não tem esta configuração.
+- **Testes (escritos, NÃO executados):** `tests/unitarios/rotas-configuracao.test.js` (novo: padrões, valores válidos, fórmula e piso, valores
+  inválidos, `.env` simulado, bloqueio antes do contador com espiões, limite reduzido, ordem "contar antes", `.env.example`, tela nos dois
+  modos) e `env.test.js` (lista de chaves aceitas, atualizada).
+
 ## Pontos do IBGE e limitações (documentadas na tela e no Excel)
 
 - **Fonte:** IBGE, [Localidades do Brasil 2022](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/Localidades_do_Brasil/2022/)

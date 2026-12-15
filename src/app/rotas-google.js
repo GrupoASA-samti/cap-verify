@@ -8,8 +8,12 @@
  *   - SEM ESTADO: nao ha cache, historico, arquivo, JSON, log, mapa de resultados nem nada em memoria alem
  *     do instante da ultima chamada (para respeitar o ritmo). O resultado vai so ao navegador de quem pediu
  *     e se perde ao recarregar a pagina. Nao entra no lote, nem em /api/lotes, nem no Excel.
- *   - Limite mensal de 300 tentativas (Pacifico), contado e gravado ANTES de cada chamada, sem repeticao
- *     automatica. Lote maior que o saldo e recusado por inteiro.
+ *   - Limite mensal LOCAL de ate 300 tentativas (Pacifico; padrao 300, o cliente pode reduzir, nunca aumentar), contado e
+ *     gravado ANTES de cada chamada, sem repeticao automatica. Lote maior que o saldo e recusado por inteiro. O contador e
+ *     independente em cada computador: nao limita o total da empresa.
+ *   - Limites por cliente (15/12/2026, rotas-configuracao.js): limite mensal, instalacoes ativas, cota por minuto (o intervalo
+ *     sai da formula, com piso de 7,5 s) e cota diaria SO PARA EXIBICAO. Valores informados, nao verificados. Configuracao
+ *     INVALIDA = rotas bloqueadas (CONFIGURACAO_INVALIDA) antes de ler o contador, sem consumir nada e sem cair no padrao.
  *   - Cada empresa usa o PROPRIO projeto e conta de faturamento do Google; todos os computadores dela usam a
  *     MESMA chave da empresa. As cotas (100/dia e 100/min) sao do PROJETO, compartilhadas por todos esses
  *     computadores: nao se separam por computador nem por chave. Cada computador e independente (dados, fila e
@@ -28,17 +32,19 @@
  * carro sem transito em tempo real.
  */
 
-import { ErroDeContador, LIMITE_MENSAL } from './rotas-contador.js';
+import { ErroDeContador } from './rotas-contador.js';
 import { capitalDaUf, distanciaEmLinhaRetaEmMetros, FONTE as FONTE_DOS_PONTOS, DATUM } from '../connectors/localidades-ibge/index.js';
+import { descreverProblemas, lerConfiguracaoDasRotas, PISO_DO_INTERVALO_EM_MS } from './rotas-configuracao.js';
 
-// Cotas configuradas pelo usuario no Google Cloud (informadas em 28/11/2026). Sao do PROJETO do Google da
-// empresa, compartilhadas por todos os computadores dela (nao se separam por computador nem por chave).
-// So aparecem na tela: o aplicativo nao consegue conferi-las.
+// PADROES (sem configuracao do cliente). Cotas do projeto do Google da empresa (informadas em 28/11/2026), compartilhadas por
+// todos os computadores dela (nao se separam por computador nem por chave). So aparecem na tela: o aplicativo nao consegue
+// conferi-las. Cada cliente pode informar as dele em rotas-configuracao.js (.env); a ausencia de configuracao usa estes valores.
 export const COTA_DIARIA_DO_GOOGLE = 100;
 export const COTA_POR_MINUTO_DO_GOOGLE = 100;
-// Por computador (decisao do usuario): 7,5 s = 8 por minuto. Com ate 10 instalacoes ativas no mesmo projeto,
-// 80 por minuto: margem de 20% sob a cota compartilhada de 100/min. Nao protege a cota diaria compartilhada.
-export const INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS = 7_500;
+// PISO do intervalo por computador (decisao do usuario): 7,5 s = 8 por minuto. O intervalo em uso sai da formula
+// 60 x instalacoes ativas / (0,8 x cota por minuto), nunca abaixo deste piso (padrao: 10 instalacoes e 100/min = 7,5 s).
+// Nao protege a cota diaria compartilhada.
+export const INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS = PISO_DO_INTERVALO_EM_MS;
 export const MAXIMO_POR_LOTE = 30;
 export const PROVEDOR = 'Google Maps (Routes API)';
 export const CRITERIO = 'Rota de carro (DRIVE), sem trânsito em tempo real (TRAFFIC_UNAWARE)';
@@ -65,6 +71,8 @@ export const recursoLigado = (valor) => String(valor ?? '').trim().toLowerCase()
  * @param {(p: object) => Promise<object>} config.calcularDistancia  conector do Google (UMA chamada por vez)
  * @param {() => Promise<{ itens: Array<{ codigoIbge: string, nome: string, uf: string }> }>} config.obterMunicipios
  * @param {Record<string, string>} [config.semPrefeitura]
+ * @param {ReturnType<typeof lerConfiguracaoDasRotas>} [config.configuracaoDeRotas]  limites do cliente (rotas-configuracao.js);
+ *   ausente = padroes de sempre. INVALIDA = nenhuma consulta e nenhuma contagem: o contador nem e lido.
  */
 export function criarServicoRotasGoogle({
   configuracao,
@@ -75,7 +83,8 @@ export function criarServicoRotasGoogle({
   semPrefeitura = {},
   agora = () => new Date(),
   esperar = (ms) => new Promise((r) => setTimeout(r, ms)),
-  intervaloMinimoMs = INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS,
+  configuracaoDeRotas = lerConfiguracaoDasRotas({}),
+  intervaloMinimoMs = configuracaoDeRotas.valida ? configuracaoDeRotas.intervaloMinimoMs : INTERVALO_MINIMO_ENTRE_CHAMADAS_EM_MS,
 }) {
   const { ativo } = configuracao;
   const chave = configuracao.chave; // so aqui dentro; nunca sai
@@ -103,6 +112,11 @@ export function criarServicoRotasGoogle({
 
   const exigirLigado = () => {
     if (!ativo) throw new ErroRotas(403, 'DESLIGADO', 'A consulta de rotas pelo Google está desligada.');
+    // Configuracao dos limites invalida: bloqueia ANTES de qualquer leitura ou gravacao do contador e de qualquer chamada.
+    // Nunca cai no padrao em silencio.
+    if (!configuracaoDeRotas.valida) {
+      throw new ErroRotas(503, 'CONFIGURACAO_INVALIDA', `A configuração dos limites das rotas é inválida; nenhuma consulta foi feita nem contada. ${descreverProblemas(configuracaoDeRotas)}`, { problemas: configuracaoDeRotas.problemas });
+    }
     if (typeof chave !== 'string' || chave.length < 10) throw new ErroRotas(503, 'SEM_CHAVE', 'A chave de API do Google não está configurada no servidor.');
   };
 
@@ -121,9 +135,12 @@ export function criarServicoRotasGoogle({
 
   return {
     async estado() {
-      const contagem = await contador.estado();
+      const configValida = configuracaoDeRotas.valida;
+      // Configuracao invalida: o contador nem e lido (nada e consumido nem consultado) e nao ha limite a mostrar.
+      const contagem = configValida ? await contador.estado() : null;
       let situacao = 'pronto';
       if (!ativo) situacao = 'desligado';
+      else if (!configValida) situacao = 'configuracao-invalida';
       else if (typeof chave !== 'string' || chave.length < 10) situacao = 'sem-chave';
       else if (contagem.situacao !== 'ok') situacao = 'bloqueado';
       else if (contagem.restantes === 0) situacao = 'limite-atingido';
@@ -131,14 +148,16 @@ export function criarServicoRotasGoogle({
         situacao,
         ativo,
         chaveConfigurada: typeof chave === 'string' && chave.length >= 10, // so verdadeiro/falso: nunca a chave
-        limiteMensal: LIMITE_MENSAL,
+        limiteMensal: configValida ? contador.limite : null, // o que o contador de fato aplica (limite LOCAL deste computador)
         contador: contagem,
-        cotasDoGoogle: {
-          porDia: COTA_DIARIA_DO_GOOGLE,
-          porMinuto: COTA_POR_MINUTO_DO_GOOGLE,
-          nota: 'Configuradas por você no Google Cloud; o aplicativo não consegue conferi-las. São do projeto do Google da empresa e compartilhadas por todos os computadores dela: não se separam por computador nem por chave. O limite mensal do aplicativo é deste computador; a cota diária do projeto pode bloquear consultas mesmo com saldo mensal aqui. Um não substitui o outro.',
-        },
-        intervaloMinimoSegundos: intervaloMinimoMs / 1000,
+        cotasDoGoogle: configValida ? {
+          porDia: configuracaoDeRotas.cotaDiariaInformada,
+          porMinuto: configuracaoDeRotas.cotaPorMinuto,
+          nota: 'Valores informados pelo cliente (ou os padrões de 100 e 100); o aplicativo não os verifica nem os controla e não consegue conferi-los no Google Cloud. São do projeto do Google da empresa e compartilhadas por todos os computadores dela: não se separam por computador nem por chave. O limite mensal do aplicativo é deste computador; a cota diária do projeto pode bloquear consultas mesmo com saldo mensal aqui. Um não substitui o outro. O aplicativo não vê o uso dos outros computadores.',
+        } : null,
+        intervaloMinimoSegundos: configValida ? intervaloMinimoMs / 1000 : null,
+        // Parametros ativos (so numeros e rotulos; nunca a chave). Na tela, so na visualizacao detalhada.
+        configuracao: configuracaoDeRotas,
         maximoPorLote: MAXIMO_POR_LOTE,
       };
     },

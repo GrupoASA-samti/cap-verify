@@ -189,7 +189,8 @@ download não verificado**. Sem excluir, renomear ou abrir pasta. Detalhes: `doc
 **Testes PENDENTES de execução (08 a 14/12/2026):** `manual-alerta-dados.test.js`, `manual-avisos.test.js` (um teste trocado),
 `versao-na-tela.test.js`, `exportacoes-lista-na-tela.test.js`, `quarentena.test.js` (um teste novo: desde 14/12/2026 o aviso de
 quarentena antiga mostra o nome do arquivo só no detalhado), `selecao-aviso-nome-do-arquivo.test.js` (novo, 15/12/2026: os avisos da
-seleção salva mostram nome e caminho do arquivo só no detalhado; só apresentação) e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
+seleção salva mostram nome e caminho do arquivo só no detalhado; só apresentação), `rotas-configuracao.test.js` (novo, 15/12/2026:
+limites das rotas por cliente) e `env.test.js` (lista de chaves aceitas atualizada) e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
 atual). Versão do projeto segue **0.2.0**; o instalado não tem o alerta, a versão no rodapé nem a lista.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
@@ -383,6 +384,17 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   `GOOGLE_ROTAS_ATIVO=sim` desde 17/11/2026, e em 28/11/2026 o usuário pediu para mantê-lo ligado para os
   testes internos ("não tem problema se gastar"). O assistente **continua sem fazer chamadas reais por conta
   própria**: quem consulta é o usuário, pela tela. O `.env.example` segue `nao` (instalação nova começa desligada).
+  **Limites por cliente no `.env` (Fase 9 reduzida, decisões do usuário em 15/12/2026): IMPLEMENTADO; testes escritos e NÃO executados,
+  tela não conferida.** `src/app/rotas-configuracao.js`, pelo mecanismo existente do `.env` (`env.js` ganhou 4 chaves):
+  `GOOGLE_ROTAS_LIMITE_MENSAL` (1 a 300, padrão 300; **local a cada computador, nunca passa de 300, não limita o total da empresa**),
+  `GOOGLE_ROTAS_INSTALACOES_ATIVAS` (1 a 100, padrão 10) e `GOOGLE_ROTAS_COTA_POR_MINUTO` (1 a 10.000, padrão 100), ambos **valores
+  informados, não verificados nem controlados**, e `GOOGLE_ROTAS_COTA_DIARIA_INFORMADA` (padrão 100, **só para exibição**). O **intervalo
+  não é configurável diretamente**: `60 × instalações ÷ (0,8 × cota por minuto)`, **piso de 7,5 s** (teto de 10 min, proteção
+  acrescentada). A cota diária é compartilhada pelo projeto e o aplicativo não vê o uso dos outros computadores. **Ausência de configuração
+  = padrões de sempre; valor inválido NÃO cai no padrão**: bloqueia as rotas (`CONFIGURACAO_INVALIDA`) antes de ler o contador e antes de
+  qualquer chamada, sem consumir nada. Na visualização detalhada aparece o bloco de parâmetros ativos; o aviso de configuração inválida
+  fica nos dois modos. Contar antes, sem tentativas automáticas, resultado só na tela e a chave só no servidor **não mudaram**; nenhuma
+  chamada real ao Google; `.env` real não lido. Detalhes: `docs/app-web-etapa-06.md`, `docs/kit-lgpd-produto.md` (Fase 9).
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.

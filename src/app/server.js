@@ -35,6 +35,7 @@ import { listarQuarentena } from './quarentena.js';
 import { carregarEnv } from './env.js';
 import { criarContador } from './rotas-contador.js';
 import { criarServicoRotasGoogle, ErroRotas, recursoLigado } from './rotas-google.js';
+import { lerConfiguracaoDasRotas } from './rotas-configuracao.js';
 import { calcularDistancia } from '../connectors/google-rotas/index.js';
 import { obterLocalidades } from '../connectors/localidades-ibge/index.js';
 
@@ -102,9 +103,13 @@ delete process.env.GOOGLE_MAPS_ROUTES_API_KEY;
 // Pasta do cache (CACHE_DIR, senao <APP_DADOS>/cache, senao cache/ do projeto): a mesma regra para a lista de municipios e para
 // o arquivo de localidades (ver caminhos.js).
 const pastaDoCacheDeLocalidades = pastaDoCache();
+// Limites das rotas por cliente (15/12/2026): lidos do ambiente (.env pelo mecanismo de sempre). Ausente = padroes de sempre;
+// INVALIDO = o servico bloqueia as rotas sem ler nem gravar o contador (nunca cai no padrao em silencio).
+const configuracaoDasRotas = lerConfiguracaoDasRotas();
 const servicoRotasGoogle = criarServicoRotasGoogle({
   configuracao: { ativo: rotasGoogleLigado, chave: chaveDoGoogle },
-  contador: criarContador({ pasta: pastaDosDadosManuais() }),
+  configuracaoDeRotas: configuracaoDasRotas,
+  contador: criarContador({ pasta: pastaDosDadosManuais(), ...(configuracaoDasRotas.valida ? { limite: configuracaoDasRotas.limiteMensal } : {}) }),
   obterLocalidades: () => obterLocalidades({ pastaDoCache: pastaDoCacheDeLocalidades }),
   calcularDistancia,
   obterMunicipios,
@@ -427,7 +432,9 @@ servidor.listen(PORTA, HOST, () => {
   servicoRotasGoogle.estado().then((e) => {
     if (e.situacao === 'desligado') console.log('[rotas google] DESLIGADO (padrão). Nenhuma chamada ao Google será feita.');
     else if (e.situacao === 'pronto') console.log(`[rotas google] ATIVO: limite mensal de ${e.limiteMensal} consultas (horário do Pacífico).`);
+    else if (e.situacao === 'configuracao-invalida') console.warn('[rotas google] ATIVO, mas a configuração dos limites é inválida. Nenhuma chamada será feita nem contada até corrigir o .env.');
     else console.warn(`[rotas google] ATIVO, mas BLOQUEADO (${e.situacao}). Nenhuma chamada será feita até resolver.`);
+    if (e.situacao !== 'configuracao-invalida' && !e.configuracao?.valida) console.warn('[rotas google] a configuração dos limites (.env) é inválida e precisa ser corrigida antes de ligar o recurso.');
   }).catch(() => console.warn('[rotas google] não foi possível ler o estado do contador.'));
   // Prepara os dados manuais (cria a pasta, confere o arquivo). Se estiver corrompido, o servidor continua de pe,
   // mas a conferencia manual fica bloqueada e a interface mostra o motivo (nada e sobrescrito).

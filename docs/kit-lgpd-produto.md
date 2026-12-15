@@ -687,7 +687,16 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - **Continua pendente:** etapas 6 a 8; confirmação jurídica da licença do `worker-f` antes de distribuição comercial. **Não é a
       última etapa global.**
 
-#### Fase 9 — Configuração por cliente (M)
+#### Fase 9 — Configuração por cliente (M) — **parte das rotas IMPLEMENTADA em 15/12/2026 (testes escritos e NÃO executados, tela não conferida)**
+- **Implementado (versão reduzida, decisões do usuário em 15/12/2026):** os limites das rotas vêm do `.env` da instalação, pelo mecanismo
+  existente: `GOOGLE_ROTAS_LIMITE_MENSAL` (1 a 300, padrão 300; **local a cada computador, nunca passa de 300, não limita o total da
+  empresa**), `GOOGLE_ROTAS_INSTALACOES_ATIVAS` (padrão 10) e `GOOGLE_ROTAS_COTA_POR_MINUTO` (padrão 100), ambos **valores informados**, e
+  `GOOGLE_ROTAS_COTA_DIARIA_INFORMADA` (padrão 100, **só para exibição**, informada, não verificada nem controlada). O intervalo **não é
+  configurável diretamente**: sai de `60 × instalações ÷ (0,8 × cota por minuto)`, com piso de 7,5 s (e teto de 10 min como proteção).
+  Ausência de configuração = padrões de sempre; **valor inválido bloqueia as rotas** com o motivo, antes de ler o contador e sem cair no
+  padrão. Detalhes: `docs/app-web-etapa-06.md` ("Limites por cliente no `.env`"). **Continua pendente nesta fase:** nenhuma outra
+  configuração por cliente (o assistente da primeira execução é a etapa 6 do instalador, separada), e o acompanhamento da cota diária no
+  Google Cloud (sem responsável nem frequência definidos, por decisão do usuário). Itens abaixo: texto original do plano.
 - **O quê:** tirar do código os valores que são nossos (limite de 300/mês, cotas exibidas de 100/100, intervalo entre consultas) e
   passar para uma configuração do cliente, com valores padrão seguros.
 - **Por quê:** cada cliente terá a **própria chave, a própria conta de faturamento e as próprias cotas** no Google.

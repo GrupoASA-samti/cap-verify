@@ -41,11 +41,20 @@ const rotasPost = (url, corpo) => rotasFetch(url, {
   signal: rotasAbortador?.signal,
 });
 
+// Motivos da configuracao dos limites invalida (so nomes de variaveis e regras fixas vindas do servidor; nunca o valor digitado).
+function rotasProblemasDaConfiguracao(e) {
+  const problemas = e?.configuracao?.valida === false ? (e.configuracao.problemas ?? []) : [];
+  return problemas.map((p) => `${p.variavel}: ${p.motivo}`).join(' ');
+}
+
 function rotasMensagemDoEstado(e) {
   if (!e) return 'Carregando o estado da consulta de rotas…';
+  const problemasDaConfiguracao = rotasProblemasDaConfiguracao(e);
   switch (e.situacao) {
     case 'desligado':
-      return 'A consulta de rotas pelo Google está DESLIGADA. Ela só é ligada depois de você confirmar, no Google Cloud, as cotas de 100 consultas por dia e de 100 por minuto (do projeto inteiro), a franquia disponível e a conta de faturamento (veja docs/app-web-etapa-06.md).';
+      return `A consulta de rotas pelo Google está DESLIGADA. Ela só é ligada depois de você confirmar, no Google Cloud, as cotas do projeto (por padrão, 100 consultas por dia e 100 por minuto, do projeto inteiro), a franquia disponível e a conta de faturamento (veja docs/app-web-etapa-06.md).${problemasDaConfiguracao ? ` Atenção: a configuração dos limites (.env) está inválida e precisa ser corrigida antes de ligar. ${problemasDaConfiguracao}` : ''}`;
+    case 'configuracao-invalida':
+      return `A consulta de rotas está BLOQUEADA: a configuração dos limites (.env) é inválida. Nenhuma consulta será feita nem contada até corrigir o arquivo e reiniciar o aplicativo. ${problemasDaConfiguracao}`;
     case 'sem-chave':
       return 'A consulta de rotas está ligada, mas a chave de API do Google não está configurada no servidor. Nenhuma consulta será feita.';
     case 'bloqueado':
@@ -89,6 +98,33 @@ function rotasLinhaDoMunicipio(m) {
     el('td', {}, situacao, nota ? el('div', { class: notaEhTecnica ? 'meta so-detalhado' : 'meta' }, nota) : null));
 }
 
+const rotasOrigemDoValor = (c, campo) => (c.origens?.[campo] === 'informado' ? 'informado no .env' : 'padrão');
+const rotasSegundos = (ms) => (ms / 1000).toLocaleString('pt-BR');
+
+/**
+ * Parametros ativos das rotas, SO NA VISUALIZACAO DETALHADA (o aviso de configuracao invalida fica nos dois modos, em
+ * rotasMensagemDoEstado). Cada linha diz o que e limite LOCAL, o que e valor INFORMADO pelo cliente e o que e cota
+ * COMPARTILHADA do projeto. Sem `configuracao` na resposta (servidor antigo), nada e mostrado.
+ */
+function rotasDesenharParametros(e) {
+  const alvo = $('rotas-parametros');
+  const c = e?.configuracao;
+  if (!c) { alvo.replaceChildren(); return; }
+  const titulo = el('strong', {}, 'Parâmetros das rotas neste computador');
+  if (!c.valida) {
+    alvo.replaceChildren(el('div', { class: 'so-detalhado' }, titulo, el('p', { class: 'dica' }, `Configuração inválida; as rotas ficam bloqueadas até corrigir. ${rotasProblemasDaConfiguracao(e)}`)));
+    return;
+  }
+  const linhas = [
+    `Limite mensal local: ${c.limiteMensal} consulta(s) por mês (${rotasOrigemDoValor(c, 'limiteMensal')}; nunca passa de ${c.limiteMaximo}). Vale só para este computador: o contador é independente em cada computador e não limita o total da empresa.`,
+    `Instalações ativas informadas: ${c.instalacoesAtivas} (${rotasOrigemDoValor(c, 'instalacoesAtivas')}). Valor informado pelo cliente; o aplicativo não vê os outros computadores.`,
+    `Cota por minuto do projeto, informada: ${c.cotaPorMinuto} (${rotasOrigemDoValor(c, 'cotaPorMinuto')}). Valor informado, não verificado nem controlado pelo aplicativo; é do projeto do Google e compartilhada por todos os computadores da empresa.`,
+    `Intervalo entre consultas neste computador: ${rotasSegundos(c.intervaloMinimoMs)} s, calculado por 60 × instalações ativas ÷ (0,8 × cota por minuto) = ${rotasSegundos(c.intervaloCalculadoMs)} s${c.peloPiso ? `; como ficou abaixo do mínimo de ${rotasSegundos(c.pisoMs)} s, vale o mínimo` : ''}. Não é configurável diretamente.`,
+    `Cota diária do projeto, informada: ${c.cotaDiariaInformada} (${rotasOrigemDoValor(c, 'cotaDiariaInformada')}). Valor informado pelo cliente, só para exibição: não verificado nem controlado pelo aplicativo. É compartilhada por todo o projeto, o aplicativo não vê o uso dos outros computadores, e ela pode bloquear consultas mesmo com saldo mensal aqui.`,
+  ];
+  alvo.replaceChildren(el('div', { class: 'so-detalhado' }, titulo, el('ul', { class: 'dica lista-simples' }, linhas.map((l) => el('li', {}, l)))));
+}
+
 function rotasDesenhar() {
   if (!rotasObterSelecionados) return;
   const selecionados = rotasObterSelecionados();
@@ -100,6 +136,7 @@ function rotasDesenhar() {
   const mensagem = rotasMensagemDoEstado(e);
   aviso.textContent = mensagem;
   aviso.hidden = mensagem === '';
+  rotasDesenharParametros(e);
 
   const uso = $('rotas-uso');
   if (e?.contador?.situacao === 'ok') {
