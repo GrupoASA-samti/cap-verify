@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { adquirirTrava } from '../ciclo.js';
+import { adquirirTrava, nomeDaTravaDoServidor, travaDoServidorLivre } from '../ciclo.js';
 import { raizDosDadosDoApp } from '../../src/app/caminhos.js';
 import { NOME_DA_PASTA_DE_DADOS, nomeDaTravaDoAplicativo } from './lancar.js';
 
@@ -150,8 +150,8 @@ const versaoInstalada = (pasta) => lerManifesto(pasta).then((m) => m.versao, () 
  * @returns {Promise<{ codigo: number, destino: string|null, anterior: string|null }>} `codigo` segue CODIGOS_DA_INSTALACAO
  */
 export async function instalar({
-  origem, env = process.env, log = () => {}, nomeTrava = nomeDaTravaDoAplicativo(), copiar = copyFile, renomear = rename,
-  agora = () => new Date(),
+  origem, env = process.env, log = () => {}, nomeTrava = nomeDaTravaDoAplicativo(), nomeTravaDoServidor = nomeDaTravaDoServidor(nomeTrava),
+  copiar = copyFile, renomear = rename, agora = () => new Date(),
 }) {
   const r = { codigo: CODIGOS_DA_INSTALACAO.ok, destino: null, anterior: null };
   const parar = (codigo, ...mensagens) => {
@@ -167,6 +167,11 @@ export async function instalar({
 
     trava = await adquirirTrava(nomeTrava);
     if (!trava) return parar(CODIGOS_DA_INSTALACAO.aplicativoAberto, 'O aplicativo está aberto neste usuário. Feche a janela dele e instale de novo. Nada foi alterado.');
+    // A trava acima e do iniciador e some quando ele termina; um servidor de uma execucao anterior pode estar vivo (a saida dele nao
+    // foi confirmada) e segura a PROPRIA trava. Substituir a instalacao debaixo de um servidor em execucao e recusado.
+    if (!(await travaDoServidorLivre(nomeTravaDoServidor))) {
+      return parar(CODIGOS_DA_INSTALACAO.aplicativoAberto, 'Há um servidor do aplicativo ainda ativo neste usuário (restou de uma execução anterior). Feche o "node.exe" aberto pelo aplicativo (Gerenciador de Tarefas) e instale de novo. Nada foi alterado.');
+    }
 
     // Um atalho ou juncao no lugar destas pastas poderia levar a gravacao para outro lugar (inclusive para os dados).
     for (const pasta of [programa, atual]) {

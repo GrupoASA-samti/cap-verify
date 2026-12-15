@@ -53,6 +53,30 @@ const comPrazo = (promessa, ms) => {
 };
 const unicos = (lista) => [...new Set(lista)].sort();
 
+/**
+ * Encerramento ORDENADO do servidor simulado (copia de criarFechamentoDoServidor de ../ciclo.js: esta pasta so importa arquivos
+ * da propria pasta; um teste compara as duas). Fecha o pipe (o servidor para de aceitar pedidos e deixa os em andamento
+ * terminarem), espera o processo sair por conta propria e so entao encerra o PROPRIO processo que abrimos.
+ */
+export function criarFechamentoDoServidor(filho, { ordenadoMs = 15_000, forcadoMs = 5_000 } = {}) {
+  let modo = null;
+  const modoDaSaida = () => {
+    if (filho.exitCode === 0) return 'ordenado';
+    if (filho.exitCode === 3) return 'operacoes-interrompidas';
+    if (filho.exitCode === 4) return 'limite-maximo';
+    return 'saida-inesperada';
+  };
+  const fechar = async () => {
+    try { filho.stdin.end(); } catch { /* ja fechado */ }
+    if (await comPrazo(esperarSaida(filho), ordenadoMs)) { modo = modoDaSaida(); return true; }
+    filho.kill();
+    const saiu = await comPrazo(esperarSaida(filho), forcadoMs);
+    modo = saiu ? 'forcado' : 'nao-confirmado';
+    return saiu;
+  };
+  return { fechar, modo: () => modo };
+}
+
 /** Resumo do que o isolamento registrou: o que foi simulado, o que foi recusado e os pedidos recebidos. */
 export function resumirEventos(eventos) {
   const de = (tipo) => eventos.filter((e) => e.tipo === tipo);
@@ -84,12 +108,7 @@ export async function iniciarAppSimulado({ appDados, base, env = process.env, po
   let erros = '';
   filho.stderr.on('data', (d) => { erros = (erros + d).slice(-800); });
   filho.stdin.on('error', () => {});
-  const fechar = async () => {
-    try { filho.stdin.end(); } catch { /* ja fechado */ }
-    if (await comPrazo(esperarSaida(filho), 5_000)) return true;
-    filho.kill();
-    return comPrazo(esperarSaida(filho), 5_000);
-  };
+  const { fechar, modo } = criarFechamentoDoServidor(filho);
   const url = `http://127.0.0.1:${escolhida}/`;
   return new Promise((resolve, reject) => {
     let isolado = false;
@@ -110,7 +129,7 @@ export async function iniciarAppSimulado({ appDados, base, env = process.env, po
       }
       if (isolado && ouvindo) {
         clearTimeout(temporizador);
-        resolve({ filho, pid: filho.pid, porta: escolhida, url, nome: 'Servidor real do projeto (fontes simuladas)', fechar, resumo: () => resumirEventos(eventos), ambiente });
+        resolve({ filho, pid: filho.pid, porta: escolhida, url, nome: 'Servidor real do projeto (fontes simuladas)', fechar, modo, resumo: () => resumirEventos(eventos), ambiente });
       }
       return undefined;
     });

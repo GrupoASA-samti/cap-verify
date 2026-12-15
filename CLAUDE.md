@@ -191,7 +191,8 @@ download não verificado**. Sem excluir, renomear ou abrir pasta. Detalhes: `doc
 quarentena antiga mostra o nome do arquivo só no detalhado), `selecao-aviso-nome-do-arquivo.test.js` (novo, 15/12/2026: os avisos da
 seleção salva mostram nome e caminho do arquivo só no detalhado; só apresentação), `rotas-configuracao.test.js` (novo, 15/12/2026:
 limites das rotas por cliente), `env.test.js` (lista de chaves aceitas atualizada), `registros-sem-mensagem-bruta.test.js` (novo,
-15/12/2026: registros do servidor com mensagens fixas) e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
+15/12/2026: registros do servidor com mensagens fixas), e a suíte inteira (`encerramento-ordenado.test.js`, `instalador.test.js`, `prototipo-desktop.test.js`, `pacote-portatil.test.js` e
+`app-simulado.test.js` foram executados em 15/12/2026: 102 de 102 na última execução; isso não cobre o resto da suíte) (o 528 de 528 de 07/12/2026 não vale para o código
 atual). Versão do projeto segue **0.2.0**; o instalado não tem o alerta, a versão no rodapé nem a lista.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
@@ -402,6 +403,27 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   (ex.: `EACCES`) só se tiver formato de código (`src/app/registro-seguro.js`). **Nunca registrar** conteúdo de consultas, respostas de
   fontes, nomes de arquivos ou dados digitados. Respostas da API, avisos e motivos da tela e o fluxo **não mudaram**. Não cobre `desktop/`,
   `exemplos/` nem a saída do próprio Node numa exceção não tratada. Detalhes: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
+- **Encerramento ordenado do servidor (15/12/2026, parte "encerramento" do endurecimento): IMPLEMENTADO; testes executados em 15/12/2026
+  só nos 5 arquivos abaixo (102 de 102 na última execução única, Edge falso, sem janela real); a suíte inteira, um pacote real e a
+  janela real NÃO foram validados.** Executados: `encerramento-ordenado.test.js`, `instalador.test.js`, `prototipo-desktop.test.js`,
+  `pacote-portatil.test.js` (pacotes falsos em pasta temporária; Node falso) e `app-simulado.test.js` (os dois últimos sobem o código do
+  servidor sob isolamento, fontes simuladas e pastas temporárias). Ao fechar a janela (o iniciador fecha o pipe de entrada do
+  servidor), o servidor **para de aceitar pedidos** (503 numa conexão já aberta), **deixa os pedidos e consultas em andamento terminarem
+  (até 10 s; o lote em andamento é cancelado, sem município novo)** e sai: código **0** (tudo terminou), **3** (prazo esgotado, operações
+  interrompidas) ou **4** (limite máximo de 13 s da corda de vida). Código novo em `src/app/encerramento.js` (sem importações, sem
+  `console.*`); só o `http.Server` do próprio aplicativo é fechado; **os registros com mensagens fixas não foram alterados**. O iniciador
+  (`criarFechamentoDoServidor`, `desktop/ciclo.js`) espera até 15 s a saída por conta própria e só então encerra (`kill()`) **o processo que
+  ele abriu**; sem PowerShell, WMI, `tasklist` nem outro executável. **Se o encerramento do servidor não for confirmado:** "NÃO CONFIRMADO"
+  no registro, código 6, **a pasta temporária não é apagada** (como já valia com o perfil do Edge em uso) e **a trava de instância única
+  é MANTIDA enquanto o iniciador espera a saída do servidor (até 60 s; um 2º Ctrl+C desiste)**: a segunda instância e o instalador (mesma
+  trava) seguem recusados. **Depois que o iniciador termina (a trava dele some com o processo), vale a TRAVA DO PRÓPRIO SERVIDOR:** o
+  processo do servidor segura um *named pipe* próprio (`<trava do app>-servidor`, via `desktop/portatil/corda-de-vida.js`, fora de
+  `src/`) enquanto viver; o Windows o solta quando ele morre, até à força. O **iniciador** (código 7, antes de criar qualquer coisa) e o
+  **instalador** conferem essa trava e **recusam** abrir/instalar com um servidor antigo vivo; um servidor novo com a trava ocupada
+  não inicia. Sem serviço do Windows, sem arquivo, sem rede. Só vale para servidor iniciado pelo iniciador do pacote (que passa o nome
+  pela variável `TRAVA_DO_SERVIDOR`); o aviso manda fechar o `node.exe` aberto pelo aplicativo. (A primeira versão soltava a trava na
+  hora; corrigido em 15/12/2026 a pedido do usuário.) Sem o evento de encerramento (`npm run web`, servidor de teste do protótipo) nada mudou. Versão segue **0.2.0**; nenhum pacote foi gerado.
+  Detalhes e limites: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.

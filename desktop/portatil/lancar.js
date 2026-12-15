@@ -15,7 +15,9 @@ import net from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CODIGOS, executarPrototipo, nomeDaTravaPadrao } from '../ciclo.js';
+import {
+  CODIGOS, VARIAVEL_DA_TRAVA_DO_SERVIDOR, criarFechamentoDoServidor, executarPrototipo, nomeDaTravaDoServidor, nomeDaTravaPadrao,
+} from '../ciclo.js';
 import { raizDosDadosDoApp } from '../../src/app/caminhos.js';
 
 /** Pasta `app/` do pacote (onde ficam src/, desktop/, node_modules/ e package.json). */
@@ -60,38 +62,27 @@ function portaLivre() {
   });
 }
 
-const esperarSaida = (filho) => (filho.exitCode !== null || filho.signalCode !== null
-  ? Promise.resolve()
-  : new Promise((resolve) => filho.once('exit', () => resolve())));
-const comPrazo = (promessa, ms) => {
-  let temporizador;
-  return Promise.race([promessa.then(() => true), new Promise((r) => { temporizador = setTimeout(() => r(false), ms); })])
-    .finally(() => clearTimeout(temporizador));
-};
-
 /**
  * Sobe o servidor do pacote. `preCarregar`, `ambienteExtra` e `aoEvento` existem para o TESTE do pacote (isolamento e fontes
  * simuladas); o iniciador entregue ao usuario nao os usa e nao ha variavel nem argumento que os ligue.
  */
 export async function iniciarServidorDoPacote({
   env, executavel = process.execPath, raizDoApp = RAIZ_DO_APP, porta = null, preCarregar = [], ambienteExtra = {}, aoEvento = () => {},
-  prazoMs = 30_000,
+  prazoMs = 30_000, travaDoServidor = null,
 }) {
   const escolhida = porta ?? (await portaLivre());
   const corda = pathToFileURL(path.join(raizDoApp, 'desktop', 'portatil', 'corda-de-vida.js')).href;
   const argumentos = [corda, ...preCarregar].flatMap((modulo) => ['--import', modulo]).concat(path.join('src', 'app', 'server.js'));
   const filho = spawn(executavel, argumentos, {
-    cwd: raizDoApp, env: { ...env, ...ambienteExtra, PORT: String(escolhida) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+    // O servidor segura a PROPRIA trava nomeada enquanto viver (corda-de-vida.js); ver a trava do servidor em ../ciclo.js.
+    cwd: raizDoApp, env: { ...env, ...ambienteExtra, ...(travaDoServidor ? { [VARIAVEL_DA_TRAVA_DO_SERVIDOR]: travaDoServidor } : {}), PORT: String(escolhida) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
   });
   let erros = '';
   filho.stderr.on('data', (d) => { erros = (erros + d).slice(-800); });
   filho.stdin.on('error', () => {});
-  const fechar = async () => {
-    try { filho.stdin.end(); } catch { /* ja fechado */ }
-    if (await comPrazo(esperarSaida(filho), 5_000)) return true;
-    filho.kill();
-    return comPrazo(esperarSaida(filho), 5_000);
-  };
+  // Encerramento ORDENADO: fecha o pipe (o servidor para de aceitar pedidos e deixa os em andamento terminarem) e so depois do
+  // prazo encerra o proprio processo que abrimos. Ver criarFechamentoDoServidor em ../ciclo.js.
+  const { fechar, modo } = criarFechamentoDoServidor(filho);
   return new Promise((resolve, reject) => {
     const temporizador = setTimeout(() => { filho.kill(); reject(new Error('o servidor não ficou pronto a tempo.')); }, prazoMs);
     filho.once('error', (erro) => { clearTimeout(temporizador); reject(erro); });
@@ -100,7 +91,7 @@ export async function iniciarServidorDoPacote({
       aoEvento(linha);
       if (!linha.startsWith('{') && linha.includes(`http://127.0.0.1:${escolhida}`)) {
         clearTimeout(temporizador);
-        resolve({ filho, pid: filho.pid, porta: escolhida, url: `http://127.0.0.1:${escolhida}/`, nome: 'Servidor do aplicativo', fechar });
+        resolve({ filho, pid: filho.pid, porta: escolhida, url: `http://127.0.0.1:${escolhida}/`, nome: 'Servidor do aplicativo', fechar, modo });
       }
     });
   });
@@ -111,8 +102,9 @@ export async function iniciarServidorDoPacote({
  * @returns {Promise<object>} relatorio do ciclo (ver executarPrototipo); `codigo` segue CODIGOS
  */
 export async function executarPortatil({
-  env = process.env, raizDoPacote = path.dirname(RAIZ_DO_APP), iniciarServidor = ({ env: ambiente }) => iniciarServidorDoPacote({ env: ambiente }),
-  nomeTrava = nomeDaTravaDoAplicativo(), log = () => {}, ...opcoes
+  env = process.env, raizDoPacote = path.dirname(RAIZ_DO_APP),
+  iniciarServidor = ({ env: ambiente, travaDoServidor }) => iniciarServidorDoPacote({ env: ambiente, travaDoServidor }),
+  nomeTrava = nomeDaTravaDoAplicativo(), nomeTravaDoServidor = nomeDaTravaDoServidor(nomeTrava), log = () => {}, ...opcoes
 } = {}) {
   let appDados;
   try {
@@ -126,6 +118,7 @@ export async function executarPortatil({
     env,
     log,
     nomeTrava,
+    nomeTravaDoServidor,
     iniciarServidor,
     appDados,
     baseTemporaria: path.join(appDados, 'tmp'),

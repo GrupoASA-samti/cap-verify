@@ -33,6 +33,7 @@ export const PASTA_DO_DESKTOP = path.dirname(fileURLToPath(import.meta.url));
 export const BASE_TEMPORARIA_PADRAO = path.join(PASTA_DO_DESKTOP, '.tmp');
 export const CODIGOS = Object.freeze({
   ok: 0, erroDeConfiguracao: 1, edgeAusente: 2, jaAberto: 3, servidor: 4, fechamentoNaoConfirmado: 5, limpeza: 6,
+  servidorAnteriorAtivo: 7,
 });
 
 export const MENSAGEM_SEM_EDGE =
@@ -120,8 +121,36 @@ export function adquirirTrava(nome) {
   });
 }
 
+// ------------------------------------------------------------------------------------------------ trava do SERVIDOR
+/**
+ * A trava de instancia unica acima e do processo do INICIADOR e some quando ele termina. Para o caso de um servidor continuar vivo
+ * depois do iniciador (saida nao confirmada), o proprio PROCESSO DO SERVIDOR segura uma segunda trava nomeada, ate morrer
+ * (desktop/portatil/corda-de-vida.js, carregado dentro dele): o Windows a solta quando esse processo termina, por qualquer
+ * motivo. O iniciador e o instalador conferem se ela esta livre ANTES de abrir ou de substituir a instalacao.
+ * Nome: o da trava do aplicativo + este sufixo (o corda-de-vida.js so aceita nomes de pipe terminados nele).
+ */
+export const SUFIXO_DA_TRAVA_DO_SERVIDOR = '-servidor';
+/** Variavel pela qual o iniciador diz ao servidor o nome da trava dele (copia do mesmo texto em corda-de-vida.js; um teste confere). */
+export const VARIAVEL_DA_TRAVA_DO_SERVIDOR = 'TRAVA_DO_SERVIDOR';
+export const nomeDaTravaDoServidor = (nomeDaTravaDoApp) => `${nomeDaTravaDoApp}${SUFIXO_DA_TRAVA_DO_SERVIDOR}`;
+
+/**
+ * A trava do servidor esta LIVRE (nenhum servidor vivo a segura)? Pega e solta na hora; so serve para conferir. Qualquer erro, ou a
+ * trava ocupada (inclusive "sem permissao"), conta como NAO livre: na duvida, nao abre.
+ */
+export async function travaDoServidorLivre(nome, adquirir = adquirirTrava) {
+  try {
+    const trava = await adquirir(nome);
+    if (!trava) return false;
+    await trava.liberar();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ servidor de teste
-const VARIAVEIS_QUE_NAO_VAO_PARA_O_SERVIDOR = ['DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO', 'NODE_OPTIONS'];
+const VARIAVEIS_QUE_NAO_VAO_PARA_O_SERVIDOR = ['TRAVA_DO_SERVIDOR', 'DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO', 'NODE_OPTIONS'];
 
 /**
  * Ambiente do processo do servidor: APP_DADOS temporaria e SEM as variaveis que a venceriam (DADOS_DIR etc., que poderiam
@@ -142,6 +171,43 @@ const comPrazo = (promessa, ms) => {
     .finally(() => clearTimeout(temporizador));
 };
 
+/** Quanto o iniciador espera o servidor encerrar por conta propria (o servidor espera ate 10 s + 2 s; o limite dele e 13 s). */
+export const ESPERA_ORDENADA_MS = 15_000;
+/** Depois de `kill()` (so no processo que o proprio iniciador abriu): quanto esperar a saida. */
+export const ESPERA_FORCADA_MS = 5_000;
+/** Servidor sem saida confirmada: espera extra (com a trava de instancia unica mantida) antes de o iniciador terminar. */
+export const ESPERA_PELO_SERVIDOR_MS = 60_000;
+/** Codigos de saida do servidor (iguais aos de src/app/encerramento.js e corda-de-vida.js; um teste confere). */
+export const SAIDAS_DO_SERVIDOR = Object.freeze({ ordenado: 0, prazoEsgotado: 3, limiteMaximo: 4 });
+
+/**
+ * Encerramento do servidor que ESTE iniciador abriu (so ele, pela referencia que o Node tem do processo):
+ *   1. fecha o pipe de entrada: pede o encerramento ordenado (para de aceitar pedidos, deixa os em andamento terminarem);
+ *   2. espera o processo sair por conta propria (`ordenadoMs`);
+ *   3. so se ele nao sair, `kill()` no proprio processo e espera mais `forcadoMs`.
+ * `fechar()` devolve true somente quando o PROCESSO saiu. `modo()` diz como foi: 'ordenado', 'operacoes-interrompidas' (o prazo
+ * do servidor acabou), 'limite-maximo' (o limite da corda de vida), 'saida-inesperada' (saiu com outro codigo), 'forcado'
+ * (precisou de kill) ou 'nao-confirmado' (nem o kill fez o processo sair no prazo). Nenhum comando, shell nem consulta de processos.
+ */
+export function criarFechamentoDoServidor(filho, { ordenadoMs = ESPERA_ORDENADA_MS, forcadoMs = ESPERA_FORCADA_MS } = {}) {
+  let modo = null;
+  const modoDaSaida = () => {
+    if (filho.exitCode === SAIDAS_DO_SERVIDOR.ordenado) return 'ordenado';
+    if (filho.exitCode === SAIDAS_DO_SERVIDOR.prazoEsgotado) return 'operacoes-interrompidas';
+    if (filho.exitCode === SAIDAS_DO_SERVIDOR.limiteMaximo) return 'limite-maximo';
+    return 'saida-inesperada';
+  };
+  const fechar = async () => {
+    try { filho.stdin.end(); } catch { /* ja fechado */ }
+    if (await comPrazo(esperarSaida(filho), ordenadoMs)) { modo = modoDaSaida(); return true; }
+    filho.kill();
+    const saiu = await comPrazo(esperarSaida(filho), forcadoMs);
+    modo = saiu ? 'forcado' : 'nao-confirmado';
+    return saiu;
+  };
+  return { fechar, modo: () => modo };
+}
+
 /**
  * Sobe o servidor de teste como processo separado, numa porta livre escolhida pelo sistema (porta 0) em 127.0.0.1.
  * O pipe de entrada e a "corda de vida": se este processo morrer, o servidor ve o fim do pipe e se encerra sozinho.
@@ -151,12 +217,7 @@ export function iniciarServidorDeTeste({ env, aoRelatorio = () => {}, prazoMs = 
   let erros = '';
   filho.stderr.on('data', (d) => { erros = (erros + d).slice(-500); });
   filho.stdin.on('error', () => {}); // o servidor ja saiu
-  const fechar = async () => {
-    try { filho.stdin.end(); } catch { /* ja fechado */ }
-    if (await comPrazo(esperarSaida(filho), 5_000)) return true;
-    filho.kill();
-    return comPrazo(esperarSaida(filho), 5_000);
-  };
+  const { fechar, modo } = criarFechamentoDoServidor(filho);
   return new Promise((resolve, reject) => {
     const temporizador = setTimeout(() => { filho.kill(); reject(new Error('o servidor de teste não ficou pronto a tempo')); }, prazoMs);
     filho.once('exit', (codigo) => { clearTimeout(temporizador); reject(new Error(`o servidor de teste saiu antes de ficar pronto (código ${codigo}). ${erros.trim()}`)); });
@@ -166,7 +227,7 @@ export function iniciarServidorDeTeste({ env, aoRelatorio = () => {}, prazoMs = 
       try { mensagem = JSON.parse(linha); } catch { return; }
       if (mensagem.tipo === 'pronto') {
         clearTimeout(temporizador);
-        resolve({ filho, porta: mensagem.porta, pid: filho.pid, url: `http://127.0.0.1:${mensagem.porta}/`, fechar });
+        resolve({ filho, porta: mensagem.porta, pid: filho.pid, url: `http://127.0.0.1:${mensagem.porta}/`, fechar, modo });
       } else if (mensagem.tipo === 'relatorio') aoRelatorio(mensagem);
     });
   });
@@ -239,11 +300,21 @@ export async function executarPrototipo({
   proibirEmLocalAppData = true,
   nomeDoPrograma = 'protótipo',
   mensagemSemEdge = MENSAGEM_SEM_EDGE,
+  // Servidor sem saida confirmada: quanto esperar, SEGURANDO a trava de instancia unica, e como desistir (2o Ctrl+C).
+  esperaPeloServidorMs = ESPERA_PELO_SERVIDOR_MS,
+  sinalDeDesistencia = undefined,
+  // Nome da trava que o PROPRIO SERVIDOR segura enquanto vive (null = nao confere; o pacote sempre informa).
+  nomeTravaDoServidor = null,
 } = {}) {
+  const desistencia = new Promise((resolve) => {
+    if (!sinalDeDesistencia) return;
+    if (sinalDeDesistencia.aborted) resolve();
+    else sinalDeDesistencia.addEventListener('abort', () => resolve(), { once: true });
+  });
   const r = {
     codigo: CODIGOS.ok, porta: null, perfil: null, base: null, pidDoServidor: null, pidDoEdge: null, relatorioDaPagina: null,
     fechamentoConfirmado: false, interrompido: false, sinalDoPerfilVisto: false, processoDoEdgeSaiu: false, perfilEmUso: false,
-    servidorEncerrado: null, temporariosRemovidos: null, travaLiberada: null, tempoDeJanelaMs: null,
+    servidorEncerrado: null, encerramentoDoServidor: null, travaMantidaEmEspera: false, esperaPeloServidorMs: null, temporariosRemovidos: null, travaLiberada: null, tempoDeJanelaMs: null,
   };
   if (proibirEmLocalAppData && env.LOCALAPPDATA && dentroDe(env.LOCALAPPDATA, baseTemporaria)) {
     log('A pasta temporária do protótipo não pode ficar dentro de %LOCALAPPDATA%. Nada foi criado.');
@@ -258,6 +329,15 @@ export async function executarPrototipo({
   if (!trava) {
     log(`O ${nomeDoPrograma} já está aberto neste usuário. Feche a janela existente antes de abrir outra. Nada foi criado.`);
     return { ...r, codigo: CODIGOS.jaAberto };
+  }
+  // A trava acima nao basta: um servidor de uma execucao anterior pode estar vivo mesmo depois de o iniciador dele ter terminado
+  // (saida nao confirmada). Esse servidor segura a propria trava; se estiver ocupada, nao abre nada. Como esta trava do iniciador
+  // ja esta presa, ninguem mais consegue entrar entre esta conferencia e a subida do novo servidor.
+  if (nomeTravaDoServidor && !(await travaDoServidorLivre(nomeTravaDoServidor))) {
+    log(`Um servidor do ${nomeDoPrograma} de uma execução anterior ainda está ativo (a trava dele está ocupada). Nada foi criado e nada foi aberto. ` +
+      'Feche o "node.exe" aberto pelo aplicativo anterior (Gerenciador de Tarefas) e abra de novo.');
+    await trava.liberar();
+    return { ...r, codigo: CODIGOS.servidorAnteriorAtivo };
   }
 
   let servidor = null;
@@ -274,6 +354,7 @@ export async function executarPrototipo({
         env: ambienteDoServidor(env, appDados),
         appDados,
         base: r.base,
+        travaDoServidor: nomeTravaDoServidor,
         aoRelatorio: (m) => { r.relatorioDaPagina = m; log(`A página abriu: modo de exibição "${m.modoDeExibicao}".`); },
       });
     } catch (erro) {
@@ -334,29 +415,71 @@ export async function executarPrototipo({
     }
     return r;
   } finally {
-    if (servidor) {
-      r.servidorEncerrado = await servidor.fechar();
-      if (servidor.resumo) r.isolamento = servidor.resumo(); // o que o isolamento registrou (so no servidor real simulado)
-      if (!r.servidorEncerrado && r.codigo === CODIGOS.ok) r.codigo = CODIGOS.limpeza;
-    }
-    estado.cancelado = true;
-    if (edge) r.perfilEmUso = await estaEmUso(r.perfil);
-    if (r.base && r.perfilEmUso) {
-      // Nao se apaga um perfil que ainda esta em uso.
-      r.temporariosRemovidos = false;
-      log(`A pasta temporária não foi apagada porque o perfil do Edge ainda está em uso: ${r.base}`);
-    } else if (r.base) {
-      try {
-        await rm(r.base, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
-        r.temporariosRemovidos = true;
-        await rmdir(baseTemporaria).catch(() => {}); // so apaga a pasta .tmp se estiver vazia
-      } catch {
-        r.temporariosRemovidos = false;
-        if (r.codigo === CODIGOS.ok) r.codigo = CODIGOS.limpeza;
-        log(`Não foi possível apagar a pasta temporária: ${r.base}`);
+    // A trava de instancia unica e do proprio aplicativo e e SEMPRE solta no fim, mesmo que algo abaixo falhe.
+    try {
+      if (servidor) {
+        // Encerramento ORDENADO: o servidor para de aceitar pedidos, deixa os em andamento terminarem e sai (ver
+        // criarFechamentoDoServidor). So se nao sair no prazo e que o proprio processo que abrimos e encerrado.
+        try {
+          r.servidorEncerrado = await servidor.fechar();
+        } catch {
+          r.servidorEncerrado = false;
+        }
+        r.encerramentoDoServidor = servidor.modo?.() ?? null;
+        if (servidor.resumo) { try { r.isolamento = servidor.resumo(); } catch { /* o resumo e so informativo */ } } // o que o isolamento registrou (so no servidor real simulado)
+        if (!r.servidorEncerrado) {
+          log('NÃO CONFIRMADO: o servidor do aplicativo não confirmou o encerramento. Se ele continuar rodando, feche-o pelo Gerenciador de Tarefas (o processo "node.exe" aberto por este aplicativo).');
+          // A trava de instancia unica NAO e solta enquanto o servidor pode estar vivo: uma segunda instancia (ou o instalador, que
+          // usa a mesma trava) poderia abrir e mexer nos mesmos dados com o servidor anterior ainda ativo. A trava e deste processo:
+          // ela se solta quando ele termina (o Windows a solta sozinho), entao so se pode SEGURA-LA enquanto este processo espera.
+          const filho = servidor.filho;
+          if (filho && esperaPeloServidorMs > 0) {
+            r.travaMantidaEmEspera = true;
+            log('A trava de instância única continua MANTIDA: outra instância não pode abrir enquanto o servidor anterior pode estar ativo. ' +
+              'Aguardando a saída dele (repita Ctrl+C para desistir da espera).');
+            const inicioDaEspera = Date.now();
+            await comPrazo(Promise.race([esperarSaida(filho), desistencia]), esperaPeloServidorMs);
+            r.esperaPeloServidorMs = Date.now() - inicioDaEspera;
+            if (filho.exitCode !== null || filho.signalCode !== null) {
+              r.servidorEncerrado = true;
+              r.encerramentoDoServidor = 'saiu-durante-a-espera';
+              log('O servidor terminou durante a espera: encerramento confirmado.');
+            } else {
+              log('NÃO CONFIRMADO: o servidor continua sem confirmar a saída. A trava só será solta porque este aplicativo vai terminar (o Windows a solta junto com o processo); ' +
+                'o servidor pode continuar ativo: feche o "node.exe" aberto por este aplicativo antes de abrir ou instalar de novo.');
+            }
+          }
+          if (!r.servidorEncerrado && r.codigo === CODIGOS.ok) r.codigo = CODIGOS.limpeza;
+        } else if (r.encerramentoDoServidor === 'forcado') {
+          log('O servidor não encerrou por conta própria no prazo e foi encerrado à força (somente o processo que este aplicativo abriu).');
+        } else if (r.encerramentoDoServidor === 'operacoes-interrompidas' || r.encerramentoDoServidor === 'limite-maximo') {
+          log('O servidor encerrou, mas o prazo para as operações em andamento acabou e elas foram interrompidas.');
+        }
       }
+      estado.cancelado = true;
+      if (edge) r.perfilEmUso = await estaEmUso(r.perfil);
+      if (r.base && r.perfilEmUso) {
+        // Nao se apaga um perfil que ainda esta em uso.
+        r.temporariosRemovidos = false;
+        log(`A pasta temporária não foi apagada porque o perfil do Edge ainda está em uso: ${r.base}`);
+      } else if (r.base && r.servidorEncerrado === false) {
+        // Tambem nao se apaga a pasta enquanto o servidor pode estar rodando e usando-a.
+        r.temporariosRemovidos = false;
+        log(`A pasta temporária não foi apagada porque o servidor não confirmou o encerramento: ${r.base}`);
+      } else if (r.base) {
+        try {
+          await rm(r.base, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+          r.temporariosRemovidos = true;
+          await rmdir(baseTemporaria).catch(() => {}); // so apaga a pasta .tmp se estiver vazia
+        } catch {
+          r.temporariosRemovidos = false;
+          if (r.codigo === CODIGOS.ok) r.codigo = CODIGOS.limpeza;
+          log(`Não foi possível apagar a pasta temporária: ${r.base}`);
+        }
+      }
+    } finally {
+      await trava.liberar();
+      r.travaLiberada = true;
     }
-    await trava.liberar();
-    r.travaLiberada = true;
   }
 }

@@ -37,6 +37,7 @@ import { criarContador } from './rotas-contador.js';
 import { criarServicoRotasGoogle, ErroRotas, recursoLigado } from './rotas-google.js';
 import { lerConfiguracaoDasRotas } from './rotas-configuracao.js';
 import { comCodigoDoErro } from './registro-seguro.js';
+import { criarEncerramentoOrdenado, EVENTO_DE_ENCERRAMENTO } from './encerramento.js';
 import { calcularDistancia } from '../connectors/google-rotas/index.js';
 import { obterLocalidades } from '../connectors/localidades-ibge/index.js';
 
@@ -252,6 +253,8 @@ async function tratarRotaGoogle(req, res, url) {
 
 const servidor = http.createServer(async (req, res) => {
   try {
+    // Encerramento ordenado em curso: nenhum pedido novo e atendido (503, sem ler nem gravar nada).
+    if (encerramento.recusar(req, res)) return;
     if (!hostPermitido(req.headers.host)) {
       return responderJson(res, 403, { erro: 'Host não permitido. Acesse por http://127.0.0.1:' + PORTA });
     }
@@ -416,6 +419,22 @@ const servidor = http.createServer(async (req, res) => {
     return responderJson(res, 500, { erro: 'Erro interno ao processar a consulta.' });
   }
 });
+
+// Encerramento ordenado (15/12/2026): acionado so pelo iniciador (corda de vida: o pipe de entrada fechou porque a janela fechou).
+// Sem o evento (npm run web) nada muda. Para de aceitar pedidos, deixa os em andamento terminarem (ate o prazo), cancela o lote
+// em andamento (nenhum municipio novo) e sai. So fecha ESTE servidor; nao registra nada.
+const encerramento = criarEncerramentoOrdenado({
+  servidor,
+  antes: () => {
+    const lote = gerenciadorDeLotes.atual();
+    if (lote?.estado === 'em-andamento') gerenciadorDeLotes.cancelar(lote.id);
+  },
+  tarefas: () => {
+    const lote = gerenciadorDeLotes.atual();
+    return [...emAndamento.values(), ...(lote?.estado === 'em-andamento' ? [gerenciadorDeLotes.aguardar(lote.id)] : [])];
+  },
+});
+process.on(EVENTO_DE_ENCERRAMENTO, () => { encerramento.encerrar(); });
 
 servidor.on('error', (erro) => {
   if (erro.code === 'EADDRINUSE') {

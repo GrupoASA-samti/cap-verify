@@ -34,8 +34,12 @@ if (process.platform !== 'win32') {
   }
 } else {
   const interrupcao = new AbortController();
-  // Ctrl+C, fechar o console (SIGHUP) e Ctrl+Break: fecham a janela aberta por nos e limpam tudo.
-  for (const nome of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(nome, () => interrupcao.abort());
-  const resultado = await executarPortatil({ sinal: interrupcao.signal, log: (mensagem) => console.log(mensagem) });
+  const desistencia = new AbortController();
+  // Ctrl+C, fechar o console (SIGHUP) e Ctrl+Break: fecham a janela aberta por nos e limpam tudo. Um SEGUNDO sinal so serve para
+  // desistir da espera pelo servidor que nao confirmou a saida (a trava de instancia unica fica mantida durante essa espera).
+  for (const nome of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) {
+    process.on(nome, () => { if (interrupcao.signal.aborted) desistencia.abort(); else interrupcao.abort(); });
+  }
+  const resultado = await executarPortatil({ sinal: interrupcao.signal, sinalDeDesistencia: desistencia.signal, log: (mensagem) => console.log(mensagem) });
   process.exitCode = resultado.codigo;
 }

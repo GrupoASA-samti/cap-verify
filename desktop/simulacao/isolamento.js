@@ -135,7 +135,19 @@ syncBuiltinESMExports(); // faz os `import { ... } from 'node:...'` do app enxer
 
 // A corda de vida so existe na thread principal (--import tambem roda em worker threads, que herdam o bloqueio acima).
 if (isMainThread) {
-  const encerrar = () => process.exit(0);
+  // Encerramento ORDENADO (15/12/2026): se o servidor registrou o evento (src/app/encerramento.js), o fim do pipe so pede o
+  // encerramento e ha um limite maximo; sem o evento, sai na hora. Mesma logica de desktop/portatil/corda-de-vida.js (copia:
+  // esta pasta so importa arquivos dela; um teste confere o texto do evento e os numeros).
+  const EVENTO_DE_ENCERRAMENTO = 'consulta-prefeituras:encerrar';
+  let acionada = false;
+  const encerrar = () => {
+    if (acionada) return;
+    acionada = true;
+    if (process.listenerCount(EVENTO_DE_ENCERRAMENTO) > 0) {
+      setTimeout(() => process.exit(4), 13_000).unref();
+      process.emit(EVENTO_DE_ENCERRAMENTO);
+    } else process.exit(0);
+  };
   process.stdin.on('end', encerrar);
   process.stdin.on('close', encerrar);
   process.stdin.on('error', encerrar);

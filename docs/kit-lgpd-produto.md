@@ -435,7 +435,71 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
      (por exemplo `EACCES`) só quando ele tem o formato de um código (`src/app/registro-seguro.js`). **Só os registros internos mudaram:** as
      respostas da API, os avisos e motivos da tela e o fluxo não mudaram. **Fora desta parte:** os `console.*` de `desktop/` e `exemplos/` (o
      lançador, o pacote e os scripts de linha de comando), e a saída que o próprio Node escreve numa exceção não tratada (o aplicativo não a
-     intercepta). O token de sessão por execução e o encerramento ordenado seguem **não implementados**.
+     intercepta). O token de sessão por execução segue **não implementado**.
+     **Encerramento ordenado do servidor — IMPLEMENTADO em 15/12/2026; `encerramento-ordenado`, `instalador`, `prototipo-desktop`,
+     `pacote-portatil` e `app-simulado` executados (102 de 102 na última execução, Edge falso); suíte inteira, pacote real e janela
+     real NÃO validados.** Quando a
+     janela é fechada e o iniciador fecha o pipe de entrada do servidor (a "corda de vida"), o servidor **não sai mais na hora**:
+     (1) **para de aceitar pedidos novos** (`server.close()`; um pedido que chegue numa conexão já aberta recebe **503** com
+     `Connection: close`, antes de qualquer leitura ou gravação); (2) **deixa as operações em andamento terminarem, até 10 s**: os pedidos
+     HTTP já recebidos (gravação de conferências e da seleção, exportação, consulta de rota) e as consultas em segundo plano (um lote em
+     andamento recebe o pedido de **cancelamento**, que impede municípios novos; os já iniciados terminam; o resultado do lote é só de
+     memória e se perde de qualquer forma ao sair); (3) fecha as conexões ociosas e sai com um código: **0** = tudo terminou, **3** = o
+     prazo acabou e as operações restantes foram interrompidas (as conexões são fechadas à força). Código em `src/app/encerramento.js`
+     (módulo novo, sem importações, sem `console.*`, sem processos nem rede) e três linhas em `server.js` (a recusa no começo do
+     tratador, o evento do processo e o cancelamento do lote); **os registros com mensagens fixas não foram alterados.**
+     - **Quem aciona:** `desktop/portatil/corda-de-vida.js` (pacote) e `desktop/simulacao/isolamento.js` (ensaio). Com o evento
+       registrado pelo servidor, o fim do pipe só **pede** o encerramento e há um **limite máximo de 13 s**: se o servidor não terminar,
+       o próprio processo sai com o código **4**. Sem o evento (outro servidor, queda antes de subir, `npm run web`), o comportamento é o
+       de sempre: sai na hora. Nenhum tratador de sinal novo (Ctrl+C em `npm run web` não mudou).
+     - **O iniciador** (`criarFechamentoDoServidor` em `desktop/ciclo.js`, usado pelo pacote; uma cópia em
+       `desktop/simulacao/app-simulado.js`, porque aquela pasta só importa arquivos dela) fecha o pipe, **espera até 15 s** o processo sair
+       por conta própria e **só então** encerra, por `kill()`, o **processo que ele próprio abriu** (mais 5 s de espera). O relatório do
+       ciclo ganhou `encerramentoDoServidor`: `ordenado`, `operacoes-interrompidas`, `limite-maximo`, `saida-inesperada`, `forcado` ou
+       `nao-confirmado`, e cada caso fora do normal vira uma linha no registro do iniciador. **Nenhum PowerShell, WMI, `tasklist`,
+       `taskkill` nem outro executável**; nenhum outro processo é tocado.
+     - **Se o encerramento não puder ser confirmado:** o servidor só vale como encerrado quando o **processo saiu**. Do contrário o
+       iniciador registra **"NÃO CONFIRMADO: o servidor do aplicativo não confirmou o encerramento…"**, devolve o código 6 (limpeza) e **não
+       apaga a pasta temporária** (como já não apagava com o perfil do Edge em uso). A indicação "NÃO CONFIRMADO" do **fechamento da
+       janela** (código 5) continua como era.
+       - **A trava de instância única (revisado em 15/12/2026, a pedido do usuário).** A primeira versão soltava a trava na hora, mesmo com
+         o servidor sem confirmar a saída: uma **segunda instância** (ou o **instalador**, que usa a mesma trava) poderia abrir enquanto o
+         servidor anterior ainda estivesse ativo, gravando nos mesmos dados. **Agora o iniciador MANTÉM a trava e espera a saída do
+         servidor (até 60 s; um segundo Ctrl+C/sinal desiste da espera).** Se o servidor sai nesse período, o encerramento passa a
+         `saiu-durante-a-espera`, a pasta temporária é apagada e o código é ok. Se não sai, o registro diz que o servidor pode continuar
+         ativo e manda fechar o `node.exe` aberto pelo aplicativo antes de abrir ou instalar de novo.
+       - **Lacuna depois da espera, e a solução (15/12/2026, a pedido do usuário): a trava do PRÓPRIO SERVIDOR.** A trava acima é um
+         *named pipe* **do processo do iniciador**; quando ele termina, o Windows a solta e nenhum código dele a segura depois disso.
+         Por isso o **processo do servidor segura uma segunda trava nomeada enquanto viver**: o mesmo nome da trava do aplicativo + o
+         sufixo `-servidor` (`desktop/portatil/corda-de-vida.js`, carregado dentro do servidor e fora de `src/`, porque o teste de
+         telemetria proíbe `node:net` lá). O Windows solta esse pipe quando o processo do servidor termina, **por qualquer motivo, inclusive
+         à força**. Sem serviço do Windows, sem arquivo de trava, sem rede (pipe nomeado local).
+         - **Quem confere:** o **iniciador**, logo depois de pegar a própria trava e **antes** de criar pastas, subir servidor ou abrir
+           janela (`CODIGOS.servidorAnteriorAtivo` = 7, mensagem "um servidor … de uma execução anterior ainda está ativo"); e o
+           **instalador** (`instalacao.js`), antes de copiar ou mover qualquer coisa (código "aplicativo aberto"). Um servidor novo com a
+           trava ocupada **não inicia** (código 5, antes de rodar o código do servidor); nome de trava fora do padrão (pipe local terminado
+           em `-servidor`) também não (código 6). Na dúvida (trava ocupada, erro ou sem permissão) conta como **ocupada**: não abre.
+         - **Como o iniciador entrega o nome:** variável `TRAVA_DO_SERVIDOR`, definida só por ele (o ambiente do usuário não a injeta). Sem a
+           variável (por exemplo `npm run web`, ou o servidor de teste) não há trava e nada muda.
+         - **Sem corrida:** a conferência do iniciador acontece com a trava dele já presa e ele a solta (a do servidor, que acabou de
+           conferir) antes de subir o servidor novo; ninguém mais entra nesse intervalo.
+         - **Limites:** só cobre servidores iniciados **com** o iniciador do pacote (que passa o nome); um servidor iniciado à mão não a
+           segura. Se um servidor continuar vivo e **travado**, a instalação e a abertura ficam recusadas até ele ser encerrado
+           (Gerenciador de Tarefas, o `node.exe` aberto pelo aplicativo): é o comportamento desejado, mas exige ação do usuário. O nome
+           da trava é próprio de cada usuário do Windows, como o da trava do aplicativo: não protege entre usuários diferentes.
+           **Versão 0.2.0:** o instalado não tem isso; só vale para um pacote gerado depois, com número de versão novo.
+       - Em qualquer caso a trava é solta ao fim, mesmo se algo da limpeza falhar (antes, uma exceção em `fechar()` a deixaria presa até o
+         processo acabar). As travas do próprio aplicativo nos dados (arquivo `.lock` das conferências) já são soltas ao fim de cada
+         gravação, que faz parte dos pedidos esperados.
+     - **Limites:** o servidor de teste do protótipo da etapa 2 (`desktop/servidor-teste.js`, página falsa) segue saindo na hora. Um pedido
+       que passe de 10 s é interrompido (consultas lentas às fontes podem passar disso; o resultado do lote já se perde ao sair). O
+       prazo e o limite máximo são constantes (não configuráveis). **Não validado** numa sessão real (janela real, antivírus, outro
+       computador), nem com o pacote gerado: nenhum pacote foi gerado e **a versão segue 0.2.0** (o instalado não tem esta mudança).
+     - **Testes (executados em 15/12/2026; última execução, junto de `instalador`, `prototipo-desktop`, `pacote-portatil` e `app-simulado`: 102 de 102):** `tests/unitarios/encerramento-ordenado.test.js` — inclui a trava do próprio servidor (servidor de ensaio que a segura e a solta, inclusive morto à força; segundo servidor não inicia; 2ª instância e instalador recusados **depois** do timeout do iniciador, e liberados quando o antigo sai) —  ciclo normal, requisição em andamento (a
+       resposta chega inteira antes da saída), prazo esgotado, tarefas em segundo plano, recusa 503, corda de vida com processo falso,
+       fechamento do iniciador com filhos falsos (ordenado, kill, não confirmado), ciclo do iniciador com servidor e Edge falsos
+       (**encerramento NÃO CONFIRMADO**, pasta em uso não apagada, trava solta) e um ensaio com um processo Node real que só usa o módulo
+       novo (não importa `server.js`). Nenhuma janela, nenhum Edge, nenhuma rede fora de `127.0.0.1`.
   8. Atualização manual com versão visível e assinatura do instalador — **não implementada**.
   - **Decisões ainda pendentes:** instalação por usuário ou por máquina; onde ficam as exportações (em `%LOCALAPPDATA%` não sincronizam com
     nuvem; em Documentos o OneDrive pode sincronizar); atualização automática (uma verificação de versão seria um destino externo novo);
