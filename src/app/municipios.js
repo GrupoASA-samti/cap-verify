@@ -17,6 +17,7 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { listarMunicipios } from '../connectors/ibge/index.js';
 import { pastaDoCache } from './caminhos.js';
+import { comCodigoDoErro } from './registro-seguro.js';
 
 // A pasta do cache vem de caminhos.js (CACHE_DIR, senao <APP_DADOS>/cache, senao cache/ do projeto) e e lida a cada uso.
 export const NOME_DO_ARQUIVO_DE_CACHE = 'municipios.json';
@@ -162,7 +163,7 @@ async function carregar() {
     try {
       await gravarArquivo(novo);
     } catch (erro) {
-      console.error('Aviso: nao foi possivel gravar o cache de municipios:', erro.message);
+      console.error(comCodigoDoErro('Aviso: não foi possível gravar o cache da lista de municípios. A lista segue só em memória.', erro)); // fixa: a mensagem do erro traz o caminho
     }
     emMemoria = preparar(novo);
     return resposta(emMemoria, 'api');
@@ -250,5 +251,5 @@ export function buscar(itens, { busca = '', uf = '', limite = LIMITE_PADRAO } = 
 export function aquecerCache() {
   obterMunicipios()
     .then(({ meta }) => console.log(`Lista de municipios pronta: ${meta.total} (origem: ${meta.origem}, coleta ${meta.dataColeta}).`))
-    .catch((erro) => console.error('Aviso:', erro.message));
+    .catch((erro) => console.error(comCodigoDoErro('Aviso: não foi possível preparar a lista de municípios agora. Ela será tentada de novo quando for pedida.', erro)));
 }

@@ -428,7 +428,14 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
      interno, NÃO CONCLUÍDA** (`instalar.cmd` no pacote; detalhes abaixo). Não há instalador `.exe`/`.msi`; instalado de verdade só
      neste computador, pelo usuário.
   6. Assistente da primeira execução (chave da empresa digitada pelo cliente, contador inicial, recurso desligado) — **não implementada**.
-  7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **não implementada**.
+  7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **só a parte "log só com mensagens
+     fixas" foi feita, em 15/12/2026, e a validação está PENDENTE** (testes escritos e NÃO executados): os registros do servidor
+     (`console.*` em `server.js`, `lote.js` e `municipios.js`) não repetem mais a mensagem bruta de um erro, nem o aviso ou o motivo dos
+     dados manuais (que trazem nome de arquivo, código de município ou trecho do conteúdo): usam texto fixo, mais o **código técnico** do erro
+     (por exemplo `EACCES`) só quando ele tem o formato de um código (`src/app/registro-seguro.js`). **Só os registros internos mudaram:** as
+     respostas da API, os avisos e motivos da tela e o fluxo não mudaram. **Fora desta parte:** os `console.*` de `desktop/` e `exemplos/` (o
+     lançador, o pacote e os scripts de linha de comando), e a saída que o próprio Node escreve numa exceção não tratada (o aplicativo não a
+     intercepta). O token de sessão por execução e o encerramento ordenado seguem **não implementados**.
   8. Atualização manual com versão visível e assinatura do instalador — **não implementada**.
   - **Decisões ainda pendentes:** instalação por usuário ou por máquina; onde ficam as exportações (em `%LOCALAPPDATA%` não sincronizam com
     nuvem; em Documentos o OneDrive pode sincronizar); atualização automática (uma verificação de versão seria um destino externo novo);

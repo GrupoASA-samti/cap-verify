@@ -16,6 +16,8 @@
  *   gravado em disco.
  */
 
+import { comCodigoDoErro } from './registro-seguro.js';
+
 export const LIMITES_PADRAO = {
   maximo: 30,
   concorrencia: 2,
@@ -201,7 +203,7 @@ export function criarGerenciadorDeLotes({
       lote.termino = executar(lote).catch((erro) => {
         lote.dados.estado = 'concluido';
         lote.dados.concluidoEm = iso(agora());
-        console.error('Erro inesperado no lote:', erro?.message ?? erro);
+        console.error(comCodigoDoErro('Erro inesperado no lote. Os detalhes não são registrados.', erro)); // mensagem fixa: nunca o texto do erro
       });
       return snapshot(lote);
     },

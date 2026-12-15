@@ -190,7 +190,8 @@ download não verificado**. Sem excluir, renomear ou abrir pasta. Detalhes: `doc
 `versao-na-tela.test.js`, `exportacoes-lista-na-tela.test.js`, `quarentena.test.js` (um teste novo: desde 14/12/2026 o aviso de
 quarentena antiga mostra o nome do arquivo só no detalhado), `selecao-aviso-nome-do-arquivo.test.js` (novo, 15/12/2026: os avisos da
 seleção salva mostram nome e caminho do arquivo só no detalhado; só apresentação), `rotas-configuracao.test.js` (novo, 15/12/2026:
-limites das rotas por cliente) e `env.test.js` (lista de chaves aceitas atualizada) e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
+limites das rotas por cliente), `env.test.js` (lista de chaves aceitas atualizada), `registros-sem-mensagem-bruta.test.js` (novo,
+15/12/2026: registros do servidor com mensagens fixas) e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
 atual). Versão do projeto segue **0.2.0**; o instalado não tem o alerta, a versão no rodapé nem a lista.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
@@ -395,6 +396,12 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   qualquer chamada, sem consumir nada. Na visualização detalhada aparece o bloco de parâmetros ativos; o aviso de configuração inválida
   fica nos dois modos. Contar antes, sem tentativas automáticas, resultado só na tela e a chave só no servidor **não mudaram**; nenhuma
   chamada real ao Google; `.env` real não lido. Detalhes: `docs/app-web-etapa-06.md`, `docs/kit-lgpd-produto.md` (Fase 9).
+- **Registros (console) do servidor só com mensagens fixas (15/12/2026, parte "log" do endurecimento): IMPLEMENTADO; testes escritos e
+  NÃO executados, validação PENDENTE.** `server.js`, `lote.js` e `municipios.js` não registram mais `erro.message`, o aviso nem o motivo dos
+  dados manuais (traziam caminho, nome de arquivo, código de município ou trecho do conteúdo): texto fixo + o **código técnico** do erro
+  (ex.: `EACCES`) só se tiver formato de código (`src/app/registro-seguro.js`). **Nunca registrar** conteúdo de consultas, respostas de
+  fontes, nomes de arquivos ou dados digitados. Respostas da API, avisos e motivos da tela e o fluxo **não mudaram**. Não cobre `desktop/`,
+  `exemplos/` nem a saída do próprio Node numa exceção não tratada. Detalhes: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.

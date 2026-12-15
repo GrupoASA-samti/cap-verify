@@ -36,6 +36,7 @@ import { carregarEnv } from './env.js';
 import { criarContador } from './rotas-contador.js';
 import { criarServicoRotasGoogle, ErroRotas, recursoLigado } from './rotas-google.js';
 import { lerConfiguracaoDasRotas } from './rotas-configuracao.js';
+import { comCodigoDoErro } from './registro-seguro.js';
 import { calcularDistancia } from '../connectors/google-rotas/index.js';
 import { obterLocalidades } from '../connectors/localidades-ibge/index.js';
 
@@ -411,7 +412,7 @@ const servidor = http.createServer(async (req, res) => {
 
     return responderJson(res, 404, { erro: 'Não encontrado.' });
   } catch (erro) {
-    console.error('Erro interno:', erro?.message ?? erro);
+    console.error(comCodigoDoErro('Erro interno ao processar um pedido. Os detalhes não são registrados.', erro)); // fixa: nunca o texto do erro
     return responderJson(res, 500, { erro: 'Erro interno ao processar a consulta.' });
   }
 });
@@ -420,7 +421,7 @@ servidor.on('error', (erro) => {
   if (erro.code === 'EADDRINUSE') {
     console.error(`A porta ${PORTA} já está em uso. Feche o outro processo ou use outra porta (ex.: $env:PORT=3001).`);
   } else {
-    console.error('Erro no servidor:', erro.message);
+    console.error(comCodigoDoErro('Erro no servidor local. Os detalhes não são registrados.', erro));
   }
   process.exitCode = 1;
 });
@@ -441,10 +442,11 @@ servidor.listen(PORTA, HOST, () => {
   armazenamentoManual.iniciar().then(
     () => {
       armazenamentoManual.estado().then((e) => {
-        if (e.aviso) console.warn(`[dados manuais] ${e.aviso}`);
-        if (e.estado === 'bloqueado') console.error(`[dados manuais] BLOQUEADO: ${e.motivo}`);
+        // Mensagens fixas: o aviso e o motivo reais trazem nome de arquivo, codigo de municipio ou trecho do conteudo, e ficam so na tela.
+        if (e.aviso) console.warn('[dados manuais] AVISO: o arquivo de dados exigiu atenção ao iniciar (por exemplo, uma restauração). Os detalhes aparecem na tela do aplicativo e não são registrados aqui.');
+        if (e.estado === 'bloqueado') console.error('[dados manuais] BLOQUEADO: a conferência manual ficou bloqueada e nada foi sobrescrito. O motivo aparece na tela do aplicativo e não é registrado aqui.');
       }).catch(() => {});
     },
-    (erro) => console.error('[dados manuais] falha ao iniciar:', erro?.message ?? erro),
+    (erro) => console.error(comCodigoDoErro('[dados manuais] falha ao iniciar. Os detalhes não são registrados.', erro)),
   );
 });
