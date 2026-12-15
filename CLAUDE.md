@@ -187,7 +187,8 @@ conferida.** No painel do lote, recolhida: 20 mais recentes, quantas outras há 
 arquivo só no detalhado (também no aviso de 90 dias e na mensagem após exportar). Avisa que "Baixar" cria outra cópia; **destino do
 download não verificado**. Sem excluir, renomear ou abrir pasta. Detalhes: `docs/app-web-etapa-04.md`.
 **Testes PENDENTES de execução (08 a 14/12/2026):** `manual-alerta-dados.test.js`, `manual-avisos.test.js` (um teste trocado),
-`versao-na-tela.test.js`, `exportacoes-lista-na-tela.test.js` e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
+`versao-na-tela.test.js`, `exportacoes-lista-na-tela.test.js`, `quarentena.test.js` (um teste novo: desde 14/12/2026 o aviso de
+quarentena antiga mostra o nome do arquivo só no detalhado) e a suíte inteira (o 528 de 528 de 07/12/2026 não vale para o código
 atual). Versão do projeto segue **0.2.0**; o instalado não tem o alerta, a versão no rodapé nem a lista.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,

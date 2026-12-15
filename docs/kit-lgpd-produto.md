@@ -166,7 +166,8 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
    - Tela (painel da conferência manual, ao abrir): "N arquivo(s) em quarentena com mais de 90 dias na pasta dados/", a lista (nome,
      origem e data; até 20) e o aviso de que são arquivos inválidos separados para análise, que podem conter os mesmos dados das
      conferências, e que o aplicativo não os abre, não os restaura, não os apaga e ainda não oferece exclusão. Sem antigos, só uma
-     linha discreta com o total.
+     linha discreta com o total. **Desde 14/12/2026** o nome de cada arquivo só aparece na visualização detalhada; na simplificada a
+     linha traz origem, data e idade (teste escrito e **NÃO executado**, tela não conferida).
    - Testes: `tests/unitarios/quarentena.test.js` (arquivos fictícios em pasta temporária: 1 dia, **exatamente 90 dias**, 90 dias e 1
      segundo, 200 dias e do contador com 90 e 91 dias; só metadados; a data vem do nome; nomes inválidos ignorados; listar não altera
      nada; pasta inexistente; quarentena criada de verdade pelo aplicativo é reconhecida; o código não abre nem apaga; a tela só faz

@@ -132,8 +132,14 @@ async function manualVerificarQuarentena() {
     return;
   }
   const antigos = corpo.arquivos.filter((a) => a.antigo);
-  const itens = antigos.slice(0, MAXIMO_DE_ARQUIVOS_EM_QUARENTENA_LISTADOS).map((a) =>
-    el('li', {}, `${a.nome} (${ORIGEM_DA_QUARENTENA[a.origem] ?? a.origem}) — em quarentena desde ${new Date(a.quarentenaEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`));
+  const itens = antigos.slice(0, MAXIMO_DE_ARQUIVOS_EM_QUARENTENA_LISTADOS).map((a) => {
+    const origem = ORIGEM_DA_QUARENTENA[a.origem] ?? a.origem;
+    // O nome do arquivo so no detalhado; no simplificado a linha comeca pela origem.
+    return el('li', {},
+      el('span', { class: 'so-detalhado' }, `${a.nome} (${origem})`),
+      el('span', { class: 'so-simplificado' }, origem),
+      ` — em quarentena desde ${new Date(a.quarentenaEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`);
+  });
   const resto = antigos.length - itens.length;
   alvo.replaceChildren(el('div', { class: 'aviso-guarda', role: 'note' },
     el('strong', {}, `${antigos.length} arquivo(s) em quarentena com mais de ${prazo} dias na pasta dados/ (de ${corpo.total} no total).`),

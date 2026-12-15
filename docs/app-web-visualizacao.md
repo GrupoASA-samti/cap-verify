@@ -28,7 +28,7 @@ Ficam **visíveis nos dois modos**: município e UF, indicadores com valor, **es
 | Busca e selecionados | chip do código IBGE; texto técnico da lista do IBGE (totais, coleta, origem do cache). O aviso de **lista desatualizada** fica visível |
 | Lote | chip do código; "Terminou em <horário>"; "Arquivos nacionais em cache (coletado em, baixado N vezes…)"; "N exportações, nenhuma com mais de 90 dias"; nome do arquivo na lista "Exportações anteriores", no aviso de exportações com mais de 90 dias e na mensagem após exportar (14/12/2026; a data e a hora de geração da lista ficam nos dois modos) |
 | Detalhe do município | "Código IBGE · consulta feita em <horário>"; linhas "Fonte:" e "Coletado em:"; link "abrir origem"; numerador e denominador do indicador A; "Detalhes" (fórmula, método, código de 6 dígitos, recurso, SIAFI…); "Dados brutos do conector (JSON)" |
-| Conferência manual | código no título do painel; "· versão N"; "(registrado em <horário>)"; "(versão N)" na mensagem de salvo; **Histórico** das revisões; "N arquivos em quarentena, nenhum com mais de 90 dias" |
+| Conferência manual | código no título do painel; "· versão N"; "(registrado em <horário>)"; "(versão N)" na mensagem de salvo; **Histórico** das revisões; "N arquivos em quarentena, nenhum com mais de 90 dias"; nome de cada arquivo no aviso de quarentena com mais de 90 dias (14/12/2026; origem, data e idade ficam nos dois modos) |
 | Rotas | chip do código; "Consultado em <horário>"; "(horário do Pacífico)"; detalhe das cotas do Google por dia e por minuto |
 
 **Decisões que podem ser revistas** (estão nas listas acima): "Fonte:" e os componentes numerador/denominador do indicador A ficam só no

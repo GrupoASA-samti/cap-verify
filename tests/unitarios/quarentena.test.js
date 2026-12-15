@@ -9,6 +9,7 @@ import { listarQuarentena, dataDaQuarentenaPeloNome, PRAZO_DE_AVISO_DA_QUARENTEN
 import { criarArmazenamento } from '../../src/app/manual-armazenamento.js';
 import { criarContador } from '../../src/app/rotas-contador.js';
 import { validarEntrada } from '../../src/app/manual-modelo.js';
+import { abrirPagina, textoVisivel, normalizar } from './suporte-dom.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 const AGORA = new Date('2026-12-01T12:00:00.000Z');
@@ -149,4 +150,33 @@ test('o código não abre, não move, não restaura nem apaga arquivos, e não h
   assert.match(manual, /mostrarEstadoDoArmazenamento\(ok \? corpo : null\);\s*manualVerificarQuarentena\(\);/, 'verifica ao abrir');
   const html = await readFile(new URL('../../src/app/public/index.html', import.meta.url), 'utf8');
   assert.match(html, /<div id="quarentena-antiga" role="status" aria-live="polite"><\/div>/);
+});
+
+test('na tela, o nome do arquivo em quarentena só aparece na visualização detalhada', async () => {
+  const quarentenaEm = '2026-01-01T12:00:00.000Z';
+  const antigos = [
+    { nome: 'transferegov-manual.corrompido-20260101-120000-000.json', origem: 'conferencias', quarentenaEm, idadeEmDias: 334, antigo: true },
+    { nome: 'rotas-google-contador.corrompido-1767268800000.json', origem: 'contador', quarentenaEm, idadeEmDias: 334, antigo: true },
+  ];
+  const origens = ['conferências manuais', 'contador do Google'];
+  const pagina = await abrirPagina({
+    responder: (url) => (url === '/api/quarentena' ? { corpo: { prazoEmDias: 90, total: 2, antigos: 2, arquivos: antigos } } : undefined),
+  });
+  await pagina.executar('manualVerificarQuarentena()');
+
+  const alvo = pagina.elemento('quarentena-antiga');
+  const ver = (no, modo) => normalizar(textoVisivel(no, modo));
+  const linhas = alvo.querySelectorAll('li');
+  assert.equal(linhas.length, 2);
+  const data = new Date(quarentenaEm).toLocaleDateString('pt-BR');
+  antigos.forEach((a, i) => {
+    assert.equal(ver(linhas[i], 'simplificada'), normalizar(`${origens[i]} — em quarentena desde ${data} (há 334 dias)`));
+    assert.equal(ver(linhas[i], 'detalhada'), normalizar(`${a.nome} (${origens[i]}) — em quarentena desde ${data} (há 334 dias)`));
+  });
+  assert.doesNotMatch(ver(alvo, 'simplificada'), /\.json|corrompido/);
+  assert.match(ver(alvo, 'simplificada'), /2 arquivo\(s\) em quarentena com mais de 90 dias/, 'o aviso continua visível');
+  // Continua só informativo: sem botão, sem link e sem pedido além de GET.
+  assert.equal(alvo.querySelectorAll('button').length, 0);
+  assert.equal(alvo.querySelectorAll('a').length, 0);
+  assert.ok(pagina.pedidos.every((p) => p.metodo === 'GET'));
 });
