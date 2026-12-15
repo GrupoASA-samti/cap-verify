@@ -29,6 +29,7 @@ Ficam **visíveis nos dois modos**: município e UF, indicadores com valor, **es
 | Lote | chip do código; "Terminou em <horário>"; "Arquivos nacionais em cache (coletado em, baixado N vezes…)"; "N exportações, nenhuma com mais de 90 dias"; nome do arquivo na lista "Exportações anteriores", no aviso de exportações com mais de 90 dias e na mensagem após exportar (14/12/2026; a data e a hora de geração da lista ficam nos dois modos) |
 | Detalhe do município | "Código IBGE · consulta feita em <horário>"; linhas "Fonte:" e "Coletado em:"; link "abrir origem"; numerador e denominador do indicador A; "Detalhes" (fórmula, método, código de 6 dígitos, recurso, SIAFI…); "Dados brutos do conector (JSON)" |
 | Conferência manual | código no título do painel; "· versão N"; "(registrado em <horário>)"; "(versão N)" na mensagem de salvo; **Histórico** das revisões; "N arquivos em quarentena, nenhum com mais de 90 dias"; nome de cada arquivo no aviso de quarentena com mais de 90 dias (14/12/2026; origem, data e idade ficam nos dois modos) |
+| Seleção de municípios | nome e caminho do arquivo nos avisos da seleção salva (arquivo inválido guardado à parte, versão desconhecida, arquivo ilegível, falha ao gravar) (15/12/2026): na simplificada a explicação fica, com "Ele foi guardado à parte, para análise" no lugar do nome, e a detalhada mostra a mensagem completa |
 | Rotas | chip do código; "Consultado em <horário>"; "(horário do Pacífico)"; detalhe das cotas do Google por dia e por minuto |
 
 **Decisões que podem ser revistas** (estão nas listas acima): "Fonte:" e os componentes numerador/denominador do indicador A ficam só no
@@ -39,6 +40,12 @@ dado de decisão.
 badges de estado, valores, referência, campos e botões de entrada, avisos de armazenamento e de dados pessoais, o aviso de quarentena
 e de exportações antigas (quando há arquivos com mais de 90 dias), conflitos de versão, erros, os avisos e os links dos termos do Google e a
 **atribuição "Google Maps"** (exigida pelos termos).
+
+**Avisos da seleção salva (15/12/2026; teste escrito e NÃO executado, tela não conferida):** o servidor continua mandando a mensagem completa
+(com `preferencias\selecao-municipios…json`). A página guarda os dois textos e deixa o completo só na detalhada (`so-detalhado`); o da
+simplificada (`so-simplificado`) é o mesmo sem o nome nem o caminho, trocando "Ele foi guardado como <caminho>" por "Ele foi guardado à
+parte, para análise,". O código de erro (por exemplo EACCES) fica nos dois. Aviso sem nome de arquivo continua um texto só. Só
+apresentação: o servidor, a quarentena e a recuperação do arquivo não mudaram. Teste: `tests/unitarios/selecao-aviso-nome-do-arquivo.test.js`.
 
 **Horário que fica nos dois modos (decisão do usuário em 14/12/2026):** na lista "Exportações anteriores", a data e a hora são as da
 **geração do arquivo** e identificam a exportação; não são o horário de uma consulta municipal, por isso não levam `so-detalhado`. Detalhes em

@@ -273,10 +273,26 @@ function removerSelecaoAntigaDoNavegador() {
   }
 }
 
+/**
+ * Os avisos da selecao que vem do servidor citam o nome e o caminho do arquivo (preferencias\selecao-municipios...json).
+ * Na visualizacao simplificada a explicacao fica e o nome e o caminho saem; a detalhada mostra a mensagem completa.
+ * So apresentacao: o servidor, a quarentena e a recuperacao do arquivo nao mudam.
+ */
+function semNomeDoArquivoDaSelecao(texto) {
+  return texto
+    .replace(/Ele foi guardado como preferencias\\[A-Za-z0-9_.-]+\.json/g, 'Ele foi guardado à parte, para análise,')
+    .replace(/ \(preferencias\\[A-Za-z0-9_.-]+\.json: /g, ' (')
+    .replace(/ \(preferencias\\[A-Za-z0-9_.-]+\.json\)/g, '')
+    .replace(/preferencias\\[A-Za-z0-9_.-]+\.json/g, 'o arquivo da seleção');
+}
+
 /** Aviso fixo da selecao; `acao` ('carregar' ou 'salvar') mostra o botao de tentar de novo. */
 function avisarSelecao(texto, acao = null) {
   const aviso = $('sel-aviso');
-  aviso.textContent = texto ?? '';
+  const completo = texto ?? '';
+  const simplificado = semNomeDoArquivoDaSelecao(completo);
+  if (simplificado === completo) aviso.textContent = completo; // sem nome de arquivo: um texto so, como antes
+  else aviso.replaceChildren(el('span', { class: 'so-detalhado' }, completo), el('span', { class: 'so-simplificado' }, simplificado));
   aviso.hidden = !texto;
   const botao = $('sel-tentar');
   botao.hidden = !acao;

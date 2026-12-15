@@ -173,7 +173,7 @@ por si, para as conferências manuais nem para o `localStorage`.
 |---|---|---|
 | Não deu para carregar (servidor) | Nada | Botões desativados e "Tentar carregar de novo" |
 | Gravação falhou | O anterior continua inteiro | "A seleção NÃO foi salva", a seleção da janela é mantida e há "Tentar salvar de novo" |
-| JSON inválido ou fora do formato | Copiado para `selecao-municipios.corrompido-AAAAMMDD-HHMMSS-mmm.json` (sem sobrescrever cópias) e retirado do lugar | Aviso; a seleção começa vazia |
+| JSON inválido ou fora do formato | Copiado para `selecao-municipios.corrompido-AAAAMMDD-HHMMSS-mmm.json` (sem sobrescrever cópias) e retirado do lugar | Aviso; a seleção começa vazia. Desde 15/12/2026 a visualização simplificada não mostra o nome nem o caminho do arquivo (a detalhada mostra a mensagem completa); só apresentação, teste escrito e NÃO executado |
 | Versão desconhecida | **Intacto**; gravação bloqueada até alguém resolver | Aviso; dá para selecionar nesta janela, sem salvar |
 | Arquivo ilegível (acesso negado etc.) | Intacto; gravação bloqueada | Aviso; depois de resolver, fechar e abrir |
 
