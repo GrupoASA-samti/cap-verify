@@ -166,7 +166,7 @@ população); o valor **não é arredondado** no arquivo, só exibido.
 - **Se a lista falhar:** a área fica escondida e a tela avisa que não pôde carregá-la.
 - **Não faz:** apagar, renomear ou abrir a pasta.
 - **Relatórios da busca de dados pessoais (15/12/2026, Kit LGPD, Fase 5; `exportacoes-relatorios-na-tela.test.js` passou em 16/12/2026,
-  7 de 7; seguem sem validação a suíte inteira, o `.cmd` em pacote real e a tela no navegador):** a mesma pasta pode ter arquivos
+  7 de 7, e a suíte inteira no candidato 0.3.0; seguem sem validação o `.cmd` em pacote real e a tela no navegador):** a mesma pasta pode ter arquivos
   `busca-dados-pessoais_*.json`, gravados pela ferramenta de linha de comando. `GET /api/exportacoes` passou a devolver `tipo` em cada item
   (`planilha` ou `relatorio-de-busca`), **só pelo nome e pela data**: o conteúdo não é aberto. Eles entram no total e no aviso dos 90 dias
   (que então separa planilhas e relatórios), **não entram na lista "Exportações anteriores"** e **não têm download nem rota nova**. Sem

@@ -198,17 +198,15 @@ conferida no navegador.** Corrigido: a resposta de um salvamento de conferência
 formulário do outro (**a resposta só pode mexer na abertura do editor de onde saiu**). Novo, só em `src/app/public/`: escolha da parte a
 consultar quando há mais de 30 selecionados (o limite do lote não mudou), pergunta antes de substituir ou fechar com lote não exportado,
 botão "Conferência" nas linhas do lote e "Mostrar todas" nas exportações anteriores. Detalhes: `docs/app-web-etapa-03.md`, `-04.md` e `-05.md`.
-**Testes PENDENTES de execução:** `env.test.js` (lista de chaves aceitas atualizada) e **a suíte inteira** (o 528 de 528 de 07/12/2026 não
-vale para o código atual). **Execuções parciais em 16/12/2026:** os 15 arquivos que cobrem a tela, depois da revisão do fluxo completo, **172
-de 172** (inclui `manual-alerta-dados`, `manual-avisos` e `selecao-aviso-nome-do-arquivo`); e, antes disso (execução única, sem rede externa,
-Edge falso), os 16 arquivos existentes que cobrem
-`server.js`, `ciclo.js` e `lancar.js`, **245 de 245**: `app-simulado`, `busca-dados-pessoais`, `caminhos`, `encerramento-ordenado`,
-`exportacoes-antigas`, `exportacoes-lista-na-tela`, `instalador`, `pacote-portatil`, `prototipo-desktop`, `quarentena`,
-`registros-sem-mensagem-bruta`, `rotas-configuracao`, `rotas-seguranca`, `selecao-rotas`, `sem-telemetria` e `versao-na-tela`. São 16 dos 46
-arquivos unitários: não vale como suíte inteira nem como conferência de tela. Versão do projeto segue **0.2.0**; o instalado não tem o
-alerta, a versão no rodapé, a lista, o fluxo do dia a dia nem a revisão do fluxo completo.
+**Candidato interno 0.3.0 (16/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA, NÃO INSTALADO.** Versão 0.3.0 em
+`package.json` e `package-lock.json`; pacote em `dist-portatil/ConsultaPrefeituras-portatil-0.3.0-win-x64` (985 arquivos; manifesto conferido).
+Com esse código: **`npm.cmd test` 741 de 741** (48 arquivos, execução única, inclui `env.test.js`) e **`testar-pacote.js` 37 de 37** (Edge
+falso, fontes simuladas, Google desligado, pastas temporárias). **Não feito:** instalar, atualizar por cima da 0.2.0, abrir numa janela real
+do Edge, conferir as telas, executar o `buscar-dados-pessoais.cmd` do pacote e consultar fontes reais. **O aplicativo instalado continua
+0.2.0** e não tem o alerta, a versão no rodapé, a lista, o fluxo do dia a dia, a revisão do fluxo completo nem o token de sessão.
+Detalhes: `docs/kit-lgpd-produto.md` (Fase 8).
 **Busca de dados pessoais de uma pessoa (Kit LGPD, Fase 5, versão inicial somente de leitura, autorizada em 15/12/2026): IMPLEMENTADA; os 4
-arquivos de teste desta etapa foram executados em 16/12/2026 e passaram (ver abaixo), a suíte inteira não; nada conferido em tela ou em pacote real.** Ferramenta **local de linha de comando**, sem rota HTTP nem tela:
+arquivos de teste desta etapa foram executados em 16/12/2026 e passaram (ver abaixo), assim como a suíte inteira no candidato 0.3.0; nada conferido em tela, e o `.cmd` não foi executado num pacote real.** Ferramenta **local de linha de comando**, sem rota HTTP nem tela:
 `npm.cmd run dados-pessoais:buscar` no projeto e, no pacote e na pasta instalada, **`buscar-dados-pessoais.cmd`** (Node do próprio pacote, sem
 `npm`). O termo (2 a 80 caracteres, sem diferenciar maiúsculas, acentos ou espaços repetidos) é pedido **no terminal e nunca aceito como
 argumento**. Pesquisa **todas as revisões** do arquivo atual de conferências (responsável e textos livres, em categorias separadas) e grava
@@ -220,12 +218,12 @@ pesquisado". **Sem login, não comprova a identidade de quem pede nem de quem op
 vazio não prova ausência de dados; não cobre cópias externas; **não é resposta a titular nem parecer de conformidade jurídica**. Não altera,
 move, apaga nem anonimiza nada (isso é a Fase 6); o relatório ainda é uma nova cópia de dados pessoais (os campos que casaram), sem exclusão automática. O aviso de
 exportações antigas (`GET /api/exportacoes` e a tela) agora também identifica esses relatórios, só por nome e data. `gerar-pacote.js` e
-`conferir-pacote.js` incluem o `.cmd` e o script; **nenhum pacote foi gerado e a versão segue 0.2.0**. Código: `src/app/busca-dados-pessoais.js`,
+`conferir-pacote.js` incluem o `.cmd` e o script (ambos estão no candidato 0.3.0). Código: `src/app/busca-dados-pessoais.js`,
 `src/app/busca-dados-pessoais-cli.js`, `exemplos/buscar-dados-pessoais.js`, `desktop/portatil/buscar-dados-pessoais.js`. Detalhes e decisões
 em aberto: `docs/kit-lgpd-produto.md` (Fase 5). **Testes executados em 16/12/2026, sem rede, dados fictícios:** `busca-dados-pessoais.test.js` (33 de 33), `exportacoes-antigas.test.js`
 (10 de 10) e `pacote-portatil.test.js` (14 de 14, pacotes falsos em pasta temporária) numa execução única (57 de 57), e
-`exportacoes-relatorios-na-tela.test.js` (7 de 7, DOM de mentira) em outra. **Não executados:** a suíte inteira, o `.cmd` num pacote real e a
-tela no navegador.
+`exportacoes-relatorios-na-tela.test.js` (7 de 7, DOM de mentira) em outra. **Não executados:** o `.cmd` num pacote real e a tela no
+navegador.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
 porta padrão, sem credenciais, caminho só da API `package_show` ou dos recursos do próprio dataset; redirecionamentos
@@ -303,7 +301,7 @@ Detalhes em `docs/kit-lgpd-produto.md` (Fase 8).
 `%LOCALAPPDATA%\Programs\ConsultaPrefeituras\atual` (`desktop/portatil/instalacao.js`): confere pelo manifesto, usa a mesma trava do
 aplicativo, guarda a versão anterior e a restaura se falhar. **Nunca lê, copia, altera nem apaga `%LOCALAPPDATA%\ConsultaPrefeituras`**
 (dados e exportações). Sem PowerShell, administrador, `.exe`/`.msi`, assinatura ou atualização automática; atalho e desinstalação
-manuais. Versão do projeto **0.2.0**; cada entrega instalável precisa de número novo. Em 07/12/2026: **`npm.cmd test` 528 de 528**,
+manuais. Versão do projeto **0.2.0** nessa etapa (0.3.0 desde 16/12/2026); cada entrega instalável precisa de número novo. Em 07/12/2026: **`npm.cmd test` 528 de 528**,
 `testar-pacote.js` 31 de 31 (Edge falso, fontes simuladas, `LOCALAPPDATA` falso) e `instalar.cmd` só em pastas temporárias.
 **Testes com rede (07/12/2026), duas execuções autorizadas; cada um dos 31 testes passou em uma delas** (não houve execução única
 da suíte inteira). Na primeira, 25 de 26, com falso positivo em `rotas-google-servidor` (`330480`, a distância falsa, dentro do
@@ -419,7 +417,7 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   testes internos ("não tem problema se gastar"). O assistente **continua sem fazer chamadas reais por conta
   própria**: quem consulta é o usuário, pela tela. O `.env.example` segue `nao` (instalação nova começa desligada).
   **Limites por cliente no `.env` (Fase 9 reduzida, decisões do usuário em 15/12/2026): IMPLEMENTADO; `rotas-configuracao.test.js` passou
-  em 16/12/2026 (`env.test.js` não executado), tela não conferida.** `src/app/rotas-configuracao.js`, pelo mecanismo existente do `.env` (`env.js` ganhou 4 chaves):
+  em 16/12/2026 (`env.test.js` passou na suíte completa da mesma data), tela não conferida.** `src/app/rotas-configuracao.js`, pelo mecanismo existente do `.env` (`env.js` ganhou 4 chaves):
   `GOOGLE_ROTAS_LIMITE_MENSAL` (1 a 300, padrão 300; **local a cada computador, nunca passa de 300, não limita o total da empresa**),
   `GOOGLE_ROTAS_INSTALACOES_ATIVAS` (1 a 100, padrão 10) e `GOOGLE_ROTAS_COTA_POR_MINUTO` (1 a 10.000, padrão 100), ambos **valores
   informados, não verificados nem controlados**, e `GOOGLE_ROTAS_COTA_DIARIA_INFORMADA` (padrão 100, **só para exibição**). O **intervalo
@@ -436,8 +434,8 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   fontes, nomes de arquivos ou dados digitados. Respostas da API, avisos e motivos da tela e o fluxo **não mudaram**. Não cobre `desktop/`,
   `exemplos/` nem a saída do próprio Node numa exceção não tratada. Detalhes: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
 - **Encerramento ordenado do servidor (15/12/2026, parte "encerramento" do endurecimento): IMPLEMENTADO; testes executados em 15/12/2026
-  só nos 5 arquivos abaixo (102 de 102 na última execução única, Edge falso, sem janela real); a suíte inteira, um pacote real e a
-  janela real NÃO foram validados.** Executados: `encerramento-ordenado.test.js`, `instalador.test.js`, `prototipo-desktop.test.js`,
+  nos 5 arquivos abaixo (102 de 102 na última execução única, Edge falso) e, em 16/12/2026, na suíte completa e no teste isolado do
+  candidato 0.3.0; a janela real NÃO foi validada.** Executados em 15/12: `encerramento-ordenado.test.js`, `instalador.test.js`, `prototipo-desktop.test.js`,
   `pacote-portatil.test.js` (pacotes falsos em pasta temporária; Node falso) e `app-simulado.test.js` (os dois últimos sobem o código do
   servidor sob isolamento, fontes simuladas e pastas temporárias). Ao fechar a janela (o iniciador fecha o pipe de entrada do
   servidor), o servidor **para de aceitar pedidos** (503 numa conexão já aberta), **deixa os pedidos e consultas em andamento terminarem
@@ -454,11 +452,11 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   **instalador** conferem essa trava e **recusam** abrir/instalar com um servidor antigo vivo; um servidor novo com a trava ocupada
   não inicia. Sem serviço do Windows, sem arquivo, sem rede. Só vale para servidor iniciado pelo iniciador do pacote (que passa o nome
   pela variável `TRAVA_DO_SERVIDOR`); o aviso manda fechar o `node.exe` aberto pelo aplicativo. (A primeira versão soltava a trava na
-  hora; corrigido em 15/12/2026 a pedido do usuário.) Sem o evento de encerramento (`npm run web`, servidor de teste do protótipo) nada mudou. Versão segue **0.2.0**; nenhum pacote foi gerado.
+  hora; corrigido em 15/12/2026 a pedido do usuário.) Sem o evento de encerramento (`npm run web`, servidor de teste do protótipo) nada mudou. Entra no candidato 0.3.0; o instalado (0.2.0) não tem.
   Detalhes e limites: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
 - **Token de sessão por execução (16/12/2026, parte "token" do endurecimento): IMPLEMENTADO e revisado; em 16/12/2026 passaram os 2
   arquivos de teste dele (26 de 26) e, em outra execução, os 16 arquivos existentes que cobrem `server.js`, `ciclo.js` e `lancar.js`
-  (245 de 245), sem rede externa; suíte inteira, pacote e janela real NÃO validados.** Só vale no
+  (245 de 245), sem rede externa; depois passaram a suíte completa e o teste isolado do candidato 0.3.0. Janela real NÃO validada.** Só vale no
   **pacote**: o iniciador (`desktop/portatil/lancar.js`) sorteia um código de entrada, entrega-o ao servidor pela variável
   `CODIGO_DE_ENTRADA_DO_APP` (apagada ao ser lida) e abre o Edge em `/entrar?c=<código>`. O código vale **uma vez e por 120 s a partir da
   subida do servidor** e vira um cookie `HttpOnly`, `SameSite=Strict`, com outro valor (válido enquanto o processo do servidor durar); sem o
@@ -466,9 +464,8 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   de `sessao.tratar` em `server.js`, nunca antes**). Variável inválida = o servidor não inicia. **`npm run web` e os ensaios não mudam** (sem
   a variável, nada é exigido). O código **nunca** vai para o registro do iniciador (`servidor.url` continua sem ele; erro ao abrir o Edge não
   é repassado). **Não é login** e não protege contra programa rodando como o mesmo usuário do Windows. Código: `src/app/sessao-local.js`;
-  testes: `sessao-local.test.js` e `sessao-local-integracao.test.js`. `testar-pacote.js` foi ajustado e **não executado** (o
-  `pacote-portatil.test.js` não o executa). Versão segue 0.2.0;
-  nenhum pacote foi gerado, e o instalado não tem isso. Detalhes: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
+  testes: `sessao-local.test.js` e `sessao-local-integracao.test.js`. `testar-pacote.js` passou no candidato 0.3.0, com Edge falso (o
+  `pacote-portatil.test.js` não o executa). O instalado (0.2.0) não tem isso. Detalhes: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.

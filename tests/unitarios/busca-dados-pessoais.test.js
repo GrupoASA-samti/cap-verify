@@ -1,5 +1,5 @@
 // Kit LGPD, Fase 5 (versao inicial): busca de dados pessoais de uma pessoa nas conferencias manuais, so leitura.
-// Testes escritos em 15/12/2026. Este arquivo foi executado em 16/12/2026, sem rede: 33 de 33 (a suite inteira nao foi executada).
+// Testes escritos em 15/12/2026. Executados em 16/12/2026, sem rede: 33 de 33 sozinhos e, depois, na suite inteira (candidato 0.3.0).
 //
 // Tudo com dados FICTICIOS em pastas temporarias do sistema: nunca a pasta dados/ nem exportacoes/ reais, sem .env, sem rede,
 // sem servidor e sem abrir o aplicativo. Os testes que iniciam um processo Node usam so os scripts de entrada da busca, com
@@ -608,7 +608,11 @@ test('não existe rota HTTP, tela nem chamada de navegador para a busca: o servi
 test('o npm script existe e o pacote traz o comando com o Node embutido', async () => {
   const pacote = JSON.parse(await lerFonte('package.json'));
   assert.equal(pacote.scripts['dados-pessoais:buscar'], 'node exemplos/buscar-dados-pessoais.js');
-  assert.equal(pacote.version, '0.2.0', 'a versão do projeto não mudou');
+  // Sem numero fixo (muda a cada entrega): o que importa e o package-lock acompanhar o package.json.
+  const trava = JSON.parse(await lerFonte('package-lock.json'));
+  assert.match(pacote.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(trava.version, pacote.version, 'package-lock.json na mesma versão');
+  assert.equal(trava.packages[''].version, pacote.version, 'raiz do package-lock.json na mesma versão');
   const gerador = await lerFonte('desktop/portatil/gerar-pacote.js');
   assert.match(gerador, /'desktop\/portatil\/buscar-dados-pessoais\.js'/);
   assert.match(gerador, /colocar\('buscar-dados-pessoais\.cmd', BUSCAR_DADOS_PESSOAIS_CMD\)/);

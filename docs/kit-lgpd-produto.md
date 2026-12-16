@@ -303,7 +303,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     próprio pacote** (`runtime\node.exe`): **não precisa de `npm`** nem de Node na máquina do cliente. As pastas são as do aplicativo
     empacotado (raiz `APP_DADOS` ou `%LOCALAPPDATA%\ConsultaPrefeituras`; `DADOS_DIR`/`EXPORT_DIR` do ambiente não valem no pacote, como no
     servidor). O `.cmd` pausa no fim. O `gerar-pacote.js` e a verificação do pacote (`conferir-pacote.js`) passaram a incluir os dois arquivos
-    novos; o manifesto os lista e, portanto, o `instalar.cmd` os copia. **Nenhum pacote foi gerado e a versão continua 0.2.0.**
+    novos; o manifesto os lista e, portanto, o `instalar.cmd` os copia. Ambos estão no candidato 0.3.0 (16/12/2026), ainda não instalado.
   - **O termo.** Pedido **no terminal** (interativo), **nunca como argumento**: qualquer argumento recusa a execução (código 2) sem ler nem
     gravar nada, para o termo não ficar no histórico do terminal nem na lista de processos. Texto de **2 a 80 caracteres** (depois de aparar e
     juntar espaços repetidos), sem caracteres de controle. O termo **não é repetido na saída** e **não é gravado em lugar nenhum**
@@ -353,7 +353,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     novos testes em `exportacoes-antigas.test.js` (e o de chaves atualizado para incluir `tipo`) e em `pacote-portatil.test.js` (a lista dos
     arquivos do pacote atualizada e um teste novo do comando). **Resultados:** busca 33 de 33, `exportacoes-antigas` 10 de 10 e
     `pacote-portatil` 14 de 14 numa execução única (57 de 57; pacotes falsos em pasta temporária); `exportacoes-relatorios-na-tela` 7 de 7
-    em outra execução (DOM de mentira). **Não executados:** a suíte inteira, o `.cmd` num pacote real, o console real e a tela no navegador.
+    em outra execução (DOM de mentira). A suíte inteira passou depois (16/12/2026, candidato 0.3.0). **Não executados:** o `.cmd` num pacote
+    real, o console real e a tela no navegador.
 
 ### Fase 6 — Anonimizar um nome sem quebrar o histórico (G) — depende da Fase 5
 - **O quê:** trocar o nome de uma pessoa (ex.: quem saiu da empresa) por um código, em todas as revisões, mantendo o histórico válido:
@@ -532,7 +533,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
      - **Regressão antes do commit, 16/12/2026 (245 de 245, execução única, sem rede externa, Edge falso):** os 16 arquivos unitários
        existentes que cobrem `server.js`, `ciclo.js` e `lancar.js`, entre eles `pacote-portatil.test.js`. Nenhuma falha, nenhuma correção
        necessária. O `pacote-portatil.test.js` **não executa** o `testar-pacote.js`: o ajuste nesse script continua sem validação.
-     - **Pendente:** a suíte inteira; rodar o `testar-pacote.js`; gerar um pacote com número de versão novo e conferir **numa janela real do Edge** a abertura, o F5,
+     - **Depois, em 16/12/2026 (candidato 0.3.0):** a suíte inteira passou (741 de 741) e o `testar-pacote.js` também (37 de 37, Edge falso).
+     - **Pendente:** conferir **numa janela real do Edge** a abertura, o F5,
        a consulta, a exportação e o "Baixar" (o comportamento do Edge com o redirecionamento e o cookie não é coberto pelo Edge falso). O
        instalado 0.2.0 não tem esta mudança.
      **Encerramento ordenado do servidor — IMPLEMENTADO em 15/12/2026; `encerramento-ordenado`, `instalador`, `prototipo-desktop`,
@@ -586,14 +588,15 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
            segura. Se um servidor continuar vivo e **travado**, a instalação e a abertura ficam recusadas até ele ser encerrado
            (Gerenciador de Tarefas, o `node.exe` aberto pelo aplicativo): é o comportamento desejado, mas exige ação do usuário. O nome
            da trava é próprio de cada usuário do Windows, como o da trava do aplicativo: não protege entre usuários diferentes.
-           **Versão 0.2.0:** o instalado não tem isso; só vale para um pacote gerado depois, com número de versão novo.
+           O instalado (0.2.0) não tem isso; entra no candidato 0.3.0, de 16/12/2026.
        - Em qualquer caso a trava é solta ao fim, mesmo se algo da limpeza falhar (antes, uma exceção em `fechar()` a deixaria presa até o
          processo acabar). As travas do próprio aplicativo nos dados (arquivo `.lock` das conferências) já são soltas ao fim de cada
          gravação, que faz parte dos pedidos esperados.
      - **Limites:** o servidor de teste do protótipo da etapa 2 (`desktop/servidor-teste.js`, página falsa) segue saindo na hora. Um pedido
        que passe de 10 s é interrompido (consultas lentas às fontes podem passar disso; o resultado do lote já se perde ao sair). O
        prazo e o limite máximo são constantes (não configuráveis). **Não validado** numa sessão real (janela real, antivírus, outro
-       computador), nem com o pacote gerado: nenhum pacote foi gerado e **a versão segue 0.2.0** (o instalado não tem esta mudança).
+       computador). O candidato 0.3.0 (16/12/2026) inclui a mudança e passou no teste isolado do pacote, com Edge falso; o instalado
+       (0.2.0) não a tem.
      - **Testes (executados em 15/12/2026; última execução, junto de `instalador`, `prototipo-desktop`, `pacote-portatil` e `app-simulado`: 102 de 102):** `tests/unitarios/encerramento-ordenado.test.js` — inclui a trava do próprio servidor (servidor de ensaio que a segura e a solta, inclusive morto à força; segundo servidor não inicia; 2ª instância e instalador recusados **depois** do timeout do iniciador, e liberados quando o antigo sai) —  ciclo normal, requisição em andamento (a
        resposta chega inteira antes da saída), prazo esgotado, tarefas em segundo plano, recusa 503, corda de vida com processo falso,
        fechamento do iniciador com filhos falsos (ordenado, kill, não confirmado), ciclo do iniciador com servidor e Edge falsos
@@ -782,9 +785,21 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - **Dados:** `%LOCALAPPDATA%\ConsultaPrefeituras` não é lida, copiada, alterada nem apagada. Pastas de dados misturadas ao programa
       ou ao pacote, e junção no lugar da pasta do programa, são recusadas.
     - **Atalho e desinstalação são manuais** (`LEIA-ME.txt`): apagar só a pasta do programa e o atalho; os dados permanecem.
-    - **Versão do projeto: 0.2.0.** Cada entrega instalável precisa de um número novo.
+    - **Versão do projeto: 0.2.0 nesta etapa; 0.3.0 desde 16/12/2026.** Cada entrega instalável precisa de um número novo.
+    - **Candidato interno 0.3.0 (16/12/2026, a pedido do usuário; gerado e testado de forma isolada, NÃO instalado):**
+      - `dist-portatil/ConsultaPrefeituras-portatil-0.3.0-win-x64` (fora do Git e dos backups), gerado sobre o commit `3c3ca2d` mais a
+        troca do número de versão, com o Node 24.23.0 (SHA-256 do zip conferido). 985 arquivos, 93,8 MB.
+      - **Manifesto e conteúdo:** `conferir-pacote.js` sem problemas; os 984 arquivos do manifesto conferidos em tamanho e SHA-256;
+        `app/package.json` e `LEIA-ME` com 0.3.0; os 55 arquivos de `src/` e os 7 de `app/desktop/` idênticos aos do projeto.
+      - **`npm.cmd test`: 741 de 741**, 48 arquivos, uma execução, sem falhas nem testes pulados. A única mudança em teste foi trocar, em
+        `busca-dados-pessoais.test.js`, a asserção do número fixo 0.2.0 por "package.json e package-lock na mesma versão".
+      - **`testar-pacote.js`: 37 de 37**, primeira execução desde o token de sessão, com o Node do pacote, Edge **falso**, fontes simuladas,
+        Google desligado e pastas temporárias: 401 sem sessão, entrada de uso único, consulta, Excel, seleção entre duas aberturas,
+        encerramento do servidor e pacote inalterado.
+      - **Não feito:** instalar, atualizar por cima da 0.2.0, janela real do Edge (inclusive o cookie de sessão nele), conferir as telas,
+        executar o `buscar-dados-pessoais.cmd` do pacote, outro computador, antivírus e consultas às fontes reais.
     - **Versão na tela (08/12/2026):** o código passou a mostrar a versão no rodapé (`docs/app-web-visualizacao.md`);
-      `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida. O pacote instalado 0.2.0 não tem isso. Antes do próximo pacote, trocar o número.
+      `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida. O pacote instalado 0.2.0 não tem isso; o candidato 0.3.0 tem.
     - **Testes executados (07/12/2026), sem fontes reais:**
       - **`npm.cmd test`: 528 de 528, nenhum pulado** (os 516 de antes mais os 12 de `tests/unitarios/instalador.test.js`). Inclui
         `app-simulado.test.js` e o teste que sobe o servidor do pacote, com o servidor isolado e fontes simuladas.
@@ -857,7 +872,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - **Continua pendente:** etapas 6 a 8; confirmação jurídica da licença do `worker-f` antes de distribuição comercial. **Não é a
       última etapa global.**
 
-#### Fase 9 — Configuração por cliente (M) — **parte das rotas IMPLEMENTADA em 15/12/2026 (`rotas-configuracao.test.js` passou em 16/12/2026, `env.test.js` não executado, tela não conferida)**
+#### Fase 9 — Configuração por cliente (M) — **parte das rotas IMPLEMENTADA em 15/12/2026 (`rotas-configuracao.test.js` e `env.test.js` passaram em 16/12/2026, tela não conferida)**
 - **Implementado (versão reduzida, decisões do usuário em 15/12/2026):** os limites das rotas vêm do `.env` da instalação, pelo mecanismo
   existente: `GOOGLE_ROTAS_LIMITE_MENSAL` (1 a 300, padrão 300; **local a cada computador, nunca passa de 300, não limita o total da
   empresa**), `GOOGLE_ROTAS_INSTALACOES_ATIVAS` (padrão 10) e `GOOGLE_ROTAS_COTA_POR_MINUTO` (padrão 100), ambos **valores informados**, e

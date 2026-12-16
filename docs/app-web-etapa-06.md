@@ -181,7 +181,7 @@ Cotas, limite mensal de 300 e resultado das rotas **não mudaram**.
 - **Testes:** os testes unitários conferem o valor de 7,5 s, a conta 10 × 8 ≤ 80 % de 100, a espera entre duas consultas seguidas e
   que pedidos simultâneos na mesma instalação saem um de cada vez, com pelo menos 7,5 s entre os inícios (com relógio falso, sem Google).
 
-### Limites por cliente no `.env` (decisões do usuário em 15/12/2026; **implementado; `rotas-configuracao.test.js` passou em 16/12/2026, `env.test.js` não executado, tela não conferida**)
+### Limites por cliente no `.env` (decisões do usuário em 15/12/2026; **implementado; `rotas-configuracao.test.js` e `env.test.js` passaram em 16/12/2026, tela não conferida**)
 
 Cada empresa cliente tem o próprio projeto, cotas e faturamento no Google; por isso os valores que antes eram fixos no código passam a
 vir da configuração do cliente, **pelo mecanismo de sempre** (`.env` da instalação, `ENV_FILE`/`APP_DADOS`; `src/app/env.js` ganhou 4
@@ -218,8 +218,8 @@ chaves na lista fixa). Código: `src/app/rotas-configuracao.js` (só lê número
   redirecionamento, resultado só na tela (nada guardado nem exportado), a chave só no servidor. Nenhuma chamada real ao Google foi feita.
   O `.env` real não foi lido nem alterado.
 - **Fora desta entrega:** o assistente da primeira execução (etapa 6 do instalador) e o acompanhamento da cota diária no Google Cloud.
-  Versão do projeto segue **0.2.0**; o instalado não tem esta configuração.
-- **Testes (o primeiro passou em 16/12/2026; `env.test.js` não foi executado):** `tests/unitarios/rotas-configuracao.test.js` (novo: padrões, valores válidos, fórmula e piso, valores
+  Entra no candidato **0.3.0** (16/12/2026); o instalado (0.2.0) não tem esta configuração.
+- **Testes (passaram na suíte completa de 16/12/2026):** `tests/unitarios/rotas-configuracao.test.js` (novo: padrões, valores válidos, fórmula e piso, valores
   inválidos, `.env` simulado, bloqueio antes do contador com espiões, limite reduzido, ordem "contar antes", `.env.example`, tela nos dois
   modos) e `env.test.js` (lista de chaves aceitas, atualizada).
 
