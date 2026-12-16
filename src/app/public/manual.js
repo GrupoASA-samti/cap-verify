@@ -202,7 +202,7 @@ function manualDesenharProximo() {
 }
 
 function manualTemAlteracoesNaoSalvas() {
-  return Boolean(manualEditor?.sujo);
+  return Boolean(manualEditor?.sujo || manualEditor?.retiradaPendente?.());
 }
 
 // ---------------------------------------------------------------- bloco no resultado de uma consulta
@@ -227,7 +227,15 @@ function manualBlocoNoResultado(municipio) {
 
 // ---------------------------------------------------------------- editor
 function manualAbrir(municipio) {
-  if (manualEditor?.sujo && !window.confirm('Há alterações não salvas na conferência aberta. Descartá-las e abrir outro município?')) return;
+  if (manualTemAlteracoesNaoSalvas()) {
+    // Clicar de novo em "Conferencia" do municipio que ja esta aberto so leva ate o formulario: nada a descartar.
+    if (manualEditor.municipio.codigoIbge === municipio.codigoIbge) {
+      $('manual-painel').scrollIntoView({ block: 'start' });
+      $('t-manual').focus();
+      return;
+    }
+    if (!window.confirm('Há alterações não salvas na conferência aberta. Descartá-las e abrir outro município?')) return;
+  }
   $('manual-vazio').hidden = true;
   $('manual-fechar').hidden = false;
   $('manual-municipio').replaceChildren(`— ${municipio.nome} (${municipio.uf})`, el('span', { class: 'so-detalhado' }, `, código ${municipio.codigoIbge}`));
@@ -236,9 +244,10 @@ function manualAbrir(municipio) {
   alvo.hidden = false;
   alvo.replaceChildren(editor);
   $('manual-painel').scrollIntoView({ block: 'start' });
-  manualEditor = { municipio, registro: null, sujo: false };
+  const sessao = { municipio, registro: null, sujo: false };
+  manualEditor = sessao;
   manualFetch(`/api/transferegov-manual/${encodeURIComponent(municipio.codigoIbge)}`).then(({ ok, corpo }) => {
-    if (manualEditor?.municipio.codigoIbge !== municipio.codigoIbge) return;
+    if (manualEditor !== sessao) return; // outra abertura (ou o fechamento) veio depois: esta resposta nao desenha nada
     if (!ok) {
       alvo.replaceChildren(el('p', { class: 'erros-manual', role: 'alert' }, corpo.erro ?? 'Não foi possível carregar a conferência.'));
       return;
@@ -250,7 +259,7 @@ function manualAbrir(municipio) {
 }
 
 function manualFechar() {
-  if (manualEditor?.sujo && !window.confirm('Há alterações não salvas. Fechar mesmo assim?')) return;
+  if (manualTemAlteracoesNaoSalvas() && !window.confirm('Há alterações não salvas. Fechar mesmo assim?')) return;
   manualEditor = null;
   $('manual-editor').hidden = true;
   $('manual-editor').replaceChildren();
@@ -344,7 +353,9 @@ function rotuloCampo(texto, controle, ajuda = null, avisoDeDados = null) {
 }
 
 function manualDesenharEditor(rascunho = null) {
-  const { municipio, registro } = manualEditor;
+  // A abertura a que este formulario pertence: uma resposta que chegue depois de trocar de municipio nao mexe nele.
+  const sessao = manualEditor;
+  const { municipio, registro } = sessao;
   const alvo = $('manual-editor');
   const atual = registro.atual; // conferencia vigente ou null
   const base = rascunho ?? atual ?? {};
@@ -501,6 +512,7 @@ function manualDesenharEditor(rascunho = null) {
     el('div', { class: 'manual-campos' }, rotuloCampo('Quem está retirando? *', retirarResponsavel, null, AVISO_DO_RESPONSAVEL), rotuloCampo('Motivo *', retirarMotivo, null, AVISO_DADOS_PESSOAIS)),
     el('div', { class: 'acoes' }, confirmarRetirada, cancelarRetirada));
   caixaDeRetirada.hidden = true;
+  sessao.retiradaPendente = () => !caixaDeRetirada.hidden && [retirarResponsavel, retirarMotivo].some((c) => c.value.trim() !== '');
   const abrirRetirada = el('button', { type: 'button', class: 'secundario' }, 'Retirar conferência…');
   abrirRetirada.hidden = !atual;
   abrirRetirada.addEventListener('click', () => { caixaDeRetirada.hidden = false; retirarResponsavel.focus(); });
@@ -552,9 +564,20 @@ function manualDesenharEditor(rascunho = null) {
       body: JSON.stringify({ versaoEsperada: registro.versao, dados }),
     });
     salvar.disabled = false; confirmarRetirada.disabled = false;
+    if (manualEditor !== sessao) {
+      // A pessoa abriu outro municipio ou fechou o painel enquanto o servidor respondia: so o selo deste municipio muda.
+      if (ok) {
+        cacheManual.set(municipio.codigoIbge, corpo.registro.resumo);
+        manualVersaoDaCache += 1;
+        manualAoMudar();
+      } else {
+        $('manual-armazenamento').textContent = `ATENÇÃO — a conferência de ${municipio.nome} (${municipio.uf}) NÃO foi salva. ${corpo.erro ?? 'Abra o município de novo e confira.'}`;
+      }
+      return;
+    }
     if (ok) {
-      manualEditor.registro = corpo.registro;
-      manualEditor.sujo = false;
+      sessao.registro = corpo.registro;
+      sessao.sujo = false;
       cacheManual.set(municipio.codigoIbge, corpo.registro.resumo);
       manualVersaoDaCache += 1;
       manualAoMudar();

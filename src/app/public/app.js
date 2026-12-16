@@ -707,16 +707,52 @@ const FONTES_DO_LOTE = [
   ['cauc', 'CAUC'],
 ];
 
+// A selecao pode ter ate 100 municipios e um lote aceita ate `limitesDoLote.maximo`: acima disso a pessoa escolhe qual parte
+// da lista consultar agora, sem tirar ninguem da selecao salva. Continua um lote por vez, so no clique.
+let grupoDoLote = 0;
+let opcoesDeGrupoNaTela = '';
+
+function gruposDoLote() {
+  const grupos = [];
+  for (let i = 0; i < selecionados.length; i += limitesDoLote.maximo) grupos.push(selecionados.slice(i, i + limitesDoLote.maximo));
+  return grupos;
+}
+
 function atualizarBotaoDoLote() {
-  const n = selecionados.length;
-  const botao = $('lote-iniciar');
-  botao.textContent = `Consultar selecionados (${n})`;
-  botao.disabled = loteEmAndamento || n === 0 || n > limitesDoLote.maximo;
-  if (!loteEmAndamento && n > limitesDoLote.maximo) {
-    $('lote-estado').textContent = `Selecione no máximo ${limitesDoLote.maximo} municípios por lote (você tem ${n}). Remova alguns ou consulte em duas vezes.`;
-  } else if (!loteEmAndamento && $('lote-estado').textContent.startsWith('Selecione no máximo')) {
-    $('lote-estado').textContent = '';
+  const total = selecionados.length;
+  const grupos = gruposDoLote();
+  if (grupoDoLote >= grupos.length) grupoDoLote = 0;
+  const dividido = grupos.length > 1;
+  $('lote-grupo-area').hidden = !dividido;
+  const escolha = $('lote-grupo');
+  escolha.disabled = loteEmAndamento;
+  const rotulos = dividido
+    ? grupos.map((g, i) => {
+        const inicio = i * limitesDoLote.maximo;
+        const faixa = g.length === 1 ? `${inicio + 1}: ${g[0].nome} (${g[0].uf})` : `${inicio + 1} a ${inicio + g.length}: de ${g[0].nome} (${g[0].uf}) a ${g.at(-1).nome} (${g.at(-1).uf})`;
+        return faixa;
+      })
+    : [];
+  // As opcoes so sao refeitas quando mudam (esta funcao roda a cada atualizacao do lote).
+  if (opcoesDeGrupoNaTela !== JSON.stringify(rotulos)) {
+    opcoesDeGrupoNaTela = JSON.stringify(rotulos);
+    escolha.replaceChildren(...rotulos.map((rotulo, i) => el('option', { value: String(i) }, rotulo)));
   }
+  escolha.value = String(grupoDoLote);
+  $('lote-grupo-dica').textContent = dividido
+    ? `Você tem ${total} selecionados e cada lote consulta até ${limitesDoLote.maximo}. Consulte uma parte por vez e exporte antes de passar à seguinte: cada parte gera a sua planilha. A seleção não muda.`
+    : '';
+  const botao = $('lote-iniciar');
+  botao.textContent = dividido ? `Consultar ${grupos[grupoDoLote].length} de ${total} selecionados` : `Consultar selecionados (${total})`;
+  botao.disabled = loteEmAndamento || total === 0;
+}
+
+// Os resultados do lote ficam so na memoria do servidor, e a tela mostra um lote por vez: enquanto nao forem exportados,
+// comecar outro lote ou fechar a janela pede confirmacao. "Exportado" vale para esta pagina (nada e guardado).
+const lotesExportados = new Set();
+
+function loteSemExportar() {
+  return Boolean(ultimoLote) && ultimoLote.estado !== 'em-andamento' && ultimoLote.itens.some((i) => i.estado === 'concluido') && !lotesExportados.has(ultimoLote.id);
 }
 
 function celulaDaFonte(item, idDaFonte) {
@@ -751,6 +787,8 @@ const MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS = 20;
 // a exportacao; nao sao de consulta municipal) e aparecem nos dois modos; o nome do arquivo, so no detalhado. Sem
 // exclusao, renomeacao ou abertura de pasta.
 const MAXIMO_DE_EXPORTACOES_LISTADAS = 20;
+let mostrarTodasAsExportacoes = false; // so nesta pagina; o botao "Mostrar todas" liga e desliga
+let arquivosExportados = [];
 
 // Relatorios da busca de dados pessoais (ferramenta de linha de comando) ficam na mesma pasta, mas NAO sao planilhas: nao ha
 // download para eles, entao nao entram na lista de "Baixar". Aparecem so no aviso dos 90 dias (verificarExportacoesAntigas).
@@ -758,11 +796,16 @@ const TIPO_RELATORIO_DE_BUSCA = 'relatorio-de-busca';
 const ehRelatorioDeBusca = (a) => a.tipo === TIPO_RELATORIO_DE_BUSCA;
 
 function mostrarExportacoesAnteriores(arquivos) {
+  arquivosExportados = arquivos;
   const planilhas = arquivos.filter((a) => !ehRelatorioDeBusca(a));
   const recentes = [...planilhas].sort((a, b) => b.modificadoEm.localeCompare(a.modificadoEm) || b.nome.localeCompare(a.nome));
-  const outras = Math.max(0, recentes.length - MAXIMO_DE_EXPORTACOES_LISTADAS);
+  const limite = mostrarTodasAsExportacoes ? recentes.length : MAXIMO_DE_EXPORTACOES_LISTADAS;
+  const outras = Math.max(0, recentes.length - limite);
+  const alternador = $('exportacoes-anteriores-todas');
+  alternador.hidden = recentes.length <= MAXIMO_DE_EXPORTACOES_LISTADAS;
+  alternador.textContent = mostrarTodasAsExportacoes ? `Mostrar só as ${MAXIMO_DE_EXPORTACOES_LISTADAS} mais recentes` : `Mostrar todas (${recentes.length})`;
   $('exportacoes-anteriores-titulo').textContent = `Exportações anteriores (${recentes.length})`;
-  $('exportacoes-anteriores-lista').replaceChildren(...recentes.slice(0, MAXIMO_DE_EXPORTACOES_LISTADAS).map((a) => {
+  $('exportacoes-anteriores-lista').replaceChildren(...recentes.slice(0, limite).map((a) => {
     const geradaEm = formatarData(a.modificadoEm);
     return el('li', {},
       `Gerada em ${geradaEm} — `,
@@ -821,12 +864,13 @@ async function verificarExportacoesAntigas() {
 
 async function exportarLote() {
   if (!ultimoLote || exportando) return;
+  const idDoLote = ultimoLote.id;
   exportando = true;
   atualizarBotaoExportar();
   const aviso = $('lote-exportacao');
   aviso.textContent = 'Gerando o arquivo do Excel…';
   try {
-    const resposta = await fetch(`/api/lotes/${encodeURIComponent(ultimoLote.id)}/exportar`, {
+    const resposta = await fetch(`/api/lotes/${encodeURIComponent(idDoLote)}/exportar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
@@ -836,6 +880,7 @@ async function exportarLote() {
       aviso.textContent = corpo.erro ?? `Erro ${resposta.status}.`;
       return;
     }
+    lotesExportados.add(idDoLote);
     const kb = Math.max(1, Math.round(corpo.bytes / 1024));
     // O nome do arquivo so no detalhado; a pasta e o tamanho aparecem nos dois modos.
     const partes = [`Arquivo salvo em ${corpo.pasta}`, el('span', { class: 'so-detalhado' }, `\\${corpo.arquivo}`), ` (${kb} KB). `];
@@ -891,13 +936,15 @@ function renderLote(lote) {
           ? el('button', { type: 'button', class: 'secundario', 'aria-label': `Ver detalhes de ${item.nome} (${item.uf})` }, 'Ver detalhes')
           : null;
       if (detalhes) detalhes.addEventListener('click', () => abrirDetalheDoLote(lote.id, item));
+      const conferencia = el('button', { type: 'button', class: 'secundario', 'aria-label': `Conferência manual do Transferegov: ${item.nome} (${item.uf})` }, 'Conferência');
+      conferencia.addEventListener('click', () => manualAbrir({ codigoIbge: item.codigoIbge, nome: item.nome, uf: item.uf }));
       return el(
         'tr',
         {},
         el('td', {}, el('strong', {}, item.nome), ' ', el('span', { class: 'chip' }, item.uf), ' ', el('span', { class: 'chip cod so-detalhado' }, item.codigoIbge)),
         ...FONTES_DO_LOTE.map(([id]) => celulaDaFonte(item, id)),
         el('td', {}, manualSelo(item.codigoIbge)),
-        el('td', {}, detalhes)
+        el('td', {}, el('div', { class: 'acoes' }, detalhes, conferencia))
       );
     })
   );
@@ -952,7 +999,8 @@ async function acompanharLote() {
 }
 
 async function iniciarLote() {
-  const codigos = selecionados.map((m) => m.codigoIbge);
+  if (loteSemExportar() && !window.confirm('O resultado da última consulta em lote ainda não foi exportado para o Excel nesta janela. Se começar outra, esse resultado sai da tela. Começar mesmo assim?')) return;
+  const codigos = (gruposDoLote()[grupoDoLote] ?? []).map((m) => m.codigoIbge);
   $('lote-iniciar').disabled = true;
   $('lote-estado').textContent = 'Iniciando o lote…';
   try {
@@ -1019,6 +1067,14 @@ async function carregarLoteInicial() {
 $('lote-iniciar').addEventListener('click', iniciarLote);
 $('lote-cancelar').addEventListener('click', cancelarLote);
 $('lote-exportar').addEventListener('click', exportarLote);
+$('lote-grupo').addEventListener('change', () => {
+  grupoDoLote = Number($('lote-grupo').value) || 0;
+  atualizarBotaoDoLote();
+});
+$('exportacoes-anteriores-todas').addEventListener('click', () => {
+  mostrarTodasAsExportacoes = !mostrarTodasAsExportacoes;
+  mostrarExportacoesAnteriores(arquivosExportados);
+});
 
 // Sempre comeca simplificada (sem ler nem gravar preferencia); o botao so alterna o modo desta pagina.
 $('alternar-visualizacao').addEventListener('click', alternarVisualizacao);
@@ -1034,9 +1090,10 @@ $('sel-filtro').addEventListener('change', () => {
   renderSelecionados();
 });
 manualDefinirFila(() => selecionados);
-// Fechar ou recarregar com uma conferencia digitada e nao salva: o navegador pergunta antes. Sem alteracoes, nada aparece.
+// Fechar ou recarregar com conferencia digitada e nao salva, com lote em andamento ou com resultado de lote ainda nao
+// exportado: o navegador pergunta antes. Fora disso, nada aparece.
 window.addEventListener?.('beforeunload', (ev) => {
-  if (!manualTemAlteracoesNaoSalvas()) return;
+  if (!manualTemAlteracoesNaoSalvas() && !loteEmAndamento && !loteSemExportar()) return;
   ev.preventDefault();
   ev.returnValue = '';
 });

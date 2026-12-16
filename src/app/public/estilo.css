@@ -205,6 +205,11 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; pa
 #sel-conferencia .opcao { font-size: 0.9rem; }
 .lista li { flex-wrap: wrap; }
 #estado, #manual-painel { scroll-margin-top: 64px; }
+/* Escolha da parte da selecao a consultar (mais de 30 selecionados): os nomes podem ser longos, inclusive no celular. */
+#lote-grupo-area { margin-top: 10px; }
+#lote-grupo { max-width: 100%; }
+#lote-grupo-area .dica { margin-top: 4px; }
+#exportacoes-anteriores-todas { margin-top: 8px; }
 
 /* ---- Etapa 6: rotas pelo Google Maps (so na tela) ---- */
 /* Atribuicao "Google Maps" (texto): Roboto (carregar e opcional; a CSP nao deixa carregar fontes externas) com

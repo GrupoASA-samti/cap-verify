@@ -30,6 +30,18 @@ O contexto em cache é **congelado** (`Object.freeze` em profundidade): como é
 compartilhado entre consultas, qualquer tentativa de alterá-lo gera erro em vez
 de corromper outro município.
 
+### Na tela (16/12/2026)
+
+Só a página mudou; o limite de 30, o servidor e as rotas são os mesmos. Teste:
+`tests/unitarios/fluxo-de-uso-diario.test.js` (passou em 16/12/2026; tela não conferida em navegador).
+
+- **Mais de 30 selecionados:** aparece "Quais consultar agora", com a lista em partes de até 30
+  ("31 a 45: de … a …"). Antes o botão ficava desativado e era preciso remover municípios da seleção
+  salva. Cada parte é um lote e gera a sua planilha; a seleção não muda. Nada roda sozinho.
+- **Resultado não exportado:** começar outro lote pergunta antes, porque a tela mostra um lote por vez.
+  Fechar ou recarregar com lote em andamento ou não exportado também pergunta. "Exportado" vale só para
+  a página aberta: depois de recarregar, um lote já exportado volta a ser tratado como não exportado.
+
 ## O que mudou
 
 ### Conectores (refatoração mínima, compatível)

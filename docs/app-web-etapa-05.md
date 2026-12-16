@@ -136,12 +136,27 @@ Só a página mudou (`app.js`, `manual.js`, `index.html`, `estilo.css`): nenhuma
   desligado.
 - **"Próximo a conferir: Nome (UF)"** no editor: abre o próximo selecionado que precisa de conferência, na ordem da lista, dando
   a volta. Com texto não salvo, pergunta antes de trocar. Some quando não há outro.
-- **Aviso ao fechar ou recarregar** (`beforeunload`) só quando há conferência digitada e não salva. O texto da pergunta é do
-  navegador. O campo de retirada da conferência não entra nessa detecção.
+- **Aviso ao fechar ou recarregar** (`beforeunload`) quando há conferência digitada e não salva, inclusive responsável ou motivo
+  digitados na caixa de retirada (e, desde a revisão abaixo, com lote em andamento ou não exportado). O texto da pergunta é do
+  navegador.
 
 Testes: `tests/unitarios/fluxo-de-conferencia-na-tela.test.js`, **15 de 15** em 16/12/2026 (scripts reais da página num DOM de
-mentira); junto com os outros 13 arquivos que cobrem a tela, 156 de 156. **Não conferido:** a tela num navegador, a pergunta do Edge
-ao fechar a janela do pacote e o celular. O pacote instalado (0.2.0) não tem essas mudanças.
+mentira).
+
+#### Revisão do fluxo completo (16/12/2026)
+
+- **Corrigido: salvar e trocar de município antes da resposta.** A resposta do salvamento era aplicada ao editor que estivesse
+  aberto: o registro do município A aparecia no formulário do B, e o "Salvar" seguinte o enviaria como conferência do B. Agora a
+  resposta só mexe no formulário de onde saiu; se a pessoa já trocou ou fechou, só o selo de A muda (e uma falha aparece no painel,
+  com o nome de A). O defeito foi reproduzido em teste antes da correção. **Não foi verificado se algum registro real já foi
+  afetado.**
+- **"Conferência" do município que já está aberto** leva ao formulário; antes oferecia descartar o que estava digitado.
+- **Botão "Conferência" em cada linha da tabela do lote**, para conferir logo depois de consultar.
+- As mudanças do lote e das exportações estão em `docs/app-web-etapa-03.md` e `docs/app-web-etapa-04.md`.
+
+Testes: `tests/unitarios/fluxo-de-uso-diario.test.js`, 16 de 16; junto com os outros 14 arquivos que cobrem a tela, **172 de 172** em
+16/12/2026. **Não conferido:** a tela num navegador, a pergunta do Edge ao fechar a janela do pacote e o celular. O pacote instalado
+(0.2.0) não tem essas mudanças.
 
 ## Exportação para Excel (agora 7 abas)
 

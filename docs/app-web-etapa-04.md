@@ -155,6 +155,9 @@ população); o valor **não é arredondado** no arquivo, só exibido.
 - **O que mostra:** as **20 mais recentes**, da mais nova para a mais antiga, e quantas outras existem. A **data e a hora são as da geração do
   arquivo** (identificam a exportação; não são de consulta municipal) e aparecem nas duas visualizações; o **nome do arquivo** só na
   detalhada.
+- **Mais antigas (16/12/2026):** com mais de 20 planilhas, o botão **"Mostrar todas (N)"** lista o restante e "Mostrar só as 20 mais
+  recentes" recolhe de novo. Usa a lista já carregada, sem pedido a mais, e não é guardado. Teste: `fluxo-de-uso-diario.test.js`
+  (passou em 16/12/2026; tela não conferida).
 - **Atualização:** ao abrir a página e depois de cada exportação.
 - **Sem rota nova:** usa `GET /api/exportacoes` (só nome e data, por `readdir` e `stat`) e o download `GET /api/exportacoes/:nome`, que já
   existiam. O conteúdo das planilhas não é aberto nem interpretado; o download entrega os bytes do arquivo como estão.

@@ -193,15 +193,20 @@ vez); resumo da conferência manual dos selecionados e filtro "só os que precis
 de 30 dias), que **só muda o que aparece** (lote, rotas e seleção salva seguem com todos; estado não lido nunca conta como não conferido);
 atalho "Próximo a conferir" no editor; e aviso do navegador ao fechar ou recarregar com conferência digitada e não salva. Só
 `src/app/public/`: nenhuma rota, gravação ou dado novo. Detalhes: `docs/app-web-etapa-05.md`.
+**Revisão do fluxo completo (16/12/2026, a pedido do usuário): IMPLEMENTADA; `fluxo-de-uso-diario.test.js` passou (16 de 16), tela não
+conferida no navegador.** Corrigido: a resposta de um salvamento de conferência que chegava depois de trocar de município era aplicada ao
+formulário do outro (**a resposta só pode mexer na abertura do editor de onde saiu**). Novo, só em `src/app/public/`: escolha da parte a
+consultar quando há mais de 30 selecionados (o limite do lote não mudou), pergunta antes de substituir ou fechar com lote não exportado,
+botão "Conferência" nas linhas do lote e "Mostrar todas" nas exportações anteriores. Detalhes: `docs/app-web-etapa-03.md`, `-04.md` e `-05.md`.
 **Testes PENDENTES de execução:** `env.test.js` (lista de chaves aceitas atualizada) e **a suíte inteira** (o 528 de 528 de 07/12/2026 não
-vale para o código atual). **Execuções parciais em 16/12/2026:** os 14 arquivos que cobrem a tela, depois do fluxo do dia a dia, **156 de
-156** (inclui `manual-alerta-dados`, `manual-avisos` e `selecao-aviso-nome-do-arquivo`); e, antes disso (execução única, sem rede externa,
+vale para o código atual). **Execuções parciais em 16/12/2026:** os 15 arquivos que cobrem a tela, depois da revisão do fluxo completo, **172
+de 172** (inclui `manual-alerta-dados`, `manual-avisos` e `selecao-aviso-nome-do-arquivo`); e, antes disso (execução única, sem rede externa,
 Edge falso), os 16 arquivos existentes que cobrem
 `server.js`, `ciclo.js` e `lancar.js`, **245 de 245**: `app-simulado`, `busca-dados-pessoais`, `caminhos`, `encerramento-ordenado`,
 `exportacoes-antigas`, `exportacoes-lista-na-tela`, `instalador`, `pacote-portatil`, `prototipo-desktop`, `quarentena`,
 `registros-sem-mensagem-bruta`, `rotas-configuracao`, `rotas-seguranca`, `selecao-rotas`, `sem-telemetria` e `versao-na-tela`. São 16 dos 46
 arquivos unitários: não vale como suíte inteira nem como conferência de tela. Versão do projeto segue **0.2.0**; o instalado não tem o
-alerta, a versão no rodapé, a lista nem o fluxo do dia a dia.
+alerta, a versão no rodapé, a lista, o fluxo do dia a dia nem a revisão do fluxo completo.
 **Busca de dados pessoais de uma pessoa (Kit LGPD, Fase 5, versão inicial somente de leitura, autorizada em 15/12/2026): IMPLEMENTADA; os 4
 arquivos de teste desta etapa foram executados em 16/12/2026 e passaram (ver abaixo), a suíte inteira não; nada conferido em tela ou em pacote real.** Ferramenta **local de linha de comando**, sem rota HTTP nem tela:
 `npm.cmd run dados-pessoais:buscar` no projeto e, no pacote e na pasta instalada, **`buscar-dados-pessoais.cmd`** (Node do próprio pacote, sem

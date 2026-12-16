@@ -67,6 +67,11 @@
         </div>
       </div>
       <p id="lote-aviso" class="dica">Consulta IBGE, Siconfi, CAPAG e CAUC só dos municípios selecionados, só quando você clicar. Poucos municípios por vez, para não sobrecarregar as fontes; os arquivos nacionais de CAPAG e CAUC são baixados uma vez e reaproveitados.</p>
+      <div id="lote-grupo-area" class="grupo" hidden>
+        <label for="lote-grupo">Quais consultar agora</label>
+        <select id="lote-grupo"></select>
+        <p id="lote-grupo-dica" class="dica"></p>
+      </div>
       <p id="lote-estado" class="estado" role="status" aria-live="polite"></p>
       <p id="lote-exportacao" class="estado" role="status" aria-live="polite"></p>
       <div id="exportacoes-antigas" role="status" aria-live="polite"></div>
@@ -75,6 +80,7 @@
         <p class="aviso-guarda" role="note">“Baixar” cria outra cópia da planilha, possivelmente fora da pasta acompanhada pelo aviso de 90 dias. Uma cópia fora dela não entra nesse aviso, e o aplicativo não a apaga. A planilha pode conter informação comercial e nomes de responsáveis.</p>
         <ul id="exportacoes-anteriores-lista" class="lista-simples"></ul>
         <p id="exportacoes-anteriores-resto" class="dica"></p>
+        <button type="button" id="exportacoes-anteriores-todas" class="secundario" hidden>Mostrar todas</button>
       </details>
       <progress id="lote-progresso" hidden max="1" value="0" aria-label="Progresso do lote"></progress>
       <div class="rolagem">
