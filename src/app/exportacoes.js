@@ -19,6 +19,14 @@ export const PASTA_PADRAO_DAS_EXPORTACOES = PADROES_SEM_APP_DADOS.exportacoes;
 
 export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const NOME_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}\.xlsx$/;
+/**
+ * Relatorio da busca de dados pessoais de uma pessoa (Kit LGPD, Fase 5): JSON gravado em exportacoes/ pela ferramenta de linha
+ * de comando. O nome NUNCA leva o termo buscado. Nao ha rota de download para ele (NOME_VALIDO continua so de .xlsx); a lista
+ * so o identifica pelo nome e pela data do arquivo.
+ */
+export const NOME_DE_RELATORIO_VALIDO = /^busca-dados-pessoais_\d{4}-\d{2}-\d{2}_\d{6}(?:_\d{1,3})?\.json$/;
+export const TIPO_DA_PLANILHA = 'planilha';
+export const TIPO_DO_RELATORIO_DE_BUSCA = 'relatorio-de-busca';
 const ID_DE_LOTE_VALIDO = /^[0-9a-f]{6,20}$/;
 const MAXIMO_DE_TENTATIVAS = 99;
 
@@ -35,6 +43,13 @@ export function nomeBaseDoArquivo(idDoLote, agora = new Date()) {
   const data = `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`;
   const hora = `${doisDigitos(agora.getHours())}${doisDigitos(agora.getMinutes())}${doisDigitos(agora.getSeconds())}`;
   return `consulta-prefeituras_${data}_${hora}_lote-${idDoLote}`;
+}
+
+/** `busca-dados-pessoais_AAAA-MM-DD_HHMMSS` (sem extensao), na hora local. Nao leva o termo buscado. */
+export function nomeBaseDoRelatorio(agora = new Date()) {
+  const data = `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`;
+  const hora = `${doisDigitos(agora.getHours())}${doisDigitos(agora.getMinutes())}${doisDigitos(agora.getSeconds())}`;
+  return `busca-dados-pessoais_${data}_${hora}`;
 }
 
 /**
@@ -100,7 +115,10 @@ const UM_DIA_EM_MS = 24 * 60 * 60 * 1000;
  *
  * @param {string} [pasta]
  * @param {{ agora?: Date }} [opcoes]
- * @returns {Promise<{ prazoEmDias: number, total: number, antigas: number, arquivos: Array<{ nome: string, modificadoEm: string, idadeEmDias: number, antiga: boolean }> }>}
+ * Alem das planilhas, identifica (SO pelo nome e pela data) os relatorios de busca de dados pessoais: cada item traz `tipo`
+ * ('planilha' ou 'relatorio-de-busca'). Os relatorios entram em `total` e `antigas` como qualquer outro arquivo da pasta.
+ *
+ * @returns {Promise<{ prazoEmDias: number, total: number, antigas: number, arquivos: Array<{ nome: string, tipo: 'planilha'|'relatorio-de-busca', modificadoEm: string, idadeEmDias: number, antiga: boolean }> }>}
  */
 export async function listarExportacoes(pasta = pastaDasExportacoes(), { agora = new Date() } = {}) {
   const limiteMs = PRAZO_DE_AVISO_DAS_EXPORTACOES_EM_DIAS * UM_DIA_EM_MS;
@@ -113,8 +131,11 @@ export async function listarExportacoes(pasta = pastaDasExportacoes(), { agora =
   }
   const arquivos = [];
   for (const entrada of entradas) {
-    // So arquivos comuns com nome de exportacao (o mesmo padrao do download); pastas, atalhos e outros arquivos ficam de fora.
-    if (!entrada.isFile() || !NOME_VALIDO.test(entrada.name)) continue;
+    // So arquivos comuns com nome de exportacao (o mesmo padrao do download) ou de relatorio de busca; pastas, atalhos e outros
+    // arquivos ficam de fora.
+    if (!entrada.isFile()) continue;
+    const tipo = NOME_VALIDO.test(entrada.name) ? TIPO_DA_PLANILHA : NOME_DE_RELATORIO_VALIDO.test(entrada.name) ? TIPO_DO_RELATORIO_DE_BUSCA : null;
+    if (tipo === null) continue;
     let info;
     try {
       info = await stat(path.join(pasta, entrada.name));
@@ -124,6 +145,7 @@ export async function listarExportacoes(pasta = pastaDasExportacoes(), { agora =
     const idadeMs = agora.getTime() - info.mtimeMs;
     arquivos.push({
       nome: entrada.name,
+      tipo,
       modificadoEm: new Date(info.mtimeMs).toISOString(),
       idadeEmDias: Math.max(0, Math.floor(idadeMs / UM_DIA_EM_MS)),
       antiga: idadeMs > limiteMs,

@@ -682,8 +682,14 @@ const MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS = 20;
 // exclusao, renomeacao ou abertura de pasta.
 const MAXIMO_DE_EXPORTACOES_LISTADAS = 20;
 
+// Relatorios da busca de dados pessoais (ferramenta de linha de comando) ficam na mesma pasta, mas NAO sao planilhas: nao ha
+// download para eles, entao nao entram na lista de "Baixar". Aparecem so no aviso dos 90 dias (verificarExportacoesAntigas).
+const TIPO_RELATORIO_DE_BUSCA = 'relatorio-de-busca';
+const ehRelatorioDeBusca = (a) => a.tipo === TIPO_RELATORIO_DE_BUSCA;
+
 function mostrarExportacoesAnteriores(arquivos) {
-  const recentes = [...arquivos].sort((a, b) => b.modificadoEm.localeCompare(a.modificadoEm) || b.nome.localeCompare(a.nome));
+  const planilhas = arquivos.filter((a) => !ehRelatorioDeBusca(a));
+  const recentes = [...planilhas].sort((a, b) => b.modificadoEm.localeCompare(a.modificadoEm) || b.nome.localeCompare(a.nome));
   const outras = Math.max(0, recentes.length - MAXIMO_DE_EXPORTACOES_LISTADAS);
   $('exportacoes-anteriores-titulo').textContent = `Exportações anteriores (${recentes.length})`;
   $('exportacoes-anteriores-lista').replaceChildren(...recentes.slice(0, MAXIMO_DE_EXPORTACOES_LISTADAS).map((a) => {
@@ -715,20 +721,30 @@ async function verificarExportacoesAntigas() {
   mostrarExportacoesAnteriores(lista.arquivos ?? []);
   if (!lista.total) { alvo.replaceChildren(); return; }
   const prazo = lista.prazoEmDias;
+  // Sem relatorios de busca na pasta, o aviso e o de sempre (so planilhas do Excel); com eles, o texto identifica os dois tipos.
+  const relatorios = (lista.arquivos ?? []).filter(ehRelatorioDeBusca);
+  const temRelatorios = relatorios.length > 0;
   if (!lista.antigas) {
-    alvo.replaceChildren(el('p', { class: 'dica so-detalhado' }, `${lista.total} exportação(ões) do Excel neste computador; nenhuma com mais de ${prazo} dias.`));
+    alvo.replaceChildren(temRelatorios
+      ? el('p', { class: 'dica so-detalhado' }, `${lista.total} arquivo(s) na pasta de exportações (${lista.total - relatorios.length} planilha(s) do Excel e ${relatorios.length} relatório(s) de busca de dados pessoais); nenhum com mais de ${prazo} dias.`)
+      : el('p', { class: 'dica so-detalhado' }, `${lista.total} exportação(ões) do Excel neste computador; nenhuma com mais de ${prazo} dias.`));
     return;
   }
   const antigas = lista.arquivos.filter((a) => a.antiga);
+  const relatoriosAntigos = antigas.filter(ehRelatorioDeBusca).length;
   const itens = antigas.slice(0, MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS).map((a) =>
     el('li', {},
+      ehRelatorioDeBusca(a) ? 'Relatório de busca de dados pessoais — ' : null, // o tipo aparece nos dois modos
       el('span', { class: 'so-detalhado' }, `${a.nome} — `), // o nome do arquivo so no detalhado
       `${new Date(a.modificadoEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`));
   const resto = antigas.length - itens.length;
   alvo.replaceChildren(el('div', { class: 'aviso-guarda', role: 'note' },
-    el('strong', {}, `${antigas.length} exportação(ões) do Excel com mais de ${prazo} dias nesta pasta (de ${lista.total} no total).`),
+    el('strong', {}, temRelatorios
+      ? `${antigas.length} arquivo(s) com mais de ${prazo} dias nesta pasta de exportações (de ${lista.total} no total): ${antigas.length - relatoriosAntigos} planilha(s) do Excel e ${relatoriosAntigos} relatório(s) de busca de dados pessoais.`
+      : `${antigas.length} exportação(ões) do Excel com mais de ${prazo} dias nesta pasta (de ${lista.total} no total).`),
     el('p', {}, 'Esses arquivos ficam neste computador, na pasta exportacoes/, e podem conter informação comercial e nomes de responsáveis. ' +
       'O aplicativo não apaga nada sozinho e ainda não oferece exclusão. Cópias baixadas, enviadas por e-mail ou guardadas em outro lugar não aparecem nesta lista.'),
+    temRelatorios ? el('p', {}, 'Os relatórios de busca de dados pessoais trazem os campos das conferências que casaram com a busca (o termo pesquisado não é gravado). Mantenha o acesso a eles restrito. O aplicativo não abre esses arquivos e não os remove.') : null,
     el('ul', { class: 'lista-simples' }, ...itens),
     resto > 0 ? el('p', {}, `E mais ${resto} arquivo(s) antigo(s).`) : null));
 }

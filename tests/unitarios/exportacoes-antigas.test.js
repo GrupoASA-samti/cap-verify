@@ -51,10 +51,11 @@ test('marca só as exportações com MAIS de 90 dias; exatamente 90 dias ainda e
   assert.equal(porNome['consulta-prefeituras_2026-05-14_120000_lote-dddddd.xlsx'].modificadoEm, new Date(AGORA.getTime() - 200 * DIA).toISOString());
 });
 
-test('só metadados: nome, data, idade e marcação (nada do conteúdo, nem tamanho)', async () => {
+test('só metadados: nome, tipo, data, idade e marcação (nada do conteúdo, nem tamanho)', async () => {
   const pasta = await pastaComArquivos(ARQUIVOS);
   const r = await listarExportacoes(pasta, { agora: AGORA });
-  for (const a of r.arquivos) assert.deepEqual(Object.keys(a).sort(), ['antiga', 'idadeEmDias', 'modificadoEm', 'nome']);
+  for (const a of r.arquivos) assert.deepEqual(Object.keys(a).sort(), ['antiga', 'idadeEmDias', 'modificadoEm', 'nome', 'tipo']);
+  assert.ok(r.arquivos.every((a) => a.tipo === 'planilha'));
   assert.doesNotMatch(JSON.stringify(r), /conteudo de teste/);
 });
 
@@ -69,6 +70,49 @@ test('ignora o que não é exportação: outros arquivos, nomes fora do padrão 
   const r = await listarExportacoes(pasta, { agora: AGORA });
   assert.equal(r.total, 4);
   assert.deepEqual(r.arquivos.map((a) => a.nome).sort(), Object.keys(ARQUIVOS).sort());
+});
+
+// Kit LGPD, Fase 5 (versao inicial): os relatorios da busca de dados pessoais (JSON) tambem entram no aviso, so por nome e data.
+const RELATORIOS = {
+  'busca-dados-pessoais_2026-11-29_120000.json': 1 * DIA,
+  'busca-dados-pessoais_2026-05-14_120000_2.json': 200 * DIA,
+};
+
+test('identifica os relatórios de busca de dados pessoais pelo nome e conta junto das planilhas, sem abrir o conteúdo', async () => {
+  const pasta = await pastaComArquivos({ ...ARQUIVOS, ...RELATORIOS });
+  const r = await listarExportacoes(pasta, { agora: AGORA });
+  assert.equal(r.total, 6);
+  assert.equal(r.antigas, 3, '2 planilhas e 1 relatório com mais de 90 dias');
+  const porNome = Object.fromEntries(r.arquivos.map((a) => [a.nome, a]));
+  assert.equal(porNome['busca-dados-pessoais_2026-11-29_120000.json'].tipo, 'relatorio-de-busca');
+  assert.equal(porNome['busca-dados-pessoais_2026-11-29_120000.json'].antiga, false);
+  assert.equal(porNome['busca-dados-pessoais_2026-05-14_120000_2.json'].tipo, 'relatorio-de-busca');
+  assert.equal(porNome['busca-dados-pessoais_2026-05-14_120000_2.json'].antiga, true);
+  assert.equal(porNome['consulta-prefeituras_2026-11-29_120000_lote-aaaaaa.xlsx'].tipo, 'planilha');
+  for (const a of r.arquivos) assert.deepEqual(Object.keys(a).sort(), ['antiga', 'idadeEmDias', 'modificadoEm', 'nome', 'tipo']);
+  assert.doesNotMatch(JSON.stringify(r), /conteudo de teste/);
+});
+
+test('só reconhece o padrão exato do relatório; outros .json e nomes parecidos ficam de fora', async () => {
+  const pasta = await pastaComArquivos({
+    ...RELATORIOS,
+    'busca-dados-pessoais.json': 400 * DIA,
+    'busca-dados-pessoais_2026-11-29_120000.txt': 400 * DIA,
+    'busca-dados-pessoais_2026-11-29_12000.json': 400 * DIA,
+    'busca-dados-pessoais_2026-11-29_120000_x.json': 400 * DIA,
+    'outro.json': 400 * DIA,
+  });
+  await mkdir(path.join(pasta, 'busca-dados-pessoais_2026-11-29_130000.json'));
+  const r = await listarExportacoes(pasta, { agora: AGORA });
+  assert.deepEqual(r.arquivos.map((a) => a.nome).sort(), Object.keys(RELATORIOS).sort());
+});
+
+test('o relatório não tem download: o nome de relatório não passa na validação do download de planilhas', async () => {
+  const { NOME_VALIDO, NOME_DE_RELATORIO_VALIDO, caminhoSeguroDeExportacao } = await import('../../src/app/exportacoes.js');
+  const pasta = await pastaComArquivos(RELATORIOS);
+  assert.equal(NOME_VALIDO.test('busca-dados-pessoais_2026-11-29_120000.json'), false);
+  assert.equal(NOME_DE_RELATORIO_VALIDO.test('busca-dados-pessoais_2026-11-29_120000.json'), true);
+  assert.equal(await caminhoSeguroDeExportacao('busca-dados-pessoais_2026-11-29_120000.json', pasta), null);
 });
 
 test('pasta inexistente: lista vazia, sem erro e sem criar a pasta', async () => {

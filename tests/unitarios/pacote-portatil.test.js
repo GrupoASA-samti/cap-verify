@@ -87,7 +87,7 @@ test('o pacote leva só o necessário para produção, passa na verificação e 
   assert.deepEqual((await conferirPacote(r.destino, { dependencias })).problemas, []);
   assert.deepEqual((await readdir(path.join(r.destino, 'app', 'node_modules'))).sort(), [...dependencias].sort());
   assert.deepEqual(arquivos.filter((a) => a.startsWith('app/desktop/')), [
-    'app/desktop/ciclo.js', 'app/desktop/portatil/corda-de-vida.js', 'app/desktop/portatil/iniciar.js',
+    'app/desktop/ciclo.js', 'app/desktop/portatil/buscar-dados-pessoais.js', 'app/desktop/portatil/corda-de-vida.js', 'app/desktop/portatil/iniciar.js',
     'app/desktop/portatil/instalacao.js', 'app/desktop/portatil/instalar.js', 'app/desktop/portatil/lancar.js',
   ]);
   assert.ok(!arquivos.some((a) => /(^|\/)(tests|docs|exemplos|simulacao)\/|\.env|\.xlsx$|CLAUDE\.md|servidor-teste/.test(a.replace(/^app\/node_modules\/.*/, ''))));
@@ -138,6 +138,32 @@ test('o pacote gerado leva o armazenamento da seleção (código) e o LEIA-ME di
   const leiaMe = await readFile(path.join(r.destino, 'LEIA-ME.txt'), 'utf8');
   assert.match(leiaMe, /preferencias\\selecao-municipios\.json/);
   assert.doesNotMatch(leiaMe, /não é mantida depois de fechar/);
+});
+
+test('o pacote leva o comando da busca de dados pessoais, que usa o Node do pacote (sem npm) e o LEIA-ME o explica', SO_WINDOWS, async () => {
+  const base = await baseDeTeste();
+  const f = await downloadsFalsos(base);
+  const r = await gerarPacote({ saida: path.join(base, 'saida'), downloads: f.downloads, node: f.node, extrair: f.extrair });
+  const { arquivos } = await listarArquivos(r.destino);
+  for (const caminho of ['buscar-dados-pessoais.cmd', 'app/desktop/portatil/buscar-dados-pessoais.js', 'app/src/app/busca-dados-pessoais.js', 'app/src/app/busca-dados-pessoais-cli.js']) {
+    assert.ok(arquivos.includes(caminho), caminho);
+  }
+  const cmd = await readFile(path.join(r.destino, 'buscar-dados-pessoais.cmd'), 'utf8');
+  assert.match(cmd, /"%~dp0runtime\\node\.exe" "%~dp0app\\desktop\\portatil\\buscar-dados-pessoais\.js" %\*/);
+  assert.match(cmd, /\r\npause\r\n/, 'pausa sempre, para a pessoa ler o resultado');
+  assert.doesNotMatch(cmd, /\bnpm\b|npx|powershell|wmic|tasklist|taskkill/i);
+  const leiaMe = await readFile(path.join(r.destino, 'LEIA-ME.txt'), 'utf8');
+  assert.match(leiaMe, /buscar-dados-pessoais\.cmd/);
+  assert.match(leiaMe, /não precisa de npm/);
+  assert.match(leiaMe, /NÃO comprova a identidade/);
+  assert.match(leiaMe, /Não é resposta a titular nem parecer jurídico/);
+  assert.match(leiaMe, /O termo digitado NÃO é gravado/);
+  const manifesto = JSON.parse(await readFile(path.join(r.destino, 'manifesto.json'), 'utf8'));
+  assert.ok(manifesto.arquivos.some((a) => a.caminho === 'buscar-dados-pessoais.cmd'), 'o manifesto (e portanto o instalador) inclui o comando');
+  // O comando e obrigatorio: sem ele a verificacao do pacote acusa.
+  const dependencias = (await dependenciasDeProducao(RAIZ)).map((d) => d.nome);
+  await rm(path.join(r.destino, 'buscar-dados-pessoais.cmd'));
+  assert.match((await conferirPacote(r.destino, { dependencias })).problemas.join('\n'), /arquivo obrigatório ausente: buscar-dados-pessoais\.cmd/);
 });
 
 // ------------------------------------------------------------------------------------------ licenca do worker-f
@@ -286,7 +312,7 @@ test('corda de vida: o processo se encerra quando o pipe de entrada fecha', { ..
 
 // ------------------------------------------------------------------------------------------ estatico
 test('o código que vai no pacote não usa a simulação, não tem dependências nem endereço fora de 127.0.0.1', async () => {
-  for (const arquivo of ['lancar.js', 'iniciar.js', 'corda-de-vida.js', 'instalacao.js', 'instalar.js']) {
+  for (const arquivo of ['lancar.js', 'iniciar.js', 'corda-de-vida.js', 'instalacao.js', 'instalar.js', 'buscar-dados-pessoais.js']) {
     const fonte = (await readFile(path.join(RAIZ, 'desktop', 'portatil', arquivo), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     for (const [, origem] of fonte.matchAll(/(?:from |import\()'([^']+)'/g)) {
       assert.ok(/^(node:|\.\.?\/)|^(read|write)-excel-file\/node$/.test(origem), `${arquivo}: import ${origem}`);

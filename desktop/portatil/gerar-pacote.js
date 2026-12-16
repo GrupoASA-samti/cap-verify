@@ -29,7 +29,7 @@ export const NODE_EMBUTIDO = Object.freeze({
 
 const CODIGO_DE_PRODUCAO = [
   'desktop/ciclo.js', 'desktop/portatil/lancar.js', 'desktop/portatil/iniciar.js', 'desktop/portatil/corda-de-vida.js',
-  'desktop/portatil/instalacao.js', 'desktop/portatil/instalar.js',
+  'desktop/portatil/instalacao.js', 'desktop/portatil/instalar.js', 'desktop/portatil/buscar-dados-pessoais.js',
 ];
 const EXTENSOES_DO_SRC = new Set(['.js', '.html', '.css']);
 
@@ -89,6 +89,18 @@ const INSTALAR_CMD = crlf([
   'exit /b %CODIGO%',
 ]);
 
+// Busca de dados pessoais (Kit LGPD, Fase 5): pede o termo no terminal (nunca como argumento: o programa recusa argumentos) e
+// pausa sempre, para a pessoa ler o resultado quando abrir com dois cliques. Usa o Node do pacote, sem npm.
+const BUSCAR_DADOS_PESSOAIS_CMD = crlf([
+  '@echo off',
+  'setlocal',
+  'set "NODE_OPTIONS="',
+  '"%~dp0runtime\\node.exe" "%~dp0app\\desktop\\portatil\\buscar-dados-pessoais.js" %*',
+  'set "CODIGO=%ERRORLEVEL%"',
+  'pause',
+  'exit /b %CODIGO%',
+]);
+
 const leiaMe = (versaoDoApp) => crlf([
   `Consulta de Prefeituras ${versaoDoApp} - para Windows (64 bits), uso interno`,
   '',
@@ -119,6 +131,17 @@ const leiaMe = (versaoDoApp) => crlf([
   '  3. Apague o atalho.',
   '  OS SEUS DADOS E EXPORTAÇÕES PERMANECEM NO COMPUTADOR, em %LOCALAPPDATA%\\ConsultaPrefeituras.',
   '  Atenção: o nome é parecido, mas a pasta dos dados NÃO tem "Programs" no caminho. Não a apague ao desinstalar.',
+  '',
+  'BUSCAR OS DADOS PESSOAIS DE UMA PESSOA (somente leitura)',
+  '  Dê dois cliques em buscar-dados-pessoais.cmd (use o da pasta instalada). Ele usa o Node deste pacote: não precisa de npm.',
+  '  O termo (2 a 80 caracteres) é digitado na janela de comando; ele não é aceito como argumento.',
+  '  Pesquisa as conferências manuais atuais (responsável e campos de texto livre) e grava um relatório .json em',
+  '  %LOCALAPPDATA%\\ConsultaPrefeituras\\exportacoes, com o caminho completo mostrado na janela.',
+  '  NÃO altera nem apaga nada. NÃO abre cópias de recuperação, quarentena nem planilhas (só lista nomes e datas).',
+  '  NÃO comprova a identidade de quem pediu ou de quem executa a busca (o aplicativo não tem login), pode ter falsos positivos',
+  '  e negativos, um resultado vazio não prova ausência de dados, e não cobre cópias externas.',
+  '  O termo digitado NÃO é gravado. O relatório pode conter dados pessoais (os campos que casaram): guarde-o com acesso restrito.',
+  '  Não é resposta a titular nem parecer jurídico.',
   '',
   'SE O WINDOWS OU O ANTIVÍRUS BLOQUEAR',
   '  Pare e avise quem administra o computador. Não desative a proteção nem tente contornar o bloqueio.',
@@ -231,6 +254,7 @@ export async function gerarPacote({
 
     await colocar('iniciar.cmd', INICIAR_CMD);
     await colocar('instalar.cmd', INSTALAR_CMD);
+    await colocar('buscar-dados-pessoais.cmd', BUSCAR_DADOS_PESSOAIS_CMD);
     await colocar('LEIA-ME.txt', `\uFEFF${leiaMe(manifestoDoProjeto.version)}`);
 
     const registrados = [];

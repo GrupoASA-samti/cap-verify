@@ -1,7 +1,7 @@
 # Kit LGPD do produto e roteiro para virar um aplicativo vendável
 
 > **Documento de planejamento.** Criado em 28/11/2026 a pedido do usuário. **Não é parecer jurídico**: a redação final dos documentos
-> legais (licença, termos, cláusulas) deve passar por advogado antes da primeira venda. **Do roteiro abaixo, só as Fases 1 e 7
+> legais (licença, termos, cláusulas) deve passar por advogado antes da primeira venda. **Do roteiro abaixo, só as Fases 1 e 7 (e a versão inicial somente de leitura da Fase 5, em 15/12/2026)
 > foram implementadas** (aviso nos campos livres; nenhuma telemetria, formalizada em teste); as demais não. Cada fase só começa com **autorização expressa do usuário**, uma de cada vez,
 > com testes, backup e commit sob aprovação, como mandam as regras do projeto.
 
@@ -292,9 +292,68 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
 7. Validação dos prazos com o advogado/encarregado de dados.
 8. Resolver a divergência entre a decisão de não usar backup externo e os textos listados acima (tela, código e documentos).
 
-### Fase 5 — Localizar e exportar os dados de uma pessoa (M)
-- **O quê:** o administrador busca um nome e recebe onde ele aparece (conferências e revisões) e um arquivo com esses registros.
+### Fase 5 — Localizar e exportar os dados de uma pessoa (M) — **VERSÃO INICIAL IMPLEMENTADA em 15/12/2026; 4 arquivos de teste da etapa executados em 16/12/2026, suíte inteira não**
+- **O quê (plano original):** o administrador busca um nome e recebe onde ele aparece (conferências e revisões) e um arquivo com esses registros.
 - **Por quê:** o cliente precisa atender pedidos de titulares (acesso e correção).
+- **Versão inicial (decisões do usuário em 15/12/2026), só leitura:** ferramenta **local de linha de comando**, sem rota HTTP e sem tela
+  (o servidor e a página não a conhecem). **Não há login**: ela **não comprova a identidade de quem pede a busca nem de quem a executa**, e
+  ninguém é registrado como operador.
+  - **Como rodar.** No projeto: `npm.cmd run dados-pessoais:buscar` (`exemplos/buscar-dados-pessoais.js`). No pacote e na pasta instalada:
+    **`buscar-dados-pessoais.cmd`** (dois cliques ou pelo console), que roda `desktop/portatil/buscar-dados-pessoais.js` com o **Node do
+    próprio pacote** (`runtime\node.exe`): **não precisa de `npm`** nem de Node na máquina do cliente. As pastas são as do aplicativo
+    empacotado (raiz `APP_DADOS` ou `%LOCALAPPDATA%\ConsultaPrefeituras`; `DADOS_DIR`/`EXPORT_DIR` do ambiente não valem no pacote, como no
+    servidor). O `.cmd` pausa no fim. O `gerar-pacote.js` e a verificação do pacote (`conferir-pacote.js`) passaram a incluir os dois arquivos
+    novos; o manifesto os lista e, portanto, o `instalar.cmd` os copia. **Nenhum pacote foi gerado e a versão continua 0.2.0.**
+  - **O termo.** Pedido **no terminal** (interativo), **nunca como argumento**: qualquer argumento recusa a execução (código 2) sem ler nem
+    gravar nada, para o termo não ficar no histórico do terminal nem na lista de processos. Texto de **2 a 80 caracteres** (depois de aparar e
+    juntar espaços repetidos), sem caracteres de controle. O termo **não é repetido na saída** e **não é gravado em lugar nenhum**
+    (revisado em 15/12/2026, a pedido do usuário, para não criar mais uma cópia de dado pessoal): **nem no relatório** (sem campo próprio, nem
+    como digitado nem normalizado), **nem no nome do arquivo, nem em log, nem em histórico de buscas** (não existe nenhum; o aplicativo, o
+    servidor e o navegador, inclusive o `localStorage`, não conhecem a busca). Ele só existe na memória do processo durante a execução. **Ressalva:**
+    o valor de um campo que casou pode, naturalmente, conter o texto pesquisado, e o terminal onde a pessoa digita pode guardar o que foi
+    digitado (histórico do terminal ou tela), o que o aplicativo não controla.
+  - **A busca.** O termo é procurado como **trecho de texto**, **sem diferenciar maiúsculas, acentos nem espaços repetidos**; pontuação não é
+    tratada (CPF com pontos não casa com o mesmo CPF sem pontos). Pesquisa **todas as revisões** do **arquivo atual** de conferências
+    (`transferegov-manual.json`), depois de conferi-lo pela mesma verificação do aplicativo (formato e hash). Duas categorias, separadas:
+    **`responsavel`** (nome do responsável de cada revisão) e **`textoLivre`** (motivo da alteração, fonte consultada, endereço, motivo de não
+    ter confirmado, observações, tipo e descrição de cada ocorrência). Se o arquivo estiver ausente, ilegível ou inválido, **a busca não é
+    feita e nenhum relatório é gravado** (e nada é movido, restaurado ou colocado em quarentena).
+  - **O que sai de cada achado:** só o **campo que casou** (valor exatamente como foi gravado) e a **identificação mínima da revisão**
+    (`codigoIbge`, `versao`, `registradoEm`, `acao`, `campo`). **A revisão inteira não é exportada.**
+  - **NÃO pesquisados.** O **conteúdo** das **cópias de recuperação** (`dados/copias`), da **quarentena** (`transferegov-manual.corrompido-*`),
+    das **planilhas Excel** e dos **relatórios de buscas anteriores** **não é aberto nem lido**: o relatório lista **só nomes e datas** (por
+    `readdir` e `stat`; a quarentena, a data lida do nome), cada grupo marcado `pesquisado: false` / "NÃO PESQUISADO". **Um resultado vazio
+    não prova ausência de dados** (o relatório e o terminal dizem isso). A quarentena do contador do Google não entra (não tem dado pessoal).
+  - **O relatório.** **Somente JSON**, gravado em **`exportacoes/`** com nome único `busca-dados-pessoais_AAAA-MM-DD_HHMMSS[_n].json`
+    (modo exclusivo; **nunca sobrescreve**; o nome **não leva o termo**). O **caminho completo** é mostrado no terminal. Traz: a data
+    de geração, a versão do aplicativo, a regra da busca (texto fixo, **sem o termo**), a fonte pesquisada (nome do arquivo, bytes, SHA-256,
+    número de municípios e de revisões), a contagem e os achados por categoria, o que não foi pesquisado e os **avisos fixos**: não comprova
+    identidade; falsos positivos e negativos; resultado vazio não prova ausência; não pesquisa cópias, quarentena nem planilhas; **não cobre
+    cópias externas** (baixadas, por e-mail, backups do Windows); **não é resposta a pedido de titular nem parecer ou declaração de
+    conformidade jurídica**; pode conter dados pessoais (os campos que casaram; acesso restrito); e que, se o conteúdo for importado numa planilha, texto que comece com `= + - @` pode virar fórmula. **JSON não executa
+    fórmulas**: os valores vão como texto, sem alteração (por isso não há apóstrofo, ao contrário do Excel).
+    **Sem achados**, a seção `resultado` traz só `totalDeAchados: 0`, a contagem por categoria e a mensagem "Nenhum resultado foi
+    encontrado." (sem listas); a data, a fonte pesquisada, o que não foi pesquisado e os avisos continuam.
+  - **Aviso de exportações antigas ampliado.** `GET /api/exportacoes` (`listarExportacoes`) passou a devolver `tipo` (`planilha` ou
+    `relatorio-de-busca`); os relatórios são identificados **só pelo nome e pela data** (sem abrir o conteúdo), entram no total e nos "mais de
+    90 dias", e o aviso da tela os distingue (o tipo aparece nos dois modos; o nome do arquivo, só no detalhado). Eles **não entram** na lista
+    "Exportações anteriores" e **não há download nem rota nova** para eles. **Sem exclusão automática** (nem manual): como antes, a exclusão
+    aguarda a revisão jurídica.
+  - **Códigos de saída:** 0 concluída; 1 cancelada (nada digitado); 2 uso ou termo inválido; 3 conferências não pesquisáveis; 4 falha ao gravar.
+  - **O que a ferramenta NÃO faz:** não altera, move, apaga, restaura nem anonimiza nenhum registro (isso é a Fase 6); não usa rede, `.env`
+    nem outros programas; não registra quem a executou; não verifica quem é a pessoa; não corrige dados; não gera a resposta ao titular. O
+    **único** arquivo criado é o relatório (se a gravação falhar depois de criá-lo, só esse arquivo parcial é removido).
+  - **Limites e pontos a decidir depois:** o relatório **ainda é uma nova cópia de dados pessoais** (os campos que casaram; o termo digitado não é gravado) no mesmo disco,
+    sem backup externo e sem exclusão automática; incluir o conteúdo das cópias, da quarentena e das planilhas (hoje só listados); busca por
+    CPF, e-mail ou telefone digitados com outra formatação; tela e administrador (dependem da Fase 2); validação jurídica de prazos e
+    responsáveis.
+  - **Testes (escritos em 15/12/2026; executados em 16/12/2026, sem rede):** `tests/unitarios/busca-dados-pessoais.test.js` (novo; dados fictícios em pastas
+    temporárias; inclui processos Node só dos scripts de entrada, sem rede e sem `.env`; **verificam que o termo não é gravado**: sem campo
+    próprio no relatório, ausente de todos os arquivos e nomes criados, sem histórico de buscas, e `montarRelatorio` nem o recebe), `exportacoes-relatorios-na-tela.test.js` (novo),
+    novos testes em `exportacoes-antigas.test.js` (e o de chaves atualizado para incluir `tipo`) e em `pacote-portatil.test.js` (a lista dos
+    arquivos do pacote atualizada e um teste novo do comando). **Resultados:** busca 33 de 33, `exportacoes-antigas` 10 de 10 e
+    `pacote-portatil` 14 de 14 numa execução única (57 de 57; pacotes falsos em pasta temporária); `exportacoes-relatorios-na-tela` 7 de 7
+    em outra execução (DOM de mentira). **Não executados:** a suíte inteira, o `.cmd` num pacote real, o console real e a tela no navegador.
 
 ### Fase 6 — Anonimizar um nome sem quebrar o histórico (G) — depende da Fase 5
 - **O quê:** trocar o nome de uma pessoa (ex.: quem saiu da empresa) por um código, em todas as revisões, mantendo o histórico válido:
@@ -808,5 +867,5 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
 
 - **Google rotas:** `GOOGLE_ROTAS_ATIVO=sim` no `.env` **local** (já estava assim desde 17/11/2026; conferido só o interruptor, sem
   ler a chave). Contador local: **1 de 300** em 2026-11. O `.env.example` continua com `nao`: **todo cliente novo começa desligado**.
-- **Da seção 4, só as Fases 1 e 7 foram implementadas** (aviso nos campos livres; nenhuma telemetria formalizada em teste; ambas em 28/11/2026). O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
+- **Da seção 4, só as Fases 1 e 7 foram implementadas** (aviso nos campos livres; nenhuma telemetria formalizada em teste; ambas em 28/11/2026), **mais a versão inicial somente de leitura da Fase 5** (15/12/2026; busca local de linha de comando; os 4 arquivos de teste da etapa passaram em 16/12/2026, suíte inteira não executada). O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
   usuário; fora do roteiro da seção 4).

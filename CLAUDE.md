@@ -166,7 +166,8 @@ ainda tem saldo mensal**. **Intervalo de 7,5 s entre consultas em cada computado
 uma de cada vez (fila): premissa de **até 10 instalações ativas por empresa** no mesmo projeto = 8/min cada, 80/min no
 projeto, com margem sob a cota de 100/min. **Não controla a cota diária compartilhada** (100/dia), que deve ser
 acompanhada no Google Cloud (`docs/app-web-etapa-06.md`). A etapa 8 (publicação em servidor) não faz parte do plano atual.
-**Desse roteiro, só as Fases 1 e 7 foram implementadas (28/11/2026):** aviso visível junto a cada campo de texto
+**Desse roteiro, só as Fases 1 e 7 foram implementadas (28/11/2026), mais a versão inicial somente de leitura da Fase 5 (ver "Busca de
+dados pessoais" abaixo):** aviso visível junto a cada campo de texto
 livre da conferência manual (e nota no Excel), sem bloqueio e sem alterar registros já gravados; e "nenhuma
 telemetria" formalizada em `tests/unitarios/sem-telemetria.test.js` (só IBGE, Tesouro e Google Routes sob demanda;
 a página do aplicativo só fala com o servidor local). Isso vale para o **código do aplicativo**; o teste **não cobre o comportamento do processo
@@ -194,6 +195,25 @@ limites das rotas por cliente), `env.test.js` (lista de chaves aceitas atualizad
 15/12/2026: registros do servidor com mensagens fixas), e a suíte inteira (`encerramento-ordenado.test.js`, `instalador.test.js`, `prototipo-desktop.test.js`, `pacote-portatil.test.js` e
 `app-simulado.test.js` foram executados em 15/12/2026: 102 de 102 na última execução; isso não cobre o resto da suíte) (o 528 de 528 de 07/12/2026 não vale para o código
 atual). Versão do projeto segue **0.2.0**; o instalado não tem o alerta, a versão no rodapé nem a lista.
+**Busca de dados pessoais de uma pessoa (Kit LGPD, Fase 5, versão inicial somente de leitura, autorizada em 15/12/2026): IMPLEMENTADA; os 4
+arquivos de teste desta etapa foram executados em 16/12/2026 e passaram (ver abaixo), a suíte inteira não; nada conferido em tela ou em pacote real.** Ferramenta **local de linha de comando**, sem rota HTTP nem tela:
+`npm.cmd run dados-pessoais:buscar` no projeto e, no pacote e na pasta instalada, **`buscar-dados-pessoais.cmd`** (Node do próprio pacote, sem
+`npm`). O termo (2 a 80 caracteres, sem diferenciar maiúsculas, acentos ou espaços repetidos) é pedido **no terminal e nunca aceito como
+argumento**. Pesquisa **todas as revisões** do arquivo atual de conferências (responsável e textos livres, em categorias separadas) e grava
+**só os campos que casaram + identificação mínima da revisão** num **JSON novo em `exportacoes/`** (nome único, nunca sobrescreve; caminho
+completo no terminal). **O termo buscado NÃO é gravado em lugar nenhum** (decisão do usuário em 15/12/2026): nem no relatório (sem campo
+próprio; sem achados, o resultado diz só "Nenhum resultado foi encontrado."), nem no nome, nem em log, nem em histórico de buscas (não
+existe); só os valores dos campos que casaram podem, naturalmente, contê-lo. Teste dessa regra executado em 16/12/2026 (passou). **Cópias de recuperação, quarentena e planilhas NÃO são abertas**: só nomes e datas, marcados "não
+pesquisado". **Sem login, não comprova a identidade de quem pede nem de quem opera a busca**; pode ter falsos positivos e negativos; resultado
+vazio não prova ausência de dados; não cobre cópias externas; **não é resposta a titular nem parecer de conformidade jurídica**. Não altera,
+move, apaga nem anonimiza nada (isso é a Fase 6); o relatório ainda é uma nova cópia de dados pessoais (os campos que casaram), sem exclusão automática. O aviso de
+exportações antigas (`GET /api/exportacoes` e a tela) agora também identifica esses relatórios, só por nome e data. `gerar-pacote.js` e
+`conferir-pacote.js` incluem o `.cmd` e o script; **nenhum pacote foi gerado e a versão segue 0.2.0**. Código: `src/app/busca-dados-pessoais.js`,
+`src/app/busca-dados-pessoais-cli.js`, `exemplos/buscar-dados-pessoais.js`, `desktop/portatil/buscar-dados-pessoais.js`. Detalhes e decisões
+em aberto: `docs/kit-lgpd-produto.md` (Fase 5). **Testes executados em 16/12/2026, sem rede, dados fictícios:** `busca-dados-pessoais.test.js` (33 de 33), `exportacoes-antigas.test.js`
+(10 de 10) e `pacote-portatil.test.js` (14 de 14, pacotes falsos em pasta temporária) numa execução única (57 de 57), e
+`exportacoes-relatorios-na-tela.test.js` (7 de 7, DOM de mentira) em outra. **Não executados:** a suíte inteira, o `.cmd` num pacote real e a
+tela no navegador.
 **Downloads de CAPAG e CAUC só da origem oficial (01/12/2026, a pedido do usuário):** toda requisição desses dois
 conectores passa por `origem-oficial.js` (um por conector): só `https`, host exato `www.tesourotransparente.gov.br`,
 porta padrão, sem credenciais, caminho só da API `package_show` ou dos recursos do próprio dataset; redirecionamentos
@@ -451,5 +471,6 @@ node exemplos/consultar-capag.js 2313302
 node exemplos/consultar-cauc.js 2313302
 npm.cmd run web         # aplicação local em http://127.0.0.1:3000
 npm.cmd run rotas:iniciar-contador   # configuração inicial do contador de rotas (recurso desligado)
+npm.cmd run dados-pessoais:buscar    # busca de dados pessoais nas conferências (só leitura; termo pedido no terminal)
 npm.cmd test            # testes unitários (sem rede)
 ```
