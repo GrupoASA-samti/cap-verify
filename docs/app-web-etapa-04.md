@@ -148,7 +148,7 @@ população); o valor **não é arredondado** no arquivo, só exibido.
   redirecionado), mas se isso mudar, os arquivos poderiam ser sincronizados.
 - Não testei a tela em celular nem com leitor de tela.
 
-## Lista de exportações anteriores na tela (14/12/2026; testes escritos e NÃO executados, tela não conferida)
+## Lista de exportações anteriores na tela (14/12/2026; `exportacoes-lista-na-tela.test.js` passou em 16/12/2026, tela não conferida)
 
 - **Para quê:** baixar de novo uma planilha já gerada, mesmo depois de fechar e reabrir o aplicativo.
 - **Onde:** painel do lote, área "Exportações anteriores (N)", **recolhida por padrão** e escondida quando não há nenhuma.

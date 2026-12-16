@@ -46,19 +46,37 @@ const conferir = (nome, ok, detalhe = '') => {
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-const pedir = (url, { metodo = 'GET', corpo, cabecalhos = {} } = {}) => new Promise((resolve, reject) => {
-  const req = http.request(url, { method: metodo, headers: cabecalhos, agent: false }, (res) => {
+// Cookie da sessao da abertura atual (token de sessao por execucao). `pedir` o envia, menos quando `semSessao` e pedido.
+let cookieDaSessao = null;
+const pedir = (url, { metodo = 'GET', corpo, cabecalhos = {}, semSessao = false } = {}) => new Promise((resolve, reject) => {
+  const enviados = cookieDaSessao && !semSessao ? { ...cabecalhos, Cookie: cookieDaSessao } : cabecalhos;
+  const req = http.request(url, { method: metodo, headers: enviados, agent: false }, (res) => {
     const partes = [];
     res.on('data', (d) => partes.push(d));
     res.on('end', () => {
       const bytes = Buffer.concat(partes);
       const texto = bytes.toString('utf8');
-      resolve({ status: res.statusCode, bytes, texto, json: () => JSON.parse(texto) });
+      resolve({ status: res.statusCode, cabecalhos: res.headers, bytes, texto, json: () => JSON.parse(texto) });
     });
   });
   req.on('error', reject);
   req.end(corpo);
 });
+
+/** O que a janela faz ao abrir: entra com o codigo e guarda o cookie. Devolve o endereco da pagina, ja sem o codigo. */
+async function entrarNaSessao(urlDeAbertura) {
+  cookieDaSessao = null;
+  const origem = new URL(urlDeAbertura).origin;
+  conferir('sem a sessão, o servidor do pacote recusa a página e a API (401)',
+    (await pedir(`${origem}/`)).status === 401 && (await pedir(`${origem}/api/selecao`)).status === 401);
+  const entrada = await pedir(urlDeAbertura);
+  const recebido = String(entrada.cabecalhos['set-cookie']?.[0] ?? '');
+  conferir('o código de entrada dá o cookie da sessão e leva à página', entrada.status === 303 && entrada.cabecalhos.location === '/'
+    && /HttpOnly/.test(recebido) && /SameSite=Strict/.test(recebido), `HTTP ${entrada.status}`);
+  conferir('o código de entrada não vale uma segunda vez', (await pedir(urlDeAbertura, { semSessao: true })).status === 401);
+  cookieDaSessao = recebido.split(';')[0];
+  return `${origem}/`;
+}
 
 async function retrato(pasta) {
   const mapa = [];
@@ -139,6 +157,7 @@ try {
         servidor = await lancar.iniciarServidorDoPacote({
           env: ambiente,
           executavel: nodeDoPacote,
+          sessao: true, // como o iniciador entregue ao usuario
           preCarregar: [isolamento],
           ambienteExtra: { ENV_FILE: arquivoDeAmbiente, GOOGLE_ROTAS_ATIVO: 'nao', PROTOTIPO_RAIZ_EXTRA_PROTEGIDA: path.join(copia, 'app') },
           aoEvento: (linha) => { if (linha.startsWith('{"tipo"')) eventos.push(JSON.parse(linha)); },
@@ -159,7 +178,7 @@ try {
           const processo = new EventEmitter();
           processo.pid = 4_000_000_000;
           setTimeout(async () => {
-            try { await fluxo(argumentos.find((a) => a.startsWith('--app=')).slice('--app='.length)); } catch (erro) { falha = erro; }
+            try { await fluxo(await entrarNaSessao(argumentos.find((a) => a.startsWith('--app=')).slice('--app='.length))); } catch (erro) { falha = erro; }
             rmSync(path.join(perfil, 'lockfile'), { force: true });
             processo.emit('exit', 0);
           }, 150);

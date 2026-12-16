@@ -177,24 +177,25 @@ não gera tráfego de rede). O resto não foi implementado. Cada fase só começ
 executados, tela não conferida.** Em `src/app/public/manual.js`, nos mesmos campos de texto livre: **só avisa** (nunca bloqueia,
 apaga, corrige ou repete o trecho), só na tela e em memória (nada novo enviado, guardado ou registrado em log). Reconhece formato,
 não nomes nem dados sensíveis. Detalhes e limites: `docs/kit-lgpd-produto.md` (Fase 1).
-**Versão do aplicativo no rodapé (08/12/2026): IMPLEMENTADA; testes escritos e NÃO executados, tela não conferida.** Nas duas
+**Versão do aplicativo no rodapé (08/12/2026): IMPLEMENTADA; `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida.** Nas duas
 visualizações. Fonte única: `version` do `package.json`, lida por `src/app/versao.js`; o servidor escreve o número no HTML (sem rota
 nem pedido a mais). Cada entrega instalável precisa de número novo (`docs/app-web-visualizacao.md`).
 **Orientação do usuário (08/12/2026):** implementar as funcionalidades restantes e voltar à validação mais completa depois. Não rodar
 testes sem pedido; manter os testes escritos marcados como **pendentes** e nunca dizer que passaram.
-**Lista de exportações anteriores (14/12/2026, autorizada pelo usuário): IMPLEMENTADA; testes escritos e NÃO executados, tela não
-conferida.** No painel do lote, recolhida: 20 mais recentes, quantas outras há e "Baixar", pelas duas rotas que já existiam
+**Lista de exportações anteriores (14/12/2026, autorizada pelo usuário): IMPLEMENTADA; `exportacoes-lista-na-tela.test.js` passou em
+16/12/2026, tela não conferida.** No painel do lote, recolhida: 20 mais recentes, quantas outras há e "Baixar", pelas duas rotas que já existiam
 (`/api/exportacoes`); o conteúdo das planilhas não é aberto. Data e hora de **geração** nos dois modos (decisão do usuário); nome do
 arquivo só no detalhado (também no aviso de 90 dias e na mensagem após exportar). Avisa que "Baixar" cria outra cópia; **destino do
 download não verificado**. Sem excluir, renomear ou abrir pasta. Detalhes: `docs/app-web-etapa-04.md`.
-**Testes PENDENTES de execução (08 a 14/12/2026):** `manual-alerta-dados.test.js`, `manual-avisos.test.js` (um teste trocado),
-`versao-na-tela.test.js`, `exportacoes-lista-na-tela.test.js`, `quarentena.test.js` (um teste novo: desde 14/12/2026 o aviso de
-quarentena antiga mostra o nome do arquivo só no detalhado), `selecao-aviso-nome-do-arquivo.test.js` (novo, 15/12/2026: os avisos da
-seleção salva mostram nome e caminho do arquivo só no detalhado; só apresentação), `rotas-configuracao.test.js` (novo, 15/12/2026:
-limites das rotas por cliente), `env.test.js` (lista de chaves aceitas atualizada), `registros-sem-mensagem-bruta.test.js` (novo,
-15/12/2026: registros do servidor com mensagens fixas), e a suíte inteira (`encerramento-ordenado.test.js`, `instalador.test.js`, `prototipo-desktop.test.js`, `pacote-portatil.test.js` e
-`app-simulado.test.js` foram executados em 15/12/2026: 102 de 102 na última execução; isso não cobre o resto da suíte) (o 528 de 528 de 07/12/2026 não vale para o código
-atual). Versão do projeto segue **0.2.0**; o instalado não tem o alerta, a versão no rodapé nem a lista.
+**Testes PENDENTES de execução:** `manual-alerta-dados.test.js`, `manual-avisos.test.js` (um teste trocado),
+`selecao-aviso-nome-do-arquivo.test.js` (15/12/2026: os avisos da seleção salva mostram nome e caminho do arquivo só no detalhado; só
+apresentação), `env.test.js` (lista de chaves aceitas atualizada) e **a suíte inteira** (o 528 de 528 de 07/12/2026 não vale para o código
+atual). **Última execução parcial, em 16/12/2026** (execução única, sem rede externa, Edge falso): os 16 arquivos existentes que cobrem
+`server.js`, `ciclo.js` e `lancar.js`, **245 de 245**: `app-simulado`, `busca-dados-pessoais`, `caminhos`, `encerramento-ordenado`,
+`exportacoes-antigas`, `exportacoes-lista-na-tela`, `instalador`, `pacote-portatil`, `prototipo-desktop`, `quarentena`,
+`registros-sem-mensagem-bruta`, `rotas-configuracao`, `rotas-seguranca`, `selecao-rotas`, `sem-telemetria` e `versao-na-tela`. São 16 dos 46
+arquivos unitários: não vale como suíte inteira nem como conferência de tela. Versão do projeto segue **0.2.0**; o instalado não tem o
+alerta, a versão no rodapé nem a lista.
 **Busca de dados pessoais de uma pessoa (Kit LGPD, Fase 5, versão inicial somente de leitura, autorizada em 15/12/2026): IMPLEMENTADA; os 4
 arquivos de teste desta etapa foram executados em 16/12/2026 e passaram (ver abaixo), a suíte inteira não; nada conferido em tela ou em pacote real.** Ferramenta **local de linha de comando**, sem rota HTTP nem tela:
 `npm.cmd run dados-pessoais:buscar` no projeto e, no pacote e na pasta instalada, **`buscar-dados-pessoais.cmd`** (Node do próprio pacote, sem
@@ -406,8 +407,8 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   `GOOGLE_ROTAS_ATIVO=sim` desde 17/11/2026, e em 28/11/2026 o usuário pediu para mantê-lo ligado para os
   testes internos ("não tem problema se gastar"). O assistente **continua sem fazer chamadas reais por conta
   própria**: quem consulta é o usuário, pela tela. O `.env.example` segue `nao` (instalação nova começa desligada).
-  **Limites por cliente no `.env` (Fase 9 reduzida, decisões do usuário em 15/12/2026): IMPLEMENTADO; testes escritos e NÃO executados,
-  tela não conferida.** `src/app/rotas-configuracao.js`, pelo mecanismo existente do `.env` (`env.js` ganhou 4 chaves):
+  **Limites por cliente no `.env` (Fase 9 reduzida, decisões do usuário em 15/12/2026): IMPLEMENTADO; `rotas-configuracao.test.js` passou
+  em 16/12/2026 (`env.test.js` não executado), tela não conferida.** `src/app/rotas-configuracao.js`, pelo mecanismo existente do `.env` (`env.js` ganhou 4 chaves):
   `GOOGLE_ROTAS_LIMITE_MENSAL` (1 a 300, padrão 300; **local a cada computador, nunca passa de 300, não limita o total da empresa**),
   `GOOGLE_ROTAS_INSTALACOES_ATIVAS` (1 a 100, padrão 10) e `GOOGLE_ROTAS_COTA_POR_MINUTO` (1 a 10.000, padrão 100), ambos **valores
   informados, não verificados nem controlados**, e `GOOGLE_ROTAS_COTA_DIARIA_INFORMADA` (padrão 100, **só para exibição**). O **intervalo
@@ -417,8 +418,8 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   qualquer chamada, sem consumir nada. Na visualização detalhada aparece o bloco de parâmetros ativos; o aviso de configuração inválida
   fica nos dois modos. Contar antes, sem tentativas automáticas, resultado só na tela e a chave só no servidor **não mudaram**; nenhuma
   chamada real ao Google; `.env` real não lido. Detalhes: `docs/app-web-etapa-06.md`, `docs/kit-lgpd-produto.md` (Fase 9).
-- **Registros (console) do servidor só com mensagens fixas (15/12/2026, parte "log" do endurecimento): IMPLEMENTADO; testes escritos e
-  NÃO executados, validação PENDENTE.** `server.js`, `lote.js` e `municipios.js` não registram mais `erro.message`, o aviso nem o motivo dos
+- **Registros (console) do servidor só com mensagens fixas (15/12/2026, parte "log" do endurecimento): IMPLEMENTADO;
+  `registros-sem-mensagem-bruta.test.js` passou em 16/12/2026.** `server.js`, `lote.js` e `municipios.js` não registram mais `erro.message`, o aviso nem o motivo dos
   dados manuais (traziam caminho, nome de arquivo, código de município ou trecho do conteúdo): texto fixo + o **código técnico** do erro
   (ex.: `EACCES`) só se tiver formato de código (`src/app/registro-seguro.js`). **Nunca registrar** conteúdo de consultas, respostas de
   fontes, nomes de arquivos ou dados digitados. Respostas da API, avisos e motivos da tela e o fluxo **não mudaram**. Não cobre `desktop/`,
@@ -444,6 +445,19 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   pela variável `TRAVA_DO_SERVIDOR`); o aviso manda fechar o `node.exe` aberto pelo aplicativo. (A primeira versão soltava a trava na
   hora; corrigido em 15/12/2026 a pedido do usuário.) Sem o evento de encerramento (`npm run web`, servidor de teste do protótipo) nada mudou. Versão segue **0.2.0**; nenhum pacote foi gerado.
   Detalhes e limites: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
+- **Token de sessão por execução (16/12/2026, parte "token" do endurecimento): IMPLEMENTADO e revisado; em 16/12/2026 passaram os 2
+  arquivos de teste dele (26 de 26) e, em outra execução, os 16 arquivos existentes que cobrem `server.js`, `ciclo.js` e `lancar.js`
+  (245 de 245), sem rede externa; suíte inteira, pacote e janela real NÃO validados.** Só vale no
+  **pacote**: o iniciador (`desktop/portatil/lancar.js`) sorteia um código de entrada, entrega-o ao servidor pela variável
+  `CODIGO_DE_ENTRADA_DO_APP` (apagada ao ser lida) e abre o Edge em `/entrar?c=<código>`. O código vale **uma vez e por 120 s a partir da
+  subida do servidor** e vira um cookie `HttpOnly`, `SameSite=Strict`, com outro valor (válido enquanto o processo do servidor durar); sem o
+  cookie, **todo pedido** (página, scripts, `/api`) recebe **401** antes de qualquer leitura, gravação ou consulta (**rota nova entra depois
+  de `sessao.tratar` em `server.js`, nunca antes**). Variável inválida = o servidor não inicia. **`npm run web` e os ensaios não mudam** (sem
+  a variável, nada é exigido). O código **nunca** vai para o registro do iniciador (`servidor.url` continua sem ele; erro ao abrir o Edge não
+  é repassado). **Não é login** e não protege contra programa rodando como o mesmo usuário do Windows. Código: `src/app/sessao-local.js`;
+  testes: `sessao-local.test.js` e `sessao-local-integracao.test.js`. `testar-pacote.js` foi ajustado e **não executado** (o
+  `pacote-portatil.test.js` não o executa). Versão segue 0.2.0;
+  nenhum pacote foi gerado, e o instalado não tem isso. Detalhes: `docs/kit-lgpd-produto.md` (Fase 8, etapa 7).
 - A referência do dado **varia por município** (ex.: o período do Siconfi; um
   município pode estar no 3º quadrimestre de 2025 e outro no 2º de 2026); cada
   campo mostra a sua, nunca uma data única para o lote.

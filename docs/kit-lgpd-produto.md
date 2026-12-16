@@ -148,7 +148,7 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
    - Testes: `tests/unitarios/exportacoes-antigas.test.js` (pasta temporária: arquivo recente, **exatamente 90 dias**, 90 dias e 1
      segundo e 200 dias; só metadados; ignora outros arquivos e pastas; pasta inexistente; listar não altera nada; o código não abre o
      conteúdo nem tem caminho para apagar; a tela só faz GET e não tem botão).
-   - **Lista de exportações anteriores com "Baixar" (14/12/2026; testes escritos e NÃO executados, tela não conferida):** não muda esta
+   - **Lista de exportações anteriores com "Baixar" (14/12/2026; `exportacoes-lista-na-tela.test.js` passou em 16/12/2026, tela não conferida):** não muda esta
      decisão (nada é apagado). Cada download **cria outra cópia**, possivelmente fora da pasta que o aviso de 90 dias acompanha; a
      própria área diz isso. A revisão jurídica deve considerar essas cópias. Detalhes em `docs/app-web-etapa-04.md`.
 2. **Quarentena** (`dados/transferegov-manual.corrompido-*.json` e a do contador): **avisar depois de 90 dias**; **manter até a
@@ -167,7 +167,7 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
      origem e data; até 20) e o aviso de que são arquivos inválidos separados para análise, que podem conter os mesmos dados das
      conferências, e que o aplicativo não os abre, não os restaura, não os apaga e ainda não oferece exclusão. Sem antigos, só uma
      linha discreta com o total. **Desde 14/12/2026** o nome de cada arquivo só aparece na visualização detalhada; na simplificada a
-     linha traz origem, data e idade (teste escrito e **NÃO executado**, tela não conferida).
+     linha traz origem, data e idade (`quarentena.test.js` passou em 16/12/2026; tela não conferida).
    - Testes: `tests/unitarios/quarentena.test.js` (arquivos fictícios em pasta temporária: 1 dia, **exatamente 90 dias**, 90 dias e 1
      segundo, 200 dias e do contador com 90 e 91 dias; só metadados; a data vem do nome; nomes inválidos ignorados; listar não altera
      nada; pasta inexistente; quarentena criada de verdade pelo aplicativo é reconhecida; o código não abre nem apaga; a tela só faz
@@ -487,14 +487,54 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
      interno, NÃO CONCLUÍDA** (`instalar.cmd` no pacote; detalhes abaixo). Não há instalador `.exe`/`.msi`; instalado de verdade só
      neste computador, pelo usuário.
   6. Assistente da primeira execução (chave da empresa digitada pelo cliente, contador inicial, recurso desligado) — **não implementada**.
-  7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **só a parte "log só com mensagens
-     fixas" foi feita, em 15/12/2026, e a validação está PENDENTE** (testes escritos e NÃO executados): os registros do servidor
+  7. Endurecimento (token de sessão por execução, encerramento ordenado, log só com mensagens fixas) — **as três partes estão implementadas
+     (15 e 16/12/2026); a validação não está completa** (ver cada parte).
+     **Log só com mensagens fixas — 15/12/2026; `registros-sem-mensagem-bruta.test.js` passou em 16/12/2026:** os registros do servidor
      (`console.*` em `server.js`, `lote.js` e `municipios.js`) não repetem mais a mensagem bruta de um erro, nem o aviso ou o motivo dos
      dados manuais (que trazem nome de arquivo, código de município ou trecho do conteúdo): usam texto fixo, mais o **código técnico** do erro
      (por exemplo `EACCES`) só quando ele tem o formato de um código (`src/app/registro-seguro.js`). **Só os registros internos mudaram:** as
      respostas da API, os avisos e motivos da tela e o fluxo não mudaram. **Fora desta parte:** os `console.*` de `desktop/` e `exemplos/` (o
      lançador, o pacote e os scripts de linha de comando), e a saída que o próprio Node escreve numa exceção não tratada (o aplicativo não a
-     intercepta). O token de sessão por execução segue **não implementado**.
+     intercepta).
+     **Token de sessão por execução — IMPLEMENTADO e revisado em 16/12/2026; só os dois arquivos de teste dele foram executados; suíte
+     inteira, janela real e pacote NÃO validados.**
+     - **O problema:** escutar só em `127.0.0.1` não fecha o servidor para os outros programas e usuários do mesmo computador. Quem
+       descobrisse a porta poderia ler as conferências, baixar exportações ou, com as rotas ligadas, gastar consultas do Google (a checagem
+       de `Origin` só barra páginas de outros sites; um pedido sem `Origin` passava).
+     - **Como funciona** (`src/app/sessao-local.js`, só `node:crypto`): o iniciador do pacote sorteia um código de entrada (256 bits), o
+       entrega ao servidor pela variável `CODIGO_DE_ENTRADA_DO_APP` (apagada do ambiente ao ser lida) e abre o Edge em `/entrar?c=<código>`.
+       O primeiro `GET` com o código certo recebe um cookie `HttpOnly`, `SameSite=Strict`, com **outro** valor sorteado pelo servidor, e é
+       levado a `/`. O código **vale uma vez e por 120 s** a partir da subida do servidor (relógio monotônico); o cookie vale enquanto o
+       processo do servidor durar. Sem o cookie, **todo pedido** (página, scripts, estilo e `/api`) recebe **401** com mensagem fixa, logo
+       depois da checagem de `Host` e **antes** de qualquer rota (um endereço que nem pode ser interpretado recebe **400**, também antes das
+       rotas). As checagens de `Host`, `Origin` e `Content-Type` continuam.
+     - **Onde vale:** só no servidor iniciado pelo iniciador do pacote. **`npm run web`, o protótipo e o ensaio com fontes simuladas não
+       mudam** (sem a variável, nada é exigido). Variável presente e fora do formato: o servidor **não inicia**. Um valor herdado do ambiente
+       do usuário é retirado.
+     - **Onde o código não aparece:** no registro do iniciador (que mostra `servidor.url`, sem ele, e não repassa o erro de abrir o Edge, que
+       poderia trazer os argumentos), no relatório do ciclo, na saída do servidor, em arquivo da pasta de dados ou nas respostas. **Aparece**
+       na linha de comando do Edge e pode ficar no histórico do perfil temporário (apagado ao fechar); por isso vale uma vez e por pouco tempo.
+     - **Revisão de 16/12/2026, três correções:** o código não expirava (agora 120 s); um erro síncrono ao abrir o Edge subia sem tratamento
+       até o console, podendo levar os argumentos junto (agora mensagem fixa e código de saída 2); e um endereço malformado chegava, sem
+       sessão, ao erro interno, com 500 e uma linha no registro (agora 400, sem registro).
+     - **Limites:** **não é login** e não identifica a pessoa (Fase 2). Não protege contra um programa rodando como o **mesmo usuário do
+       Windows**, que lê os arquivos de dados direto e poderia usar o código antes do Edge. A sessão não expira por inatividade. Os cookies
+       de `127.0.0.1` **não são separados por porta** e `SameSite` trata as portas como o mesmo site: a proteção conta com o perfil
+       temporário do Edge ser usado só pelo aplicativo. O que o servidor faz sozinho ao iniciar (aquecer a lista de municípios, conferir o
+       arquivo das conferências) não depende de sessão. Se o Edge levar mais de 120 s para abrir, se a resposta da entrada se perder ou se o
+       endereço for colado em outro navegador, aparece "não pertence à sessão atual" e é preciso fechar e abrir de novo.
+     - **Testes, executados em 16/12/2026 (26 de 26 numa execução única, sem rede externa, sem Edge):**
+       `tests/unitarios/sessao-local.test.js` (módulo, expiração com relógio injetado, uso único concorrente, ciclo com Edge falso) e
+       `tests/unitarios/sessao-local-integracao.test.js` (o servidor real isolado: pedidos a todas as famílias de rota sem cookie, com cookie
+       falso e com o código no lugar do cookie, com a pasta de dados idêntica antes e depois e nenhuma fonte consultada; o fluxo com sessão
+       até o download; e o comando do `npm run web` sem sessão). **Não executados:** a suíte inteira e `desktop/portatil/testar-pacote.js`,
+       que foi ajustado para entrar pela sessão.
+     - **Regressão antes do commit, 16/12/2026 (245 de 245, execução única, sem rede externa, Edge falso):** os 16 arquivos unitários
+       existentes que cobrem `server.js`, `ciclo.js` e `lancar.js`, entre eles `pacote-portatil.test.js`. Nenhuma falha, nenhuma correção
+       necessária. O `pacote-portatil.test.js` **não executa** o `testar-pacote.js`: o ajuste nesse script continua sem validação.
+     - **Pendente:** a suíte inteira; rodar o `testar-pacote.js`; gerar um pacote com número de versão novo e conferir **numa janela real do Edge** a abertura, o F5,
+       a consulta, a exportação e o "Baixar" (o comportamento do Edge com o redirecionamento e o cookie não é coberto pelo Edge falso). O
+       instalado 0.2.0 não tem esta mudança.
      **Encerramento ordenado do servidor — IMPLEMENTADO em 15/12/2026; `encerramento-ordenado`, `instalador`, `prototipo-desktop`,
      `pacote-portatil` e `app-simulado` executados (102 de 102 na última execução, Edge falso); suíte inteira, pacote real e janela
      real NÃO validados.** Quando a
@@ -743,8 +783,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
       ou ao pacote, e junção no lugar da pasta do programa, são recusadas.
     - **Atalho e desinstalação são manuais** (`LEIA-ME.txt`): apagar só a pasta do programa e o atalho; os dados permanecem.
     - **Versão do projeto: 0.2.0.** Cada entrega instalável precisa de um número novo.
-    - **Versão na tela (08/12/2026):** o código passou a mostrar a versão no rodapé (`docs/app-web-visualizacao.md`); testes escritos
-      e **não executados**. O pacote instalado 0.2.0 não tem isso. Antes do próximo pacote, trocar o número.
+    - **Versão na tela (08/12/2026):** o código passou a mostrar a versão no rodapé (`docs/app-web-visualizacao.md`);
+      `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida. O pacote instalado 0.2.0 não tem isso. Antes do próximo pacote, trocar o número.
     - **Testes executados (07/12/2026), sem fontes reais:**
       - **`npm.cmd test`: 528 de 528, nenhum pulado** (os 516 de antes mais os 12 de `tests/unitarios/instalador.test.js`). Inclui
         `app-simulado.test.js` e o teste que sobe o servidor do pacote, com o servidor isolado e fontes simuladas.
@@ -817,7 +857,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     - **Continua pendente:** etapas 6 a 8; confirmação jurídica da licença do `worker-f` antes de distribuição comercial. **Não é a
       última etapa global.**
 
-#### Fase 9 — Configuração por cliente (M) — **parte das rotas IMPLEMENTADA em 15/12/2026 (testes escritos e NÃO executados, tela não conferida)**
+#### Fase 9 — Configuração por cliente (M) — **parte das rotas IMPLEMENTADA em 15/12/2026 (`rotas-configuracao.test.js` passou em 16/12/2026, `env.test.js` não executado, tela não conferida)**
 - **Implementado (versão reduzida, decisões do usuário em 15/12/2026):** os limites das rotas vêm do `.env` da instalação, pelo mecanismo
   existente: `GOOGLE_ROTAS_LIMITE_MENSAL` (1 a 300, padrão 300; **local a cada computador, nunca passa de 300, não limita o total da
   empresa**), `GOOGLE_ROTAS_INSTALACOES_ATIVAS` (padrão 10) e `GOOGLE_ROTAS_COTA_POR_MINUTO` (padrão 100), ambos **valores informados**, e

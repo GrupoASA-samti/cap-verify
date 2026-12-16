@@ -51,7 +51,7 @@ apresentação: o servidor, a quarentena e a recuperação do arquivo não mudar
 **geração do arquivo** e identificam a exportação; não são o horário de uma consulta municipal, por isso não levam `so-detalhado`. Detalhes em
 `docs/app-web-etapa-04.md`.
 
-## Versão do aplicativo no rodapé (08/12/2026; testes escritos e NÃO executados, tela não conferida)
+## Versão do aplicativo no rodapé (08/12/2026; `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida)
 
 - O rodapé mostra **"Versão X.Y.Z"** nas duas visualizações. Não traz código de município nem horário.
 - **Fonte única:** o campo `version` do `package.json` (no pacote, o `app/package.json`, preenchido com o mesmo número). A leitura fica em

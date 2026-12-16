@@ -150,7 +150,7 @@ export async function travaDoServidorLivre(nome, adquirir = adquirirTrava) {
 }
 
 // ------------------------------------------------------------------------------------------------ servidor de teste
-const VARIAVEIS_QUE_NAO_VAO_PARA_O_SERVIDOR = ['TRAVA_DO_SERVIDOR', 'DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO', 'NODE_OPTIONS'];
+const VARIAVEIS_QUE_NAO_VAO_PARA_O_SERVIDOR = ['TRAVA_DO_SERVIDOR', 'CODIGO_DE_ENTRADA_DO_APP', 'DADOS_DIR', 'EXPORT_DIR', 'CACHE_DIR', 'PREFERENCIAS_DIR', 'ENV_FILE', 'GOOGLE_MAPS_ROUTES_API_KEY', 'GOOGLE_ROTAS_ATIVO', 'NODE_OPTIONS'];
 
 /**
  * Ambiente do processo do servidor: APP_DADOS temporaria e SEM as variaveis que a venceriam (DADOS_DIR etc., que poderiam
@@ -368,7 +368,15 @@ export async function executarPrototipo({
 
     const inicio = Date.now();
     log(AVISO_DE_REDE_DO_EDGE);
-    edge = abrirEdge(executavel, argumentosDoEdge({ url: servidor.url, perfil: r.perfil }));
+    // `urlDeAbertura` (so no pacote) leva o codigo de entrada da sessao: vai para o Edge e NUNCA para o registro, que usa `url`.
+    try {
+      edge = abrirEdge(executavel, argumentosDoEdge({ url: servidor.urlDeAbertura ?? servidor.url, perfil: r.perfil }));
+    } catch {
+      // Um erro de spawn pode trazer os argumentos, e com eles o codigo de entrada: nao e registrado nem repassado.
+      log('O Edge não pôde ser iniciado.');
+      r.codigo = CODIGOS.edgeAusente;
+      return r;
+    }
     r.pidDoEdge = edge.pid ?? null;
     const erroDoEdge = new Promise((resolve) => {
       edge.once('error', () => resolve('edge-erro'));

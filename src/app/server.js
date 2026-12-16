@@ -10,6 +10,7 @@
  *   Content-Type application/json (impede formularios de outros sites) e, se
  *   houver cabecalho Origin, que seja esta mesma aplicacao.
  *   Arquivos estaticos por lista fixa (sem caminho livre).
+ * - Iniciado pelo pacote, exige tambem o cookie da sessao em todo pedido (sessao-local.js). Com `npm run web`, nao.
  * - Entradas do usuario: codigo IBGE de 7 digitos, texto de busca (ate 60
  *   caracteres), sigla de UF e limite numerico; todas validadas. Nunca URL.
  *
@@ -38,6 +39,7 @@ import { criarServicoRotasGoogle, ErroRotas, recursoLigado } from './rotas-googl
 import { lerConfiguracaoDasRotas } from './rotas-configuracao.js';
 import { comCodigoDoErro } from './registro-seguro.js';
 import { criarEncerramentoOrdenado, EVENTO_DE_ENCERRAMENTO } from './encerramento.js';
+import { criarSessaoLocal, lerCodigoDeEntrada } from './sessao-local.js';
 import { calcularDistancia } from '../connectors/google-rotas/index.js';
 import { obterLocalidades } from '../connectors/localidades-ibge/index.js';
 
@@ -62,6 +64,9 @@ const CABECALHOS_DE_SEGURANCA = {
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
     "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 };
+
+// Token de sessao por execucao: ligado so quando o iniciador do pacote entrega o codigo de entrada (que sai de process.env aqui).
+const sessao = criarSessaoLocal({ codigo: lerCodigoDeEntrada(), porta: PORTA, cabecalhos: CABECALHOS_DE_SEGURANCA });
 
 // Consultas em andamento por codigo: duas abas pedindo o mesmo municipio
 // compartilham a mesma consulta (evita carga duplicada nas fontes).
@@ -258,7 +263,15 @@ const servidor = http.createServer(async (req, res) => {
     if (!hostPermitido(req.headers.host)) {
       return responderJson(res, 403, { erro: 'Host não permitido. Acesse por http://127.0.0.1:' + PORTA });
     }
-    const url = new URL(req.url, `http://${HOST}:${PORTA}`);
+    let url;
+    try {
+      url = new URL(req.url, `http://${HOST}:${PORTA}`);
+    } catch {
+      // Endereco que nem pode ser interpretado: recusa aqui, sem cair no erro interno (que registra uma linha) antes da sessao.
+      return responderJson(res, 400, { erro: 'Endereço inválido.' });
+    }
+    // Antes de QUALQUER rota (inclusive a pagina e os arquivos estaticos): sem a sessao, nada e lido, gravado ou consultado.
+    if (sessao.tratar(req, res, url)) return;
 
     if (await tratarRotaManual(req, res, url)) return;
     if (await tratarRotaDaSelecao(req, res, url)) return;

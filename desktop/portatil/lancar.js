@@ -4,7 +4,8 @@
  *
  * - Dados, exportacoes, cache e .env ficam FORA do pacote, numa raiz APP_DADOS por usuario: a variavel APP_DADOS, se definida
  *   (caminho absoluto), senao %LOCALAPPDATA%\ConsultaPrefeituras. Uma raiz dentro do pacote e recusada.
- * - O servidor e o do projeto (src/app/server.js), sem alteracao, so em 127.0.0.1 e numa porta livre.
+ * - O servidor e o do projeto (src/app/server.js), so em 127.0.0.1 e numa porta livre, com o token de sessao por execucao ligado
+ *   (src/app/sessao-local.js): so atende a janela aberta aqui.
  * - A janela e a do Microsoft Edge em modo de aplicativo, com perfil TEMPORARIO em <APP_DADOS>/tmp, apagado ao fechar.
  *
  * Sem dependencias. So Windows.
@@ -19,6 +20,7 @@ import {
   CODIGOS, VARIAVEL_DA_TRAVA_DO_SERVIDOR, criarFechamentoDoServidor, executarPrototipo, nomeDaTravaDoServidor, nomeDaTravaPadrao,
 } from '../ciclo.js';
 import { raizDosDadosDoApp } from '../../src/app/caminhos.js';
+import { CAMINHO_DE_ENTRADA, VARIAVEL_DO_CODIGO_DE_ENTRADA, gerarCodigoDeEntrada } from '../../src/app/sessao-local.js';
 
 /** Pasta `app/` do pacote (onde ficam src/, desktop/, node_modules/ e package.json). */
 export const RAIZ_DO_APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -65,17 +67,22 @@ function portaLivre() {
 /**
  * Sobe o servidor do pacote. `preCarregar`, `ambienteExtra` e `aoEvento` existem para o TESTE do pacote (isolamento e fontes
  * simuladas); o iniciador entregue ao usuario nao os usa e nao ha variavel nem argumento que os ligue.
+ * `sessao`: liga o token de sessao por execucao. O codigo de entrada e sorteado aqui, vai ao servidor pelo ambiente e volta SO em
+ * `urlDeAbertura` (o endereco para a janela); `url` continua sem ele e e o que pode ir para o registro.
  */
 export async function iniciarServidorDoPacote({
   env, executavel = process.execPath, raizDoApp = RAIZ_DO_APP, porta = null, preCarregar = [], ambienteExtra = {}, aoEvento = () => {},
-  prazoMs = 30_000, travaDoServidor = null,
+  prazoMs = 30_000, travaDoServidor = null, sessao = false,
 }) {
   const escolhida = porta ?? (await portaLivre());
   const corda = pathToFileURL(path.join(raizDoApp, 'desktop', 'portatil', 'corda-de-vida.js')).href;
   const argumentos = [corda, ...preCarregar].flatMap((modulo) => ['--import', modulo]).concat(path.join('src', 'app', 'server.js'));
+  const codigoDeEntrada = sessao ? gerarCodigoDeEntrada() : null;
+  // O codigo so pode vir daqui: um valor herdado do ambiente e retirado (no Windows os nomes nao diferenciam maiusculas).
+  const herdado = Object.fromEntries(Object.entries({ ...env, ...ambienteExtra }).filter(([nome]) => nome.toUpperCase() !== VARIAVEL_DO_CODIGO_DE_ENTRADA));
   const filho = spawn(executavel, argumentos, {
     // O servidor segura a PROPRIA trava nomeada enquanto viver (corda-de-vida.js); ver a trava do servidor em ../ciclo.js.
-    cwd: raizDoApp, env: { ...env, ...ambienteExtra, ...(travaDoServidor ? { [VARIAVEL_DA_TRAVA_DO_SERVIDOR]: travaDoServidor } : {}), PORT: String(escolhida) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+    cwd: raizDoApp, env: { ...herdado, ...(travaDoServidor ? { [VARIAVEL_DA_TRAVA_DO_SERVIDOR]: travaDoServidor } : {}), ...(codigoDeEntrada ? { [VARIAVEL_DO_CODIGO_DE_ENTRADA]: codigoDeEntrada } : {}), PORT: String(escolhida) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
   });
   let erros = '';
   filho.stderr.on('data', (d) => { erros = (erros + d).slice(-800); });
@@ -91,7 +98,10 @@ export async function iniciarServidorDoPacote({
       aoEvento(linha);
       if (!linha.startsWith('{') && linha.includes(`http://127.0.0.1:${escolhida}`)) {
         clearTimeout(temporizador);
-        resolve({ filho, pid: filho.pid, porta: escolhida, url: `http://127.0.0.1:${escolhida}/`, nome: 'Servidor do aplicativo', fechar, modo });
+        resolve({
+          filho, pid: filho.pid, porta: escolhida, url: `http://127.0.0.1:${escolhida}/`, nome: 'Servidor do aplicativo', fechar, modo,
+          ...(codigoDeEntrada ? { urlDeAbertura: `http://127.0.0.1:${escolhida}${CAMINHO_DE_ENTRADA}?c=${codigoDeEntrada}` } : {}),
+        });
       }
     });
   });
@@ -103,7 +113,7 @@ export async function iniciarServidorDoPacote({
  */
 export async function executarPortatil({
   env = process.env, raizDoPacote = path.dirname(RAIZ_DO_APP),
-  iniciarServidor = ({ env: ambiente, travaDoServidor }) => iniciarServidorDoPacote({ env: ambiente, travaDoServidor }),
+  iniciarServidor = ({ env: ambiente, travaDoServidor }) => iniciarServidorDoPacote({ env: ambiente, travaDoServidor, sessao: true }),
   nomeTrava = nomeDaTravaDoAplicativo(), nomeTravaDoServidor = nomeDaTravaDoServidor(nomeTrava), log = () => {}, ...opcoes
 } = {}) {
   let appDados;
