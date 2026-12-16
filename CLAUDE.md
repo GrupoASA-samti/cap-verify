@@ -173,8 +173,8 @@ telemetria" formalizada em `tests/unitarios/sem-telemetria.test.js` (só IBGE, T
 a página do aplicativo só fala com o servidor local). Isso vale para o **código do aplicativo**; o teste **não cobre o comportamento do processo
 do navegador** (decisão do usuário em 02/12/2026: aceitar que o processo do Edge faça conexões externas; nunca afirmar que usar o aplicativo
 não gera tráfego de rede). O resto não foi implementado. Cada fase só começa com autorização expressa, uma por vez.
-**Alerta de CPF, e-mail e telefone (parte opcional da Fase 1, autorizado em 08/12/2026): IMPLEMENTADO; testes escritos e NÃO
-executados, tela não conferida.** Em `src/app/public/manual.js`, nos mesmos campos de texto livre: **só avisa** (nunca bloqueia,
+**Alerta de CPF, e-mail e telefone (parte opcional da Fase 1, autorizado em 08/12/2026): IMPLEMENTADO; `manual-alerta-dados.test.js`
+passou em 16/12/2026, tela não conferida.** Em `src/app/public/manual.js`, nos mesmos campos de texto livre: **só avisa** (nunca bloqueia,
 apaga, corrige ou repete o trecho), só na tela e em memória (nada novo enviado, guardado ou registrado em log). Reconhece formato,
 não nomes nem dados sensíveis. Detalhes e limites: `docs/kit-lgpd-produto.md` (Fase 1).
 **Versão do aplicativo no rodapé (08/12/2026): IMPLEMENTADA; `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida.** Nas duas
@@ -187,15 +187,21 @@ testes sem pedido; manter os testes escritos marcados como **pendentes** e nunca
 (`/api/exportacoes`); o conteúdo das planilhas não é aberto. Data e hora de **geração** nos dois modos (decisão do usuário); nome do
 arquivo só no detalhado (também no aviso de 90 dias e na mensagem após exportar). Avisa que "Baixar" cria outra cópia; **destino do
 download não verificado**. Sem excluir, renomear ou abrir pasta. Detalhes: `docs/app-web-etapa-04.md`.
-**Testes PENDENTES de execução:** `manual-alerta-dados.test.js`, `manual-avisos.test.js` (um teste trocado),
-`selecao-aviso-nome-do-arquivo.test.js` (15/12/2026: os avisos da seleção salva mostram nome e caminho do arquivo só no detalhado; só
-apresentação), `env.test.js` (lista de chaves aceitas atualizada) e **a suíte inteira** (o 528 de 528 de 07/12/2026 não vale para o código
-atual). **Última execução parcial, em 16/12/2026** (execução única, sem rede externa, Edge falso): os 16 arquivos existentes que cobrem
+**Fluxo do dia a dia na tela (16/12/2026, a pedido do usuário): IMPLEMENTADO; `fluxo-de-conferencia-na-tela.test.js` passou (15 de 15),
+tela não conferida no navegador.** Botão "Consultar" na busca e nos selecionados (a consulta de sempre, sem digitar o código IBGE, uma por
+vez); resumo da conferência manual dos selecionados e filtro "só os que precisam de conferência" (não conferidos, sem confirmação ou há mais
+de 30 dias), que **só muda o que aparece** (lote, rotas e seleção salva seguem com todos; estado não lido nunca conta como não conferido);
+atalho "Próximo a conferir" no editor; e aviso do navegador ao fechar ou recarregar com conferência digitada e não salva. Só
+`src/app/public/`: nenhuma rota, gravação ou dado novo. Detalhes: `docs/app-web-etapa-05.md`.
+**Testes PENDENTES de execução:** `env.test.js` (lista de chaves aceitas atualizada) e **a suíte inteira** (o 528 de 528 de 07/12/2026 não
+vale para o código atual). **Execuções parciais em 16/12/2026:** os 14 arquivos que cobrem a tela, depois do fluxo do dia a dia, **156 de
+156** (inclui `manual-alerta-dados`, `manual-avisos` e `selecao-aviso-nome-do-arquivo`); e, antes disso (execução única, sem rede externa,
+Edge falso), os 16 arquivos existentes que cobrem
 `server.js`, `ciclo.js` e `lancar.js`, **245 de 245**: `app-simulado`, `busca-dados-pessoais`, `caminhos`, `encerramento-ordenado`,
 `exportacoes-antigas`, `exportacoes-lista-na-tela`, `instalador`, `pacote-portatil`, `prototipo-desktop`, `quarentena`,
 `registros-sem-mensagem-bruta`, `rotas-configuracao`, `rotas-seguranca`, `selecao-rotas`, `sem-telemetria` e `versao-na-tela`. São 16 dos 46
 arquivos unitários: não vale como suíte inteira nem como conferência de tela. Versão do projeto segue **0.2.0**; o instalado não tem o
-alerta, a versão no rodapé nem a lista.
+alerta, a versão no rodapé, a lista nem o fluxo do dia a dia.
 **Busca de dados pessoais de uma pessoa (Kit LGPD, Fase 5, versão inicial somente de leitura, autorizada em 15/12/2026): IMPLEMENTADA; os 4
 arquivos de teste desta etapa foram executados em 16/12/2026 e passaram (ver abaixo), a suíte inteira não; nada conferido em tela ou em pacote real.** Ferramenta **local de linha de comando**, sem rota HTTP nem tela:
 `npm.cmd run dados-pessoais:buscar` no projeto e, no pacote e na pasta instalada, **`buscar-dados-pessoais.cmd`** (Node do próprio pacote, sem

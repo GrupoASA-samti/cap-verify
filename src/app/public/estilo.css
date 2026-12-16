@@ -200,6 +200,11 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; pa
 .conflito { margin: 8px 0; padding: 8px 12px; border-radius: 6px; background: var(--parcial-fundo); color: var(--parcial-texto); }
 .historico-item { border-top: 1px solid var(--borda); padding: 6px 0; font-size: 0.85rem; }
 #manual-municipio { color: var(--texto-suave); font-weight: 400; }
+/* Resumo e filtro da conferencia na lista de selecionados; e folga para a barra fixa quando a tela rola ate um destino. */
+#sel-conferencia .dica { margin: 4px 0; }
+#sel-conferencia .opcao { font-size: 0.9rem; }
+.lista li { flex-wrap: wrap; }
+#estado, #manual-painel { scroll-margin-top: 64px; }
 
 /* ---- Etapa 6: rotas pelo Google Maps (so na tela) ---- */
 /* Atribuicao "Google Maps" (texto): Roboto (carregar e opcional; a CSP nao deixa carregar fontes externas) com

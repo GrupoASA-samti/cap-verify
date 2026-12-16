@@ -217,9 +217,34 @@ $('taua').addEventListener('click', () => {
   consultar('2313302');
 });
 
+/**
+ * Consulta um municipio a partir da busca ou da selecao, sem digitar o codigo IBGE (que nem aparece na visualizacao
+ * simplificada). E a MESMA consulta do formulario por codigo, uma por vez. O recado aparece em `idDoEstado`, perto do botao
+ * clicado; ao terminar, a tela vai ate o resultado, exceto se houver conferencia sendo digitada.
+ */
+async function consultarMunicipio(m, idDoEstado) {
+  const aviso = $(idDoEstado);
+  if ($('consultar').disabled) {
+    aviso.textContent = 'Já há uma consulta em andamento. Espere ela terminar para consultar outro município.';
+    return;
+  }
+  const recado = `Consultando as fontes de ${m.nome} (${m.uf}). O resultado abre no fim da página.`;
+  aviso.textContent = recado;
+  $('codigo').value = m.codigoIbge;
+  await consultar(m.codigoIbge);
+  if (aviso.textContent === recado) aviso.textContent = '';
+  if (!manualTemAlteracoesNaoSalvas()) $('estado').scrollIntoView({ block: 'start' });
+}
+
+function botaoDeConsulta(m, idDoEstado) {
+  const botao = el('button', { type: 'button', class: 'secundario', 'aria-label': `Consultar as fontes: ${rotuloMunicipio(m)}` }, 'Consultar');
+  botao.addEventListener('click', () => consultarMunicipio(m, idDoEstado));
+  return botao;
+}
+
 // ======================================================================
-// Etapa 2: busca de municipios e selecao de varios (so selecao/visualizacao;
-// nenhuma consulta das fontes e feita a partir da lista).
+// Etapa 2: busca de municipios e selecao de varios. Buscar e selecionar nao
+// consultam as fontes: a consulta so roda quando a pessoa clica em "Consultar".
 // ======================================================================
 
 // A selecao e guardada pelo servidor local, num arquivo deste computador (GET/PUT /api/selecao). A chave abaixo e a ANTIGA
@@ -441,28 +466,70 @@ function renderResultados() {
         marcado ? 'Selecionado ✓' : 'Adicionar'
       );
       botao.addEventListener('click', () => alternar(m));
-      return linhaDeMunicipio(m, botao);
+      return linhaDeMunicipio(m, el('div', { class: 'acoes' }, botao, botaoDeConsulta(m, 'busca-estado')));
     })
   );
+}
+
+// Resumo e filtro da conferencia manual dos selecionados. O filtro vive so nesta pagina e so muda o que aparece na lista:
+// o lote, as rotas e a selecao salva continuam com todos.
+let soPrecisamDeConferencia = false;
+const ROTULOS_DOS_GRUPOS_DE_CONFERENCIA = [
+  ['nao_conferido', 'não conferidos'],
+  ['sem_confirmacao', 'não foi possível confirmar'],
+  ['antiga', 'conferidos há mais de 30 dias'],
+  ['recente', 'conferidos há até 30 dias'],
+];
+
+/** Atualiza o resumo e devolve os selecionados que devem aparecer na lista. */
+function selecionadosVisiveis() {
+  const grupos = selecionados.map((m) => manualGrupoDeConferencia(m.codigoIbge));
+  // Enquanto algum estado nao foi lido (carregando ou indisponivel), nao ha contagem nem filtro: aparecem todos.
+  const conhecidos = selecionados.length > 0 && !grupos.includes(null);
+  $('sel-conferencia').hidden = !conhecidos;
+  const aviso = $('sel-filtro-aviso');
+  if (!conhecidos) {
+    $('sel-conferencia-resumo').textContent = '';
+    aviso.hidden = true;
+    aviso.textContent = '';
+    return selecionados;
+  }
+  const partes = ROTULOS_DOS_GRUPOS_DE_CONFERENCIA
+    .map(([grupo, rotulo]) => [rotulo, grupos.filter((g) => g === grupo).length])
+    .filter(([, quantos]) => quantos > 0)
+    .map(([rotulo, quantos]) => `${rotulo}: ${quantos}`);
+  $('sel-conferencia-resumo').textContent = `Conferência do Transferegov — ${partes.join(' · ')}.`;
+  $('sel-filtro').checked = soPrecisamDeConferencia;
+  const visiveis = soPrecisamDeConferencia ? selecionados.filter((m, i) => grupos[i] !== 'recente') : selecionados;
+  let texto = '';
+  if (soPrecisamDeConferencia && visiveis.length === 0) {
+    texto = 'Nenhum dos selecionados precisa de conferência agora: todos foram conferidos há até 30 dias.';
+  } else if (visiveis.length < selecionados.length) {
+    texto = `Mostrando ${visiveis.length} de ${selecionados.length}. A consulta em lote e as rotas continuam usando todos os selecionados.`;
+  }
+  if (aviso.textContent !== texto) aviso.textContent = texto;
+  aviso.hidden = !texto;
+  return visiveis;
 }
 
 function renderSelecionados() {
   atualizarBotaoDoLote();
   if (typeof rotasAoMudarSelecao === 'function') rotasAoMudarSelecao();
+  manualDesenharProximo();
   $('contagem').textContent = `(${selecionados.length})`;
   $('sel-vazio').hidden = !selecaoCarregada || selecionados.length > 0;
   $('limpar').hidden = selecionados.length === 0;
   $('selecionados').replaceChildren(
-    ...selecionados.map((m) => {
+    ...selecionadosVisiveis().map((m) => {
       const botao = el(
         'button',
-        { type: 'button', class: 'secundario', 'aria-label': `Remover da seleção: ${rotuloMunicipio(m)}` },
+        { type: 'button', class: 'secundario', 'data-acao': 'remover', 'data-codigo': m.codigoIbge, 'aria-label': `Remover da seleção: ${rotuloMunicipio(m)}` },
         'Remover'
       );
       botao.addEventListener('click', () => remover(m.codigoIbge, true));
       const conferencia = el('button', { type: 'button', class: 'secundario', 'aria-label': `Conferência manual do Transferegov: ${rotuloMunicipio(m)}` }, 'Conferência');
       conferencia.addEventListener('click', () => manualAbrir(m));
-      return linhaDeMunicipio(m, el('div', { class: 'acoes' }, manualSelo(m.codigoIbge), conferencia, botao));
+      return linhaDeMunicipio(m, el('div', { class: 'acoes' }, manualSelo(m.codigoIbge), botaoDeConsulta(m, 'sel-estado'), conferencia, botao));
     })
   );
 }
@@ -495,14 +562,17 @@ function remover(codigo, veioDaLista) {
   if (!selecaoCarregada) return;
   const indice = selecionados.findIndex((m) => m.codigoIbge === codigo);
   if (indice === -1) return;
+  // Posicao na lista MOSTRADA (que pode estar filtrada), para devolver o foco ao "Remover" vizinho.
+  const botoesDeRemover = () => [...$('selecionados').querySelectorAll('[data-acao="remover"]')];
+  const posicao = botoesDeRemover().findIndex((b) => b.getAttribute('data-codigo') === codigo);
   const [removido] = selecionados.splice(indice, 1);
   salvarSelecao();
   renderTudo();
   $('sel-estado').textContent = `${removido.nome} (${removido.uf}) removido. Total: ${selecionados.length}.`;
   if (veioDaLista) {
     // Mantem o foco no teclado: proximo "Remover", o anterior, ou o titulo.
-    const botoes = $('selecionados').querySelectorAll('button');
-    const alvo = botoes[Math.min(indice, botoes.length - 1)];
+    const botoes = botoesDeRemover();
+    const alvo = botoes[Math.min(Math.max(posicao, 0), botoes.length - 1)];
     (alvo ?? $('t-sel')).focus();
   }
 }
@@ -959,6 +1029,17 @@ $('uf').addEventListener('change', buscarMunicipios);
 $('limpar').addEventListener('click', limparTudo);
 
 $('sel-tentar').addEventListener('click', tentarSelecaoDeNovo);
+$('sel-filtro').addEventListener('change', () => {
+  soPrecisamDeConferencia = $('sel-filtro').checked;
+  renderSelecionados();
+});
+manualDefinirFila(() => selecionados);
+// Fechar ou recarregar com uma conferencia digitada e nao salva: o navegador pergunta antes. Sem alteracoes, nada aparece.
+window.addEventListener?.('beforeunload', (ev) => {
+  if (!manualTemAlteracoesNaoSalvas()) return;
+  ev.preventDefault();
+  ev.returnValue = '';
+});
 renderSelecionados();
 carregarSelecao();
 carregarUfs();

@@ -48,8 +48,13 @@
       <p id="sel-aviso" class="aviso-guarda" role="status" aria-live="polite" hidden></p>
       <button type="button" id="sel-tentar" class="secundario" hidden>Tentar de novo</button>
       <p id="sel-vazio" class="dica">Nenhum município selecionado. Busque acima e use “Adicionar”.</p>
+      <div id="sel-conferencia" hidden>
+        <p id="sel-conferencia-resumo" class="dica"></p>
+        <label class="opcao" for="sel-filtro"><input type="checkbox" id="sel-filtro"> <span>Mostrar só os que precisam de conferência (não conferidos, sem confirmação ou conferidos há mais de 30 dias)</span></label>
+        <p id="sel-filtro-aviso" class="dica" role="status" aria-live="polite" hidden></p>
+      </div>
       <ul id="selecionados" class="lista" aria-label="Municípios selecionados"></ul>
-      <p class="dica">A seleção fica guardada neste computador e não consulta nada sozinha: use o painel "Consulta em lote" abaixo, só quando quiser. Para um único município, também dá para consultar pelo código.</p>
+      <p class="dica">A seleção fica guardada neste computador e não consulta nada sozinha: use o painel "Consulta em lote" abaixo, só quando quiser. Para um único município, use o botão “Consultar” ao lado dele.</p>
     </section>
 
     <section class="painel" aria-labelledby="t-lote">

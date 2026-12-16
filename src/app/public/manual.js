@@ -162,6 +162,49 @@ function mostrarEstadoDoArmazenamento(estado = null) {
   alvo.classList.toggle('erros-manual', Boolean(manualIndisponivel));
 }
 
+// ---------------------------------------------------------------- fila de conferencia dos selecionados
+// Organiza o trabalho do dia a dia (resumo, filtro e "proximo a conferir"). So le os resumos ja carregados: nao grava nada,
+// nao faz pedido novo e nao muda o estado de nenhum municipio.
+const GRUPOS_QUE_PRECISAM_DE_CONFERENCIA = ['nao_conferido', 'sem_confirmacao', 'antiga'];
+let manualFila = () => [];
+
+function manualDefinirFila(obterSelecionados) {
+  manualFila = obterSelecionados;
+}
+
+/** Grupo do municipio na fila, ou null enquanto nao se sabe (carregando ou indisponivel): o desconhecido nunca vira "nao conferido". */
+function manualGrupoDeConferencia(codigo) {
+  if (manualIndisponivel) return null;
+  const r = cacheManual.get(codigo);
+  if (!r || !ESTADOS_MANUAIS.includes(r.situacao)) return null;
+  if (r.situacao === 'nao_conferido') return 'nao_conferido';
+  if (r.situacao === 'nao_foi_possivel_confirmar') return 'sem_confirmacao';
+  return r.conferenciaAntiga ? 'antiga' : 'recente';
+}
+
+/** O proximo selecionado que precisa de conferencia, na ordem da lista a partir do atual (dando a volta); null se nao ha. */
+function manualProximoAConferir(codigoAtual) {
+  const lista = manualFila();
+  const i = lista.findIndex((m) => m.codigoIbge === codigoAtual);
+  const ordem = i === -1 ? lista : [...lista.slice(i + 1), ...lista.slice(0, i)];
+  return ordem.find((m) => m.codigoIbge !== codigoAtual && GRUPOS_QUE_PRECISAM_DE_CONFERENCIA.includes(manualGrupoDeConferencia(m.codigoIbge))) ?? null;
+}
+
+/** Redesenha so o atalho "proximo a conferir" do editor aberto, sem tocar no formulario (o que esta digitado fica). */
+function manualDesenharProximo() {
+  const area = $('manual-editor').querySelector('#manual-proximo');
+  if (!area || !manualEditor) return;
+  const proximo = manualProximoAConferir(manualEditor.municipio.codigoIbge);
+  if (!proximo) { area.replaceChildren(); return; }
+  const botao = el('button', { type: 'button', class: 'secundario' }, `Próximo a conferir: ${proximo.nome} (${proximo.uf})`);
+  botao.addEventListener('click', () => manualAbrir(proximo)); // manualAbrir pede confirmacao se houver texto nao salvo
+  area.replaceChildren(botao);
+}
+
+function manualTemAlteracoesNaoSalvas() {
+  return Boolean(manualEditor?.sujo);
+}
+
 // ---------------------------------------------------------------- bloco no resultado de uma consulta
 function manualBlocoNoResultado(municipio) {
   const botao = el('button', { type: 'button', class: 'secundario', 'aria-label': `Abrir a conferência manual do Transferegov de ${municipio.nome} (${municipio.uf})` }, 'Abrir conferência');
@@ -561,7 +604,7 @@ function manualDesenharEditor(rascunho = null) {
 
   const formulario = el('form', { id: idc('formulario'), autocomplete: 'off', novalidate: 'novalidate' },
     cabecalho, grupoSituacao, secaoCom, secaoNao, comuns,
-    el('div', { class: 'acoes' }, salvar, abrirRetirada), caixaDeErros, caixaDeConflito, estado, caixaDeRetirada);
+    el('div', { class: 'acoes' }, salvar, abrirRetirada, el('span', { id: idc('proximo') })), caixaDeErros, caixaDeConflito, estado, caixaDeRetirada);
   formulario.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (!situacaoEscolhida()) {
@@ -596,6 +639,7 @@ function manualDesenharEditor(rascunho = null) {
     }));
 
   alvo.replaceChildren(formulario, historico);
+  manualDesenharProximo();
 }
 
 const ROTULOS_DOS_CAMPOS = {

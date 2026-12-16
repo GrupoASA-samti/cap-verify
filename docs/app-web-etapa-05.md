@@ -121,6 +121,28 @@ recusadas (sem prefeitura).
   conveniência; desde então o nome não é mais lembrado no navegador e a chave antiga é removida ao
   abrir o aplicativo. Ver `docs/kit-lgpd-produto.md`, Fase 4, decisão 5.)*
 
+### Trabalho do dia a dia com os selecionados (16/12/2026)
+
+Só a página mudou (`app.js`, `manual.js`, `index.html`, `estilo.css`): nenhuma rota, gravação, fonte ou dado novo.
+
+- **Botão "Consultar"** em cada município selecionado e em cada resultado da busca (não precisa adicionar antes). É a mesma
+  consulta do formulário por código, sem digitar o código IBGE. Uma por vez: com uma em andamento, o segundo clique só avisa. Ao
+  terminar, a página vai até o resultado, **menos quando há uma conferência digitada e não salva**.
+- **Resumo da conferência** acima da lista de selecionados: não conferidos, não foi possível confirmar, conferidos há mais de 30
+  dias e conferidos há até 30 dias (cada município conta uma vez). Só aparece depois que o estado de todos foi lido; enquanto
+  carrega ou com o armazenamento indisponível, não há contagem (o desconhecido nunca conta como "não conferido").
+- **Filtro "Mostrar só os que precisam de conferência"**: esconde os conferidos (com ou sem ocorrência) há até 30 dias. **Só muda
+  o que aparece na lista**: a consulta em lote, as rotas e a seleção salva continuam com todos. Não é guardado: ao recarregar, volta
+  desligado.
+- **"Próximo a conferir: Nome (UF)"** no editor: abre o próximo selecionado que precisa de conferência, na ordem da lista, dando
+  a volta. Com texto não salvo, pergunta antes de trocar. Some quando não há outro.
+- **Aviso ao fechar ou recarregar** (`beforeunload`) só quando há conferência digitada e não salva. O texto da pergunta é do
+  navegador. O campo de retirada da conferência não entra nessa detecção.
+
+Testes: `tests/unitarios/fluxo-de-conferencia-na-tela.test.js`, **15 de 15** em 16/12/2026 (scripts reais da página num DOM de
+mentira); junto com os outros 13 arquivos que cobrem a tela, 156 de 156. **Não conferido:** a tela num navegador, a pergunta do Edge
+ao fechar a janela do pacote e o celular. O pacote instalado (0.2.0) não tem essas mudanças.
+
 ## Exportação para Excel (agora 7 abas)
 
 | Aba | Mudança |

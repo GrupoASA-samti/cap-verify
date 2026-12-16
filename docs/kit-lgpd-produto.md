@@ -87,7 +87,7 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
   - Testes: `tests/unitarios/manual-avisos.test.js` (novo: cada campo livre tem aviso, aviso visível e ligado ao campo, texto sem
     afirmação legal e sem bloqueio), um teste do validador (texto que parece CPF/e-mail/telefone continua aceito e igual) e a nota do
     Excel. Conferido também na tela, com servidor isolado (Google desligado, dados em pasta temporária).
-- **Alerta de CPF, e-mail e telefone (a parte opcional), implementado em 08/12/2026. Testes escritos e NÃO executados.**
+- **Alerta de CPF, e-mail e telefone (a parte opcional), implementado em 08/12/2026. Testes executados em 16/12/2026 (passaram).**
   - Nos mesmos 9 campos de texto livre, um alerta aparece junto ao campo ("Atenção: este texto parece conter … Confira antes de
     salvar.") e some quando o trecho é apagado. Também aparece ao abrir um registro que já tenha texto assim (só mostra).
   - **Só avisa:** não bloqueia o salvamento, não apaga nem corrige o texto e não repete o que encontrou. A detecção é feita só na
@@ -100,8 +100,8 @@ decisão do usuário. Cada fase termina com testes unitários, documentação, b
     em reais, códigos IBGE e números de processo estão entre os exemplos dos testes, o que não garante todos os casos.
   - Testes: `tests/unitarios/manual-alerta-dados.test.js` (novo). Em `manual-avisos.test.js`, o teste que exigia **nenhuma**
     detecção no `manual.js` foi trocado: agora exige que a detecção não participe do formulário nem do envio.
-  - **Pendente:** executar os testes (`npm.cmd test`) e conferir o alerta na tela. Só a sintaxe foi conferida (`node --check`).
-    O pacote instalado (0.2.0) **não** tem o alerta.
+  - `manual-alerta-dados.test.js` e `manual-avisos.test.js` passaram em 16/12/2026 (DOM de mentira; não houve suíte inteira).
+  - **Pendente:** conferir o alerta na tela, no navegador. O pacote instalado (0.2.0) **não** tem o alerta.
 
 ### Fase 2 — Login e perfis (G)
 - **O quê:** contas locais (senha com hash `scrypt` do `node:crypto`, sem dependência nova), sessão com cookie seguro, perfis

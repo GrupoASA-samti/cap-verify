@@ -41,7 +41,7 @@ badges de estado, valores, referência, campos e botões de entrada, avisos de a
 e de exportações antigas (quando há arquivos com mais de 90 dias), conflitos de versão, erros, os avisos e os links dos termos do Google e a
 **atribuição "Google Maps"** (exigida pelos termos).
 
-**Avisos da seleção salva (15/12/2026; teste escrito e NÃO executado, tela não conferida):** o servidor continua mandando a mensagem completa
+**Avisos da seleção salva (15/12/2026; teste executado em 16/12/2026 e aprovado, tela não conferida):** o servidor continua mandando a mensagem completa
 (com `preferencias\selecao-municipios…json`). A página guarda os dois textos e deixa o completo só na detalhada (`so-detalhado`); o da
 simplificada (`so-simplificado`) é o mesmo sem o nome nem o caminho, trocando "Ele foi guardado como <caminho>" por "Ele foi guardado à
 parte, para análise,". O código de erro (por exemplo EACCES) fica nos dois. Aviso sem nome de arquivo continua um texto só. Só
