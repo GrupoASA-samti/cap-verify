@@ -16,6 +16,7 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LICENCAS_SUPLEMENTARES, conferirPacote, dependenciasDeProducao, listarArquivos, sha256 } from './conferir-pacote.js';
+import { instalarEAbrirCmd } from './instalar-e-abrir.js';
 
 export const RAIZ_DO_PROJETO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -30,6 +31,7 @@ export const NODE_EMBUTIDO = Object.freeze({
 const CODIGO_DE_PRODUCAO = [
   'desktop/ciclo.js', 'desktop/portatil/lancar.js', 'desktop/portatil/iniciar.js', 'desktop/portatil/corda-de-vida.js',
   'desktop/portatil/instalacao.js', 'desktop/portatil/instalar.js', 'desktop/portatil/buscar-dados-pessoais.js',
+  'desktop/portatil/atalho.js', 'desktop/portatil/area-de-trabalho.js', 'desktop/portatil/criar-atalho.js',
 ];
 const EXTENSOES_DO_SRC = new Set(['.js', '.html', '.css']);
 
@@ -104,31 +106,31 @@ const BUSCAR_DADOS_PESSOAIS_CMD = crlf([
 const leiaMe = (versaoDoApp) => crlf([
   `Consulta de Prefeituras ${versaoDoApp} - para Windows (64 bits), uso interno`,
   '',
-  'COMO INSTALAR (só para o seu usuário, sem administrador)',
+  'COMO INSTALAR OU ATUALIZAR, E JÁ ABRIR (só para o seu usuário, sem administrador)',
   '  1. Feche o aplicativo, se estiver aberto.',
-  '  2. Dê dois cliques em instalar.cmd, nesta pasta, e leia o resultado.',
+  '  2. Dê dois cliques em instalar-e-abrir.cmd, nesta pasta.',
+  '  Ele confere o pacote, instala por cima da versão atual (a anterior fica guardada), cria o atalho "Consulta de Prefeituras"',
+  '  na Área de trabalho e no Menu Iniciar do seu usuário e abre o aplicativo.',
+  '  Se algo falhar, ele para, explica e não abre o aplicativo. Isso inclui o atalho não poder ser criado: nesse caso a',
+  '  instalação é desfeita. A Área de trabalho usada é a configurada no Windows (inclusive se estiver no OneDrive).',
+  '  Se esta versão já estiver instalada, não reinstala: confere o atalho e abre.',
   '  O programa é copiado para %LOCALAPPDATA%\\Programs\\ConsultaPrefeituras\\atual',
+  '  Para instalar sem abrir: dê dois cliques em instalar.cmd e leia o resultado.',
   '',
   'COMO ABRIR',
-  '  Dê dois cliques em iniciar.cmd da pasta instalada, ou no atalho. (Sem instalar, o iniciar.cmd desta pasta também abre.)',
+  '  Dê dois cliques no atalho "Consulta de Prefeituras". O atalho só abre o aplicativo: não reinstala nada.',
   '  Abre uma janela do Microsoft Edge (o Edge precisa estar instalado).',
   '  Feche a janela para encerrar. Uma janela preta de comando fica aberta enquanto o aplicativo roda.',
   '  Para só conferir, sem abrir nada: iniciar.cmd --verificar',
   '',
-  'COMO CRIAR O ATALHO (à mão)',
-  '  1. Tecla Windows + R, cole %LOCALAPPDATA%\\Programs\\ConsultaPrefeituras\\atual e confirme.',
-  '  2. Clique em iniciar.cmd com o botão direito (no Windows 11, escolha "Mostrar mais opções").',
-  '  3. Escolha "Enviar para" e "Área de trabalho (criar atalho)".',
-  '  O atalho continua valendo depois de atualizar.',
-  '',
   'COMO ATUALIZAR (manual; não há atualização automática)',
-  '  Feche o aplicativo e dê dois cliques no instalar.cmd do pacote novo.',
+  '  Feche o aplicativo e dê dois cliques no instalar-e-abrir.cmd do pacote novo (ou no instalar.cmd, para não abrir).',
   '  A versão anterior é guardada na pasta do programa como anterior-<versão>-<data>. Apague-a depois de conferir a nova.',
   '',
   'COMO DESINSTALAR',
   '  1. Feche o aplicativo.',
   '  2. Apague SOMENTE a pasta do programa: %LOCALAPPDATA%\\Programs\\ConsultaPrefeituras',
-  '  3. Apague o atalho.',
+  '  3. Apague os atalhos "Consulta de Prefeituras" (Área de trabalho e Menu Iniciar).',
   '  OS SEUS DADOS E EXPORTAÇÕES PERMANECEM NO COMPUTADOR, em %LOCALAPPDATA%\\ConsultaPrefeituras.',
   '  Atenção: o nome é parecido, mas a pasta dos dados NÃO tem "Programs" no caminho. Não a apague ao desinstalar.',
   '',
@@ -145,6 +147,7 @@ const leiaMe = (versaoDoApp) => crlf([
   '',
   'SE O WINDOWS OU O ANTIVÍRUS BLOQUEAR',
   '  Pare e avise quem administra o computador. Não desative a proteção nem tente contornar o bloqueio.',
+  '  Isso vale também para o atalho: não o crie à mão e não abra o aplicativo por outro caminho até a TI responder.',
   '',
   'ONDE FICAM OS SEUS DADOS',
   '  Fora desta pasta, em %LOCALAPPDATA%\\ConsultaPrefeituras (dados, exportações, cache, preferências e o arquivo .env).',
@@ -155,8 +158,8 @@ const leiaMe = (versaoDoApp) => crlf([
   '  Desligadas por padrão. Este pacote não traz nenhuma chave.',
   '',
   'LIMITES DESTA VERSÃO',
-  '  - instalar.cmd só copia o programa: não há instalador .exe ou .msi, atalho automático, atualização automática nem',
-  '    assinatura digital.',
+  '  - Os .cmd de instalação só copiam o programa, criam o atalho e abrem: não há instalador .exe ou .msi, atualização',
+  '    automática nem assinatura digital.',
   '  - O manifesto confere se a cópia está completa; não protege contra adulteração do pacote.',
   '  - Uma mudança na seleção feita no instante de fechar a janela pode não chegar a ser salva.',
   '  - O processo do Microsoft Edge pode fazer conexões próprias, cujo destino e conteúdo não foram identificados.',
@@ -254,6 +257,7 @@ export async function gerarPacote({
 
     await colocar('iniciar.cmd', INICIAR_CMD);
     await colocar('instalar.cmd', INSTALAR_CMD);
+    await colocar('instalar-e-abrir.cmd', instalarEAbrirCmd());
     await colocar('buscar-dados-pessoais.cmd', BUSCAR_DADOS_PESSOAIS_CMD);
     await colocar('LEIA-ME.txt', `\uFEFF${leiaMe(manifestoDoProjeto.version)}`);
 

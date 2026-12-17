@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASE_TEMPORARIA_PADRAO, CODIGOS, nomeDaTravaPadrao } from '../../desktop/ciclo.js';
 import { conferirPacote, dependenciasDeProducao, listarArquivos } from '../../desktop/portatil/conferir-pacote.js';
 import { NODE_EMBUTIDO, conferirChecksum, gerarPacote, licencaSuplementar } from '../../desktop/portatil/gerar-pacote.js';
+import { instalarEAbrirCmd } from '../../desktop/portatil/instalar-e-abrir.js';
 import { executarPortatil, iniciarServidorDoPacote, pastaDeDadosDoUsuario } from '../../desktop/portatil/lancar.js';
 
 const SO_WINDOWS = { skip: process.platform !== 'win32' && 'pacote só para Windows' };
@@ -87,8 +88,8 @@ test('o pacote leva só o necessário para produção, passa na verificação e 
   assert.deepEqual((await conferirPacote(r.destino, { dependencias })).problemas, []);
   assert.deepEqual((await readdir(path.join(r.destino, 'app', 'node_modules'))).sort(), [...dependencias].sort());
   assert.deepEqual(arquivos.filter((a) => a.startsWith('app/desktop/')), [
-    'app/desktop/ciclo.js', 'app/desktop/portatil/buscar-dados-pessoais.js', 'app/desktop/portatil/corda-de-vida.js', 'app/desktop/portatil/iniciar.js',
-    'app/desktop/portatil/instalacao.js', 'app/desktop/portatil/instalar.js', 'app/desktop/portatil/lancar.js',
+    'app/desktop/ciclo.js', 'app/desktop/portatil/area-de-trabalho.js', 'app/desktop/portatil/atalho.js', 'app/desktop/portatil/buscar-dados-pessoais.js', 'app/desktop/portatil/corda-de-vida.js',
+    'app/desktop/portatil/criar-atalho.js', 'app/desktop/portatil/iniciar.js', 'app/desktop/portatil/instalacao.js', 'app/desktop/portatil/instalar.js', 'app/desktop/portatil/lancar.js',
   ]);
   assert.ok(!arquivos.some((a) => /(^|\/)(tests|docs|exemplos|simulacao)\/|\.env|\.xlsx$|CLAUDE\.md|servidor-teste/.test(a.replace(/^app\/node_modules\/.*/, ''))));
   assert.deepEqual(r.semArquivoDeLicenca, ['worker-f']);
@@ -164,6 +165,28 @@ test('o pacote leva o comando da busca de dados pessoais, que usa o Node do paco
   const dependencias = (await dependenciasDeProducao(RAIZ)).map((d) => d.nome);
   await rm(path.join(r.destino, 'buscar-dados-pessoais.cmd'));
   assert.match((await conferirPacote(r.destino, { dependencias })).problemas.join('\n'), /arquivo obrigatório ausente: buscar-dados-pessoais\.cmd/);
+});
+
+test('o pacote leva o instalar-e-abrir.cmd, listado no manifesto, e o LEIA-ME manda começar por ele', SO_WINDOWS, async () => {
+  const base = await baseDeTeste();
+  const f = await downloadsFalsos(base);
+  const r = await gerarPacote({ saida: path.join(base, 'saida'), downloads: f.downloads, node: f.node, extrair: f.extrair });
+  assert.equal(await readFile(path.join(r.destino, 'instalar-e-abrir.cmd'), 'utf8'), instalarEAbrirCmd());
+  const manifesto = JSON.parse(await readFile(path.join(r.destino, 'manifesto.json'), 'utf8'));
+  for (const caminho of ['instalar-e-abrir.cmd', 'app/desktop/portatil/atalho.js', 'app/desktop/portatil/area-de-trabalho.js', 'app/desktop/portatil/criar-atalho.js']) {
+    assert.ok(manifesto.arquivos.some((a) => a.caminho === caminho), caminho);
+  }
+  const leiaMe = await readFile(path.join(r.destino, 'LEIA-ME.txt'), 'utf8');
+  assert.match(leiaMe, /2\. Dê dois cliques em instalar-e-abrir\.cmd, nesta pasta\./);
+  assert.match(leiaMe, /Se algo falhar, ele para, explica e não abre o aplicativo/);
+  assert.match(leiaMe, /cria o atalho "Consulta de Prefeituras"/);
+  assert.match(leiaMe, /O atalho só abre o aplicativo: não reinstala nada/);
+  assert.match(leiaMe, /Isso inclui o atalho não poder ser criado/);
+  assert.match(leiaMe, /não o crie à mão e não abra o aplicativo por outro caminho/);
+  assert.doesNotMatch(leiaMe, /criar à mão|COMO CRIAR O ATALHO|Sem o atalho, use/);
+  assert.match(leiaMe, /Para instalar sem abrir: dê dois cliques em instalar\.cmd/);
+  const dependencias = (await dependenciasDeProducao(RAIZ)).map((d) => d.nome);
+  assert.deepEqual((await conferirPacote(r.destino, { dependencias })).problemas, []);
 });
 
 // ------------------------------------------------------------------------------------------ licenca do worker-f

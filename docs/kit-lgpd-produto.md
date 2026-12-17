@@ -798,6 +798,45 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
         encerramento do servidor e pacote inalterado.
       - **Não feito:** instalar, atualizar por cima da 0.2.0, janela real do Edge (inclusive o cookie de sessão nele), conferir as telas,
         executar o `buscar-dados-pessoais.cmd` do pacote, outro computador, antivírus e consultas às fontes reais.
+    - **Instalar e abrir num clique (17/12/2026, a pedido do usuário):**
+      - `instalar-e-abrir.cmd`, gerado a partir de `desktop/portatil/instalar-e-abrir.js`. Sequência: arquivos do pacote → `iniciar.js
+        --verificar` → Edge presente → se o manifesto instalado for idêntico, só abre → senão `instalar.js` → só com código 0 chama o
+        `iniciar.cmd` instalado. O `.cmd` não copia, move nem apaga nada; PowerShell, administrador e rede não são usados.
+      - Vai na raiz dos **próximos** pacotes (com o `LEIA-ME` ajustado). O candidato 0.3.0 **não foi regerado**: para ele há
+        `dist-portatil/instalar-e-abrir-0.3.0.cmd`, o mesmo script apontando para a pasta ao lado (fora do Git e dos backups).
+      - **Testes:** `instalador.test.js` e `pacote-portatil.test.js`, 33 (32 na primeira execução; um teste apagava um `node.exe` recém
+        executado, foi corrigido e passou sozinho). O `.cmd` rodou no `cmd.exe` com o instalador de verdade, `LOCALAPPDATA` falso, trava de
+        teste e abertura falsa. **Não validado:** o duplo clique no computador real, a abertura do aplicativo por ele e o antivírus.
+    - **Versão interna 0.3.1 para várias máquinas (17/12/2026, a pedido do usuário):**
+      - Antes disso, o 0.3.0 foi instalado neste computador pelo usuário, que relatou que os testes do roteiro passaram, inclusive a
+        recusa da sessão numa aba normal do Edge (relato dele; o assistente não viu as telas).
+      - Modelo inalterado: instalação por usuário do Windows, dados locais de cada pessoa, sem serviço compartilhado.
+      - **Atalho:** `desktop/portatil/atalho.js` escreve o `.lnk` ([MS-SHLLINK], com `LinkTargetIDList`: só com `LinkInfo` o Windows não abriu)
+        na Área de trabalho e no Menu Iniciar, apontando para `Programs\ConsultaPrefeituras\atual\iniciar.cmd`. Modo exclusivo: não altera
+        arquivo existente nem cria pasta. Recusa do Windows ou do antivírus é informada, sem outra tentativa por outro meio.
+      - **Falha fechada (17/12/2026, exigência do usuário):** o `iniciar.cmd` só é chamado se a instalação terminou bem **e** os dois atalhos
+        existem e são os nossos (e, numa instalação, a falha desfaz a instalação). Pasta ausente, arquivo alheio com o mesmo nome, gravação recusada, atalho que some logo depois de gravado,
+        `criar-atalho.js` ausente ou que não roda: "PAROU", sem abrir. Na recusa do segundo local, o primeiro é desfeito. O `LEIA-ME` não ensina
+        mais a criar o atalho à mão. É comportamento do `.cmd`: `iniciar.cmd` e `instalar.cmd` continuam no pacote e não fazem essa conferência.
+      - **Área de trabalho redirecionada (17/12/2026, a pedido do usuário):** o destino do atalho é o valor `Desktop` de
+        `HKCU\...\Explorer\User Shell Folders`, lido com `reg.exe export` (só leitura, sem administrador; sai em UTF-16). Valor ilegível,
+        variável desconhecida, caminho não absoluto, pasta inexistente ou `reg.exe` bloqueado: "PAROU", sem segundo meio. Os atalhos passaram a
+        ser o último passo da instalação (`instalar.js --com-atalho`): se falham, a versão nova é retirada e a anterior volta. O `instalar.cmd`
+        continua instalando sem atalho. A consulta real foi executada uma vez, só leitura, com o código do pacote nesta máquina (Área de
+        trabalho padrão); **OneDrive real não foi testado**.
+      - **Entrega:** `dist-portatil/entrega-0.3.1/` (fora do Git e dos backups). SHA-256 do zip:
+        `81b1e4487dde3e7cb40adcaf3ec3d25ea6e98373c3ef5c386749a6698d1a26d2`. O zip anterior (`7793e01a…`, sem o suporte ao OneDrive) está em
+        `entrega-0.3.1-SUBSTITUIDA-NAO-ENTREGAR/`. O primeiro zip 0.3.1 (`442b4f78…`) abria o aplicativo após falha no atalho,
+        foi reprovado e está em `entrega-0.3.1-REPROVADA-NAO-ENTREGAR/` (e o pacote dele em `…-REPROVADO-abria-apos-falha/`): **não entregar**. O manifesto interno não é assinado: a conferência de integridade
+        na entrega é o hash do zip, informado por canal separado. O passo a passo da TI está em `PARA-A-TI.txt`.
+      - **Testes (17/12/2026), com o código atual:** `instalador.test.js` + `pacote-portatil.test.js` 60 de 60; `testar-pacote.js`
+        37 de 37; 33 de 33 verificações sobre o zip extraído, em perfis fictícios e pastas temporárias, com `iniciar.cmd` falso, trava de teste e
+        consulta ao registro simulada (instalação nova, atualização por cima do pacote 0.3.0 real, recusa com a trava ocupada, dados fictícios
+        idênticos, atalhos abertos pelo Windows sem reinstalar, Área de trabalho redirecionada com acento, e Área de trabalho indisponível em
+        instalação nova e em atualização). Bloqueios foram
+        simulados. A suíte inteira (753 de 753) rodou antes da correção, não depois. O pacote 0.3.0 não foi alterado.
+      - **Não feito / não validado:** instalar o 0.3.1 num computador real, outro computador, antivírus e políticas da empresa, Área de trabalho
+        redirecionada (OneDrive), perfis móveis, dois usuários na mesma máquina, publicar em compartilhamento e escolher ferramenta de distribuição.
     - **Versão na tela (08/12/2026):** o código passou a mostrar a versão no rodapé (`docs/app-web-visualizacao.md`);
       `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida. O pacote instalado 0.2.0 não tem isso; o candidato 0.3.0 tem.
     - **Testes executados (07/12/2026), sem fontes reais:**

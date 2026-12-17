@@ -205,6 +205,27 @@ falso, fontes simuladas, Google desligado, pastas temporárias). **Não feito:**
 do Edge, conferir as telas, executar o `buscar-dados-pessoais.cmd` do pacote e consultar fontes reais. **O aplicativo instalado continua
 0.2.0** e não tem o alerta, a versão no rodapé, a lista, o fluxo do dia a dia, a revisão do fluxo completo nem o token de sessão.
 Detalhes: `docs/kit-lgpd-produto.md` (Fase 8).
+**Instalar e abrir num clique (17/12/2026, a pedido do usuário): IMPLEMENTADO; NÃO executado contra o computador real.** `instalar-e-abrir.cmd`
+(texto em `desktop/portatil/instalar-e-abrir.js`): confere o pacote e o Edge, chama o instalador de sempre e só abre o aplicativo se ele
+terminar bem; se o manifesto instalado for idêntico, só abre, sem reinstalar. Entra nos **próximos** pacotes; para o candidato 0.3.0, que **não
+foi regerado**, há `dist-portatil/instalar-e-abrir-0.3.0.cmd`, ao lado da pasta dele. Testes: `instalador.test.js` e `pacote-portatil.test.js`
+(33; o `.cmd` roda no `cmd.exe` com `LOCALAPPDATA` falso e abertura falsa). Suíte inteira e `testar-pacote.js` não rodados depois disso.
+**Versão interna 0.3.1 para várias máquinas (17/12/2026, a pedido do usuário): GERADA E TESTADA EM PASTAS TEMPORÁRIAS; NÃO instalada em
+computador real e NÃO distribuída.** (O **0.3.0 foi instalado e validado pelo usuário** neste computador em 17/12/2026, por relato dele, inclusive
+a recusa numa aba normal do Edge; os trechos acima que dizem "não instalado" são o registro de antes disso.) O `instalar-e-abrir.cmd` do pacote
+passou a criar o atalho "Consulta de Prefeituras" (Área de trabalho e Menu Iniciar do usuário): o `.lnk` é escrito byte a byte pelo Node do
+pacote (`desktop/portatil/atalho.js`), sem PowerShell, Windows Script Host, administrador ou dependência; só cria arquivo novo e nunca altera um
+existente. **Falha fechada (exigência do usuário, 17/12/2026): se a instalação ou a criação de QUALQUER um dos dois atalhos falhar ou for
+bloqueada, o `.cmd` mostra "PAROU" e NÃO abre o aplicativo**, sem tentar o outro local nem outro meio (a primeira versão do 0.3.1 abria assim
+mesmo e foi reprovada). Não reintroduzir abertura após falha nem instruções para criar o atalho à mão ou abrir por outro caminho. **O atalho é o
+último passo da instalação: se falhar, ela é desfeita** (nada instalado, ou a versão anterior de volta). **A Área de trabalho não é presumida:** é o
+valor configurado no Windows (OneDrive, redirecionamento), lido só com `reg.exe export` em `desktop/portatil/area-de-trabalho.js`; se não puder
+ser lido, o instalador para, **sem cair em `%USERPROFILE%\Desktop`**. Nos testes a consulta é sempre simulada (a real acharia a Área de trabalho de verdade). Entrega em `dist-portatil/entrega-0.3.1/`
+(`.zip`, `.sha256`, `COMO-INSTALAR.txt`, `PARA-A-TI.txt`; fora do Git e dos backups). Com esse código: `instalador.test.js` + `pacote-portatil.test.js` **60 de 60**,
+`testar-pacote.js` **37 de 37** e, sobre o `.zip`, **33 de 33** verificações em perfis fictícios (instalação nova, atualização por cima do 0.3.0,
+atalho aberto pelo Windows e casos em que não pode abrir, com abertura falsa). A suíte inteira (753 de 753) rodou antes da correção de falha
+fechada, **não depois**. **Não testados:** outro computador, bloqueio real de antivírus, OneDrive e perfis móveis. **Nenhuma ferramenta de
+distribuição (Intune ou outra) foi escolhida ou configurada.** Detalhes: `docs/kit-lgpd-produto.md` (Fase 8).
 **Busca de dados pessoais de uma pessoa (Kit LGPD, Fase 5, versão inicial somente de leitura, autorizada em 15/12/2026): IMPLEMENTADA; os 4
 arquivos de teste desta etapa foram executados em 16/12/2026 e passaram (ver abaixo), assim como a suíte inteira no candidato 0.3.0; nada conferido em tela, e o `.cmd` não foi executado num pacote real.** Ferramenta **local de linha de comando**, sem rota HTTP nem tela:
 `npm.cmd run dados-pessoais:buscar` no projeto e, no pacote e na pasta instalada, **`buscar-dados-pessoais.cmd`** (Node do próprio pacote, sem

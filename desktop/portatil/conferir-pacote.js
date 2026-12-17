@@ -35,13 +35,14 @@ const CHAVE_ATRIBUIDA = /GOOGLE_MAPS_ROUTES_API_KEY[ \t]*=[ \t]*["']?[A-Za-z0-9_
 const escapar = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function permitido(caminho, dependencias) {
-  return /^(iniciar\.cmd|instalar\.cmd|buscar-dados-pessoais\.cmd|LEIA-ME\.txt|manifesto\.json)$/.test(caminho)
+  // instalar-e-abrir.cmd e permitido, mas nao obrigatorio: o instalador nao depende dele e os pacotes ate a 0.3.0 nao o trazem.
+  return /^(iniciar\.cmd|instalar\.cmd|instalar-e-abrir\.cmd|buscar-dados-pessoais\.cmd|LEIA-ME\.txt|manifesto\.json)$/.test(caminho)
     || caminho === 'runtime/node.exe'
     || /^licencas\/(LICENSE-node|DEPENDENCIAS)\.txt$/.test(caminho)
     || LICENCAS_SUPLEMENTARES.some((l) => dependencias.includes(l.nome) && (caminho === `licencas/${l.texto}` || caminho === `licencas/${l.nota}`))
     || caminho === 'app/package.json'
     || /^app\/src\/.+\.(js|html|css)$/.test(caminho)
-    || /^app\/desktop\/(ciclo|portatil\/(lancar|iniciar|corda-de-vida|instalacao|instalar|buscar-dados-pessoais))\.js$/.test(caminho)
+    || /^app\/desktop\/(ciclo|portatil\/(lancar|iniciar|corda-de-vida|instalacao|instalar|buscar-dados-pessoais|atalho|area-de-trabalho|criar-atalho))\.js$/.test(caminho)
     || dependencias.some((nome) => new RegExp(`^app/node_modules/${escapar(nome)}/`).test(caminho));
 }
 

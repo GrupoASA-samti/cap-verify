@@ -8,14 +8,15 @@
  * Sequencia: conferir o manifesto do pacote -> pegar a trava do aplicativo (recusa se estiver aberto) -> copiar para uma pasta
  * temporaria ao lado do destino -> conferir a copia pelo manifesto -> renomear a versao atual para anterior-... -> colocar a nova
  * no lugar -> conferir de novo. Se algo falhar depois de a versao atual sair do lugar, ela volta. A versao anterior nunca e
- * apagada; a unica pasta que este modulo apaga e a temporaria que ele mesmo criou.
+ * apagada; este modulo so apaga a temporaria que ele mesmo criou e, numa falha, a pasta do programa se ele a criou e ela ficou vazia.
+ * Quem chama pode passar `aoColocar`: um ultimo passo (os atalhos), feito com a nova ja no lugar; se ele falhar, a instalacao e desfeita.
  *
  * O manifesto detecta copia incompleta ou corrompida. Ele NAO e assinado: nao protege contra adulteracao do pacote.
  */
 
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { adquirirTrava, nomeDaTravaDoServidor, travaDoServidorLivre } from '../ciclo.js';
 import { raizDosDadosDoApp } from '../../src/app/caminhos.js';
@@ -27,7 +28,7 @@ const MANIFESTO = 'manifesto.json';
 const ESSENCIAIS = ['iniciar.cmd', 'runtime/node.exe', 'app/desktop/portatil/iniciar.js', 'app/src/app/server.js'];
 
 export const CODIGOS_DA_INSTALACAO = Object.freeze({
-  ok: 0, configuracao: 1, pacoteInvalido: 2, aplicativoAberto: 3, falha: 4, restauracaoFalhou: 5,
+  ok: 0, configuracao: 1, pacoteInvalido: 2, aplicativoAberto: 3, falha: 4, restauracaoFalhou: 5, semAtalho: 6,
 });
 
 class Recusa extends Error {
@@ -151,7 +152,7 @@ const versaoInstalada = (pasta) => lerManifesto(pasta).then((m) => m.versao, () 
  */
 export async function instalar({
   origem, env = process.env, log = () => {}, nomeTrava = nomeDaTravaDoAplicativo(), nomeTravaDoServidor = nomeDaTravaDoServidor(nomeTrava),
-  copiar = copyFile, renomear = rename, agora = () => new Date(),
+  copiar = copyFile, renomear = rename, agora = () => new Date(), aoColocar = null,
 }) {
   const r = { codigo: CODIGOS_DA_INSTALACAO.ok, destino: null, anterior: null };
   const parar = (codigo, ...mensagens) => {
@@ -160,6 +161,7 @@ export async function instalar({
   };
   let trava = null;
   let temporaria = null;
+  let pastasCriadas = [];
   try {
     const programa = pastaDoPrograma(env, origem);
     const atual = path.join(programa, NOME_DA_VERSAO_ATUAL);
@@ -180,7 +182,8 @@ export async function instalar({
     }
 
     log(`Instalando a versão ${manifesto.versao} em ${atual}`);
-    await mkdir(programa, { recursive: true });
+    const semPrograms = !await item(path.dirname(programa));
+    if (await mkdir(programa, { recursive: true })) pastasCriadas = semPrograms ? [programa, path.dirname(programa)] : [programa];
     temporaria = await mkdtemp(path.join(programa, 'instalando-'));
     await copiarPacote(origem, temporaria, manifesto, copiar);
     const problemas = await conferirCopia(temporaria, manifesto);
@@ -200,11 +203,16 @@ export async function instalar({
     }
 
     let colocada = false;
+    let codigoDaFalha = CODIGOS_DA_INSTALACAO.falha;
     try {
       await renomear(temporaria, atual);
       colocada = true;
       const depois = await conferirCopia(atual, manifesto);
       if (depois.length > 0) throw new Error(`depois de colocada no lugar, a instalação não confere: ${resumir(depois)}`);
+      if (aoColocar && !await aoColocar()) {
+        codigoDaFalha = CODIGOS_DA_INSTALACAO.semAtalho;
+        throw new Error('o atalho não pôde ser criado e conferido');
+      }
       temporaria = null;
     } catch (erro) {
       log(`A instalação falhou (${erro.code ?? erro.message}).`);
@@ -220,13 +228,12 @@ export async function instalar({
       }
       const restaurada = r.anterior ? 'A versão anterior foi restaurada.' : 'Nada ficou instalado.';
       r.anterior = null;
-      return parar(CODIGOS_DA_INSTALACAO.falha, restaurada);
+      return parar(codigoDaFalha, restaurada);
     }
 
     r.destino = atual;
     log(`Instalado: versão ${manifesto.versao}.`);
     if (r.anterior) log(`A versão anterior foi guardada em ${r.anterior} (pode ser apagada depois de conferir a nova).`);
-    log('Abra pelo iniciar.cmd da pasta instalada. Como criar o atalho: ver LEIA-ME.txt.');
     log('Os seus dados e exportações não foram lidos nem alterados.');
     return r;
   } catch (erro) {
@@ -237,6 +244,8 @@ export async function instalar({
     if (temporaria) {
       await rm(temporaria, { recursive: true, force: true }).catch(() => log(`Ficou uma pasta temporária que pode ser apagada: ${temporaria}`));
     }
+    // rmdir so remove pasta vazia: numa instalacao que deu certo, ou que deixou algo para recuperar, nao faz nada.
+    if (!r.destino) for (const pasta of pastasCriadas) await rmdir(pasta).catch(() => {});
     if (trava) await trava.liberar();
   }
 }
