@@ -26,9 +26,9 @@ e, futuramente, exportá-los para Excel.
 
 Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-projeto.md).
 
-- **Etapa 6** — Transferegov: **sem conector.** Investiguei as 5 APIs abertas
-  do Transferegov e nenhuma publica irregularidades/inadimplências por
-  município; o campo fica pendente. Veja
+- **Etapa 6** — Transferegov: nenhuma API aberta publica irregularidades/inadimplências
+  por município. Desde 18/12/2026 há uma **consulta sob demanda** da tela de acesso livre
+  "Registro de Irregularidade" (um município por vez, só na tela). Veja
   [`docs/etapa-06-transferegov.md`](docs/etapa-06-transferegov.md).
 
 - **Aplicação web, etapa 1** — esqueleto **local** (só em 127.0.0.1): uma página
@@ -77,7 +77,7 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   nem exportado** (termos do Google): some ao recarregar e a aba "Rotas" do Excel não tem valor do Google.
   Veja [`docs/app-web-etapa-06.md`](docs/app-web-etapa-06.md) (inclui o checklist para ligar).
 
-Ainda não implementados: conector automático do Transferegov (não há fonte aberta), banco de dados e
+Ainda não implementados: Transferegov no lote e no Excel, banco de dados e
 agendador. A distância até a capital existe só na tela (e desligada até a sua confirmação).
 
 **Indicadores financeiros do IBGE (dois, distintos):**

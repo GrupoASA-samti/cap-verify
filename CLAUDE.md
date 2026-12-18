@@ -126,7 +126,7 @@ Portanto: **registrar sempre a `dataDaPesquisa` contida no CSV e a data de
 atualização do recurso, e não prometer uma frequência sem qualificação.** Os
 dados abertos não substituem o extrato diário do CAUC.
 
-### Transferegov — sem conector
+### Transferegov — registro manual e consulta sob demanda
 Investigação das APIs abertas em `docs/etapa-06-transferegov.md`. Das 5 APIs
 (discricionárias e legais, parcerias, especiais, fundo a fundo, TED), nenhuma
 publica o histórico/ocorrências de irregularidade por município. Os campos de
@@ -134,6 +134,19 @@ ocorrências (quantidade, situação, datas) são **conferência manual**: desde
 etapa 5 da aplicação web uma pessoa registra o que conferiu (ver abaixo). **O
 aplicativo não consulta o Transferegov. O CAUC não preenche lacunas do
 Transferegov.**
+
+**Consulta do "Registro de Irregularidade" (18/12/2026, autorizada pelo usuário): IMPLEMENTADA** em
+`src/connectors/transferegov-irregularidades/` (tela de acesso livre, não é API). Só no clique, num bloco separado do resultado de um
+município; **não** vai para o lote, o Excel, o cache nem o disco, e **o registro manual não mudou**. Destinos exatos (`origem-oficial.js`):
+`discricionarias.transferegov.sistema.gov.br` e `idp.transferegov.sistema.gov.br`, só https, redirecionamentos e formulários validados um a
+um. **O servidor envia o `Referer` completo da página oficial anterior, porque o site exige** (o navegador envia o mesmo). Sem cookie do navegador da pessoa,
+conta ou senha pessoal. **Exceção aceita pelo usuário em 18/12/2026, só para esta consulta pública:** cookies de sessão criados pelo
+próprio site, só em memória, descartados ao fim de cada consulta e nunca reaproveitados, e o acesso genérico de convidado que já vem no
+link público. **Cookies e `Referer` nunca vão para log, arquivo ou cache.** Os dois hosts também foram aceitos; não acrescentar destino,
+cookie ou credencial sem novo pedido. **A tela às vezes ignora o filtro de município:** conferir
+todas as linhas e repetir; nunca mostrar outra cidade. Limite de 30 s; só a 1ª página (15 registros), com `parcial` acima disso. "Data do
+Registro" não é início da dívida; "Nenhum registro encontrado" nunca vira "regular". Conferido só em Sousa-PB (10 registros, 22,5 s e
+20,1 s). Detalhes: `docs/etapa-06-transferegov.md`. **Entra só em pacote novo, com número de versão novo (o 0.3.1 não tem).**
 
 ### Aplicação web — v1 **local** (decisão do usuário em 06/11/2026)
 Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
@@ -498,7 +511,7 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   não faça isso.
 
 ### Não implementado
-Conector automático do Transferegov (não há fonte aberta), exportar rotas para o Excel
+Registro de irregularidade do Transferegov no lote e no Excel (a consulta é de um município por vez, na tela), exportar rotas para o Excel
 (**proibido pelos termos do Google**), OSRM/OpenRouteService (descartados nesta etapa), banco de
 dados, agendador, edição em massa/importação de conferências manuais e login (o responsável é
 autodeclarado). **Não verificados:** resposta real do Google, SKU efetivamente cobrado, nome

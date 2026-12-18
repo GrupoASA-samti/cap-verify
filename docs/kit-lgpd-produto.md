@@ -377,6 +377,8 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     | `apidatalake.tesouro.gov.br` | Tesouro: API do Siconfi (RGF) |
     | `www.tesourotransparente.gov.br` | Tesouro Transparente (CKAN): metadados e arquivos de CAPAG e CAUC |
     | `routes.googleapis.com` | Google Routes, só sob demanda e só com o recurso ligado |
+    | `discricionarias.transferegov.sistema.gov.br` | Transferegov: Registro de Irregularidade (acesso livre), só no clique (desde 18/12/2026) |
+    | `idp.transferegov.sistema.gov.br` | Transferegov: provedor de identidade do mesmo acesso livre |
 
   - **Código do aplicativo × processo do navegador.** Tudo nesta fase (a tabela de destinos e o teste) trata do **código do aplicativo**: o
     servidor local e o código da página. **Não cobre o comportamento do processo do navegador**, que o teste não observa. No protótipo de

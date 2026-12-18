@@ -1,6 +1,9 @@
 # Etapa 6 — Transferegov (irregularidades/inadimplências): investigação da fonte
 
-## Status: **sem conector.** Nenhuma fonte aberta confirmada para o campo.
+## Status (18/12/2026): consulta **sob demanda** pela tela de acesso livre (ver "Consulta do Registro de Irregularidade")
+
+O texto abaixo, até a atualização de 18/12/2026, é o **registro histórico** da investigação de 06/11/2026 (quando não havia
+conector). Continua válido que **não há API ou CSV aberto** com o registro de irregularidades.
 
 Em 06/11/2026 verifiquei o que o Transferegov publica como dados abertos. A
 conclusão, abaixo, é que **não existe API ou CSV aberto com
@@ -102,3 +105,71 @@ Para o registro consolidado do município:
 - Não li o portal de dados abertos do TCU.
 - O `/discricionarias` tem endpoints cujos campos eu só listei por nome, sem
   consultar dados reais, porque nenhum tem relação com o tema.
+
+## Consulta do Registro de Irregularidade (18/12/2026, autorizada pelo usuário)
+
+**Fonte:** a tela pública "Consultar Registro de Irregularidades" (gov.br → Transferegov → Acesso livre). Não é API: o conector
+(`src/connectors/transferegov-irregularidades/`), que roda no servidor local, percorre a mesma tela. O registro **manual**
+(etapa 5 da aplicação web) continua separado e sem mudança.
+
+**Cookies e credenciais (exceção aceita pelo usuário em 18/12/2026, só para esta consulta pública):**
+
+| Usa | Não usa |
+|---|---|
+| Cookies de sessão **criados pelo próprio site** durante a consulta (a tela não funciona sem devolvê-los) | Cookies do navegador da pessoa |
+| O acesso **genérico de convidado** que já vem no link público (`Usr=guest&Pwd=guest`, igual para qualquer um) | Conta ou senha pessoal |
+
+Os cookies ficam **só em memória**, separados por host, são descartados ao fim de cada consulta e **não são reaproveitados** na
+seguinte. **Os cookies e o `Referer` enviado não são gravados em log, arquivo ou cache** pelo aplicativo, e não aparecem no
+resultado; o conector não importa módulo de disco, registro ou cache. Ressalvas: o link público em si está escrito no
+código-fonte e nesta documentação e aparece na tela como fonte; e isto vale para o **código do aplicativo**, não para registros
+do site do governo, da rede ou de programas de segurança do computador.
+
+**Na tela:** botão "Consultar registro de irregularidades" no resultado de um município, num bloco próprio. **Só roda no clique**,
+uma consulta por vez; o resultado **não é salvo, não vai para o lote nem para o Excel**. Rota:
+`GET /api/transferegov-irregularidades?codigo=<IBGE>`.
+
+**Destinos permitidos** (`origem-oficial.js`): só `https`, porta padrão, host e caminho exatos:
+
+| Host | Caminhos |
+|---|---|
+| `discricionarias.transferegov.sistema.gov.br` | `/voluntarias/`, `/voluntarias/ForwardAction.do`, `/voluntarias/irregularidadeTribunal/listarIrreguralidadeTribunal.jsf` |
+| `idp.transferegov.sistema.gov.br` | `/idp/` (provedor de identidade do próprio Transferegov, por onde o acesso livre passa) |
+
+Redirecionamentos e formulários automáticos são seguidos só depois de validar cada destino.
+
+**`Referer`: o servidor do aplicativo o envia, porque o site exige.** O provedor de identidade **recusa (401)** o pedido sem o
+cabeçalho `Referer` completo da página anterior (só a origem também dá 401). O site declara
+`Referrer-Policy: no-referrer-when-downgrade`, isto é, um navegador envia esse mesmo cabeçalho. O valor é sempre o endereço da
+página oficial anterior da própria consulta (o primeiro pedido vai sem ele; em redirecionamento ele não muda), pode incluir os
+parâmetros de convidado do link público e só vai para os dois hosts acima.
+
+**Como o município é pesquisado:** UF e município nos filtros da própria tela (nome do IBGE comparado sem acentos; precisa haver
+exatamente um). **A tela às vezes ignora o filtro de município** e devolve a UF inteira (na primeira tentativa, em 6 de 13 consultas de Sousa em 18/12/2026);
+o conector confere todas as linhas, repete a busca até 3 vezes e, se não confirmar, responde `indisponivel`.
+
+**Datas:** "Data do Registro" é a coluna da lista (nos 10 registros de Sousa coincidiu com a data de publicação do ato, e **em
+alguns não** com o evento "Inclusão": 24/07/2020 contra 11/11/2025, por exemplo). As datas de inclusão, inadimplência e exclusão
+vêm do "Quadro de Eventos" de cada registro, como **datas em que foram registradas**, nunca como início ou fim da dívida. O
+detalhe só é aceito se trouxer o mesmo CNPJ e a mesma data de publicação da linha. Relator e interessados não são lidos.
+
+**Medições em Sousa-PB (2516201), 18/12/2026:** 10 registros com todas as datas em **22,5 s e 20,1 s**; limite do conector: 30 s.
+CNPJs conferidos na API aberta de proponentes: Prefeitura `08.999.674/0001-53` e Fundo Municipal de Saúde
+`05.626.697/0001-24`. A busca por CNPJ deu 10 registros para a Prefeitura e nenhum para o Fundo, a Fundação de Cultura e o
+Procon, o mesmo total da busca por município.
+
+**Limites:**
+- "Nenhum registro encontrado" significa só isso; **nunca** "regular".
+- Lê só a primeira página (15 registros); com mais, o bloco fica `parcial` e informa o total.
+- Cada registro custa cerca de 1,4 s: município com muitos registros pode sair `parcial`, sem parte das datas.
+- Depende da estrutura da tela; se ela mudar, a resposta é `indisponivel`.
+- Só **um município real** foi conferido (Sousa). Não testados: município sem nenhum registro no site real, mais de 15 registros,
+  outros estados, nomes com grafia diferente entre IBGE e Transferegov.
+
+**Testes:** `tests/unitarios/transferegov-irregularidades.test.js` (simulados, dados fictícios): inclui o `Referer` enviado em
+cada passo, a ausência de cookie ou credencial da pessoa, o descarte dos cookies entre consultas, cookies e `Referer` fora do
+console e do resultado (inclusive em falha) e o conector fora do lote, do Excel, do disco e do cache.
+
+**Estado no registro da mudança (18/12/2026):** **27 de 27** testes direcionados aprovados
+(`transferegov-irregularidades.test.js` e `sem-telemetria.test.js`, sem chamadas reais). A **suíte completa não foi executada**.
+A validação com o site real cobriu **apenas Sousa-PB**.

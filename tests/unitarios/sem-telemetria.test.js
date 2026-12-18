@@ -27,6 +27,8 @@ const DESTINOS_PREVISTOS = Object.freeze({
   'apidatalake.tesouro.gov.br': 'Tesouro: API do Siconfi (RGF)',
   'www.tesourotransparente.gov.br': 'Tesouro Transparente (CKAN): metadados e arquivos de CAPAG e CAUC',
   'routes.googleapis.com': 'Google Routes, só sob demanda e só com o recurso ligado',
+  'discricionarias.transferegov.sistema.gov.br': 'Transferegov: Registro de Irregularidade (acesso livre), só sob demanda',
+  'idp.transferegov.sistema.gov.br': 'Transferegov: provedor de identidade do mesmo acesso livre',
 });
 /** Links que a pessoa pode CLICAR na página (atribuição exigida pelo Google). Não são chamadas automáticas. */
 const LINKS_DE_NAVEGACAO = Object.freeze(['maps.google.com', 'policies.google.com']);

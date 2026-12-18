@@ -154,6 +154,55 @@ function renderBloco(b) {
   );
 }
 
+// Registro de irregularidade do Transferegov: bloco separado da conferencia manual, consultado so no clique.
+function dataDoEvento(e) {
+  const noSistema = e.execucaoNoSistema?.slice(0, 10);
+  const extra = noSistema && noSistema !== e.dataInformada ? ` (executado no sistema em ${e.execucaoNoSistema})` : '';
+  const rotulo = e.evento === 'Inadimplência Excluída' ? 'Exclusão' : e.evento;
+  return `${rotulo} — registrada em ${e.dataInformada ?? 'data não informada'}${extra}`;
+}
+
+function renderIrregularidades(r) {
+  const registros = r.registros ?? [];
+  return [
+    el('header', { class: 'bloco-topo' }, el('h2', {}, 'Transferegov — registro de irregularidades'), badge(r.status)),
+    r.motivo ? el('p', { class: 'motivo' }, r.motivo) : null,
+    r.status === 'ok' && registros.length === 0 ? el('p', {}, 'Nenhum registro encontrado.') : null,
+    registros.length
+      ? el('ul', { class: 'lista-simples' }, registros.map((x) => el('li', {},
+          el('p', {}, el('strong', {}, `Data do Registro: ${x.dataDoRegistro} · ${x.situacao}`)),
+          el('p', {}, `${x.ente} (CNPJ ${x.cnpj}) · ${x.tipo} · ${x.orgao} · ${x.ato} ${x.numeroDoAto}`),
+          x.eventos
+            ? el('ul', {}, x.eventos.map((e) => el('li', {}, dataDoEvento(e))))
+            : el('p', { class: 'aviso' }, 'Datas dos eventos não obtidas; confira na tela oficial.'))))
+      : null,
+    el('p', { class: 'dica' }, `${r.fonte}. Consultado em ${formatarData(r.coletadoEm)}. `, linkSeguro(r.url, 'Abrir a tela oficial')),
+    el('ul', { class: 'dica' }, r.cobertura.map((c) => el('li', {}, c))),
+  ];
+}
+
+function blocoIrregularidades(codigoIbge) {
+  const corpo = el('div', {});
+  const botao = el('button', { type: 'button', class: 'secundario' }, 'Consultar registro de irregularidades');
+  const estado = el('p', { class: 'estado', role: 'status' });
+  botao.addEventListener('click', async () => {
+    botao.disabled = true;
+    corpo.replaceChildren();
+    estado.textContent = 'Consultando o Transferegov… pode levar até 30 segundos.';
+    try {
+      const resposta = await fetch(`/api/transferegov-irregularidades?codigo=${encodeURIComponent(codigoIbge)}`);
+      const dados = await resposta.json();
+      estado.textContent = resposta.ok ? '' : dados.erro ?? `Erro ${resposta.status}.`;
+      if (resposta.ok) corpo.replaceChildren(...renderIrregularidades(dados).filter(Boolean));
+    } catch (erro) {
+      estado.textContent = `Não foi possível consultar: ${erro.message}`;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+  return el('article', { class: 'bloco' }, botao, estado, corpo);
+}
+
 function renderResultado(r, secao = $('resultado')) {
   const m = r.municipio;
   const titulo = m ? `${m.nome} — ${m.uf}` : `Município ${r.codigoIbge}`;
@@ -165,6 +214,7 @@ function renderResultado(r, secao = $('resultado')) {
       el('p', { class: 'sub so-detalhado' }, `Código IBGE ${r.codigoIbge} · consulta feita em ${formatarData(r.geradoEm)} (${(r.duracaoMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s)`)
     ),
     el('div', { class: 'grade' }, r.blocos.map(renderBloco)),
+    blocoIrregularidades(r.codigoIbge),
     // Bloco separado e local: a conferencia manual do Transferegov nao vem de nenhum conector.
     manualBlocoNoResultado({ codigoIbge: r.codigoIbge, nome: m?.nome ?? `Município ${r.codigoIbge}`, uf: m?.uf ?? '' })
   );

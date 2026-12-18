@@ -42,6 +42,7 @@ import { criarEncerramentoOrdenado, EVENTO_DE_ENCERRAMENTO } from './encerrament
 import { criarSessaoLocal, lerCodigoDeEntrada } from './sessao-local.js';
 import { calcularDistancia } from '../connectors/google-rotas/index.js';
 import { obterLocalidades } from '../connectors/localidades-ibge/index.js';
+import { consultarIrregularidades } from '../connectors/transferegov-irregularidades/index.js';
 
 const HOST = '127.0.0.1';
 const PORTA = Number(process.env.PORT) || 3000;
@@ -276,6 +277,32 @@ const servidor = http.createServer(async (req, res) => {
     if (await tratarRotaManual(req, res, url)) return;
     if (await tratarRotaDaSelecao(req, res, url)) return;
     if (await tratarRotaGoogle(req, res, url)) return;
+
+    // Registro de irregularidade do Transferegov: so quando a pessoa clica, um por vez, sem guardar o resultado.
+    if (url.pathname === '/api/transferegov-irregularidades') {
+      const codigo = url.searchParams.get('codigo') ?? '';
+      if (!/^\d{7}$/.test(codigo)) {
+        return responderJson(res, 400, { erro: 'Informe o código IBGE com exatamente 7 dígitos.' });
+      }
+      const chaveDaConsulta = `transferegov:${codigo}`;
+      let consulta = emAndamento.get(chaveDaConsulta);
+      if (!consulta) {
+        if ([...emAndamento.keys()].some((c) => c.startsWith('transferegov:'))) {
+          return responderJson(res, 429, { erro: 'Já há uma consulta ao Transferegov em andamento. Aguarde e tente de novo.' });
+        }
+        let municipio;
+        try {
+          municipio = (await obterMunicipios()).itens.find((m) => m.codigoIbge === codigo);
+        } catch (erro) {
+          return responderJson(res, 503, { erro: erro.message });
+        }
+        if (!municipio) return responderJson(res, 404, { erro: 'Município não encontrado na lista do IBGE.' });
+        consulta = consultarIrregularidades({ codigoIbge: codigo, nome: municipio.nome, uf: municipio.uf })
+          .finally(() => emAndamento.delete(chaveDaConsulta));
+        emAndamento.set(chaveDaConsulta, consulta);
+      }
+      return responderJson(res, 200, await consulta);
+    }
 
     // POST: criar, cancelar e exportar lotes (com Content-Type JSON e origem local).
     if (req.method === 'POST' && url.pathname.startsWith('/api/lotes')) {
