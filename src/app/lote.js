@@ -10,6 +10,9 @@
  * - Cada municipio e isolado: o resultado de um (mesmo com erro) nunca
  *   interrompe os demais, e dentro de cada municipio cada fonte e isolada
  *   (ver consolidar.js).
+ * - Registro de Irregularidade do Transferegov: entra numa fila a parte (irregularidades-fila.js, um municipio por vez),
+ *   que corre em paralelo. O lote NAO espera por ela: as quatro fontes terminam mesmo que o
+ *   Transferegov falhe ou demore.
  * - Um lote por vez. O lote pode ser cancelado: municipios que ainda nao
  *   comecaram ficam "cancelado"; os que ja estavam em andamento terminam.
  * - Tudo em memoria; guarda os ultimos `maxLotesGuardados` lotes. Nada e
@@ -17,6 +20,7 @@
  */
 
 import { comCodigoDoErro } from './registro-seguro.js';
+import { resumirIrregularidades } from './irregularidades-resumo.js';
 
 export const LIMITES_PADRAO = {
   maximo: 30,
@@ -40,11 +44,13 @@ const dormir = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
  * @param {(codigoIbge: string) => Promise<object>} config.consultar  devolve o resultado do municipio (consolidar.js)
  * @param {(codigoIbge: string) => ({ nome: string, uf: string, semPrefeitura?: boolean } | null)} config.resolverMunicipio
  * @param {() => object} [config.estadoDosArquivos]  informacao dos caches para a tela
+ * @param {ReturnType<import('./irregularidades-fila.js').criarFilaDeIrregularidades>} [config.irregularidades]  sem ela, o lote nao consulta o Transferegov
  */
 export function criarGerenciadorDeLotes({
   consultar,
   resolverMunicipio,
   estadoDosArquivos = () => null,
+  irregularidades = null,
   limites = {},
   agora = () => Date.now(),
   esperar = dormir,
@@ -57,7 +63,11 @@ export function criarGerenciadorDeLotes({
 
   function resumoDasFontes(resultado) {
     const fontes = {};
-    for (const bloco of resultado?.blocos ?? []) fontes[bloco.id] = { status: bloco.status, motivo: bloco.motivo ?? null };
+    for (const bloco of resultado?.blocos ?? []) {
+      // A frase simples vale tambem quando so alguns campos falharam e o bloco nao tem motivo proprio.
+      const frases = bloco.mensagem ? [bloco.mensagem] : [...new Set((bloco.campos ?? []).filter((c) => c.status === 'indisponivel').map((c) => c.mensagem).filter(Boolean))];
+      fontes[bloco.id] = { status: bloco.status, motivo: bloco.motivo ?? null, ...(frases.length ? { mensagem: frases.join(' ') } : {}) };
+    }
     return fontes;
   }
 
@@ -73,6 +83,7 @@ export function criarGerenciadorDeLotes({
       concluidos: d.itens.filter((i) => ['concluido', 'erro', 'cancelado'].includes(i.estado)).length,
       emAndamento: d.itens.filter((i) => i.estado === 'consultando').length,
       comAlgumaFonteIndisponivel: d.itens.filter((i) => Object.values(i.fontes ?? {}).some((f) => f.status === 'indisponivel')).length,
+      transferegovPendentes: d.itens.filter((i) => ['na-fila', 'consultando'].includes(i.transferegov?.estado)).length,
       limites: { maximo: cfg.maximo, concorrencia: cfg.concorrencia, intervaloEntreIniciosMs: cfg.intervaloEntreIniciosMs },
       arquivosNacionais: estadoDosArquivos(),
       itens,
@@ -80,6 +91,24 @@ export function criarGerenciadorDeLotes({
   }
 
   const ativo = () => [...lotes.values()].find((l) => l.dados.estado === 'em-andamento') ?? null;
+
+  /** Poe os municipios do lote na fila do Transferegov. Nao e esperado por ninguem: o item e atualizado quando chega. */
+  function consultarTransferegov(lote) {
+    irregularidades.novaRodada();
+    for (const item of lote.dados.itens) {
+      item.transferegov = { estado: 'na-fila', resumo: null };
+      irregularidades
+        .pedir({ codigoIbge: item.codigoIbge, nome: item.nome, uf: item.uf }, { lote: lote.dados.id, aoIniciar: () => { item.transferegov = { estado: 'consultando', resumo: null }; } })
+        .then((resultado) => {
+          if (!resultado) item.transferegov = { estado: 'cancelado', resumo: null };
+          else {
+            const resumo = resumirIrregularidades(resultado);
+            lote.irregularidades.set(item.codigoIbge, { ...resultado, resumo });
+            item.transferegov = { estado: 'concluido', resumo };
+          }
+        });
+    }
+  }
 
   function validar(codigos) {
     if (!Array.isArray(codigos) || codigos.length === 0) {
@@ -192,14 +221,17 @@ export function criarGerenciadorDeLotes({
     criar(codigos) {
       if (ativo()) throw new ErroDeLote('Ja ha um lote em andamento. Aguarde terminar ou cancele.', 409);
       const itens = validar(codigos);
+      if (irregularidades) for (const id of lotes.keys()) irregularidades.cancelarLote(id); // o lote novo toma o lugar do anterior
       const lote = {
         dados: { id: gerarId(), estado: 'em-andamento', criadoEm: iso(agora()), concluidoEm: null, itens },
         resultados: new Map(),
+        irregularidades: new Map(),
         cancelar: false,
         termino: null,
       };
       lotes.set(lote.dados.id, lote);
       descartarAntigos();
+      if (irregularidades) consultarTransferegov(lote);
       lote.termino = executar(lote).catch((erro) => {
         lote.dados.estado = 'concluido';
         lote.dados.concluidoEm = iso(agora());
@@ -211,19 +243,36 @@ export function criarGerenciadorDeLotes({
       const lote = lotes.get(id);
       return lote ? snapshot(lote) : null;
     },
-    /** Resultado completo de um municipio do lote (ou null). */
+    /** Resultado completo de um municipio do lote (ou null), com o que houver do Transferegov. */
     obterResultado(id, codigo) {
-      return lotes.get(id)?.resultados.get(codigo) ?? null;
+      const lote = lotes.get(id);
+      const resultado = lote?.resultados.get(codigo);
+      if (!resultado) return null;
+      const item = lote.dados.itens.find((i) => i.codigoIbge === codigo);
+      return item.transferegov ? { ...resultado, transferegov: { estado: item.transferegov.estado, dados: lote.irregularidades.get(codigo) ?? null } } : resultado;
     },
     /** Todos os resultados completos do lote, por codigo IBGE (ou null se o lote nao existe). */
     obterResultados(id) {
       const lote = lotes.get(id);
       return lote ? Object.fromEntries(lote.resultados) : null;
     },
+    /** Uma consulta avulsa bem-sucedida tambem vale para o lote que tem o municipio. Falha nunca substitui nada. */
+    atualizarIrregularidade(codigo, dados) {
+      if (dados.status === 'indisponivel') return;
+      for (const lote of lotes.values()) {
+        const item = lote.dados.itens.find((i) => i.codigoIbge === codigo && i.transferegov);
+        if (!item) continue;
+        lote.irregularidades.set(codigo, dados);
+        item.transferegov = { estado: 'concluido', resumo: dados.resumo };
+      }
+    },
     cancelar(id) {
       const lote = lotes.get(id);
       if (!lote) return null;
       if (lote.dados.estado === 'em-andamento') lote.cancelar = true;
+      irregularidades?.cancelarLote(id);
+      // O item cancelado muda quando a promessa da fila resolve; marca ja, para a resposta deste pedido sair certa.
+      for (const item of lote.dados.itens) if (item.transferegov?.estado === 'na-fila') item.transferegov = { estado: 'cancelado', resumo: null };
       return snapshot(lote);
     },
     /** Lote em andamento ou, se nao houver, o mais recente. */

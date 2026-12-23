@@ -3,7 +3,7 @@
  *
  * O que e a quarentena: quando um arquivo de dados esta invalido e ha copia valida, o aplicativo o RENOMEIA
  * (nunca apaga) para a raiz da pasta de dados (dados/ ou DADOS_DIR), com a data da quarentena no nome:
- *   - conferencias manuais: transferegov-manual.corrompido-AAAAMMDD-HHMMSS-mmm.json  (UTC; manual-armazenamento.js)
+ *   - conferencias manuais: transferegov-manual.corrompido-AAAAMMDD-HHMMSS-mmm.json  (UTC; so de versoes anteriores, que gravavam conferencias)
  *   - contador do Google:   rotas-google-contador.corrompido-<milissegundos>.json      (rotas-contador.js)
  *
  * Este modulo so LISTA esses nomes com `readdir`: nao abre, nao le, nao faz stat, nao move, nao restaura, nao

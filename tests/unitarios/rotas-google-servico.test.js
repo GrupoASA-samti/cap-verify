@@ -12,6 +12,7 @@ import {
 } from '../../src/app/rotas-google.js';
 import { extrairSedesECapitais } from '../../src/connectors/localidades-ibge/localidades.js';
 import { montarZipDeLocalidades, CONTAGENS_DE_TESTE } from './suporte-localidades.js';
+import { obterLocalidades } from '../../src/connectors/localidades-ibge/index.js';
 
 const pastas = [];
 afterEach(async () => { for (const p of pastas.splice(0)) await rm(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
@@ -208,6 +209,28 @@ test('sem ponto seguro do IBGE (sede ausente, UF diferente, capital ausente, IBG
     assert.equal(chamadas.length, 0, descricao);
     assert.equal(await contagemNoDisco(pasta), 0, descricao);
     assert.equal(r.distanciaKm, undefined);
+  }
+});
+
+test('com a tabela do programa: código conhecido usa a coordenada dele; código ausente não chama o Google nem a rede', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = () => assert.fail('nao pode chamar a rede');
+  try {
+    const { servico, chamadas, pasta } = await criar({ localidades: obterLocalidades });
+    const ausente = await servico.consultar('1234567');
+    assert.equal(ausente.status, 'indisponivel');
+    assert.equal(ausente.codigo, 'SEM_COORDENADAS');
+    assert.match(ausente.motivo, /não tem coordenada na tabela do IBGE/);
+    assert.equal(chamadas.length, 0);
+    assert.equal(await contagemNoDisco(pasta), 0);
+
+    assert.equal((await servico.consultar('2313302')).status, 'ok');
+    assert.equal(chamadas.length, 1);
+    assert.equal(chamadas[0].origem.latitude, -6.001725);
+    assert.equal(chamadas[0].destino.codigoIbge, '2304400');
+    assert.equal(await contagemNoDisco(pasta), 1);
+  } finally {
+    globalThis.fetch = original;
   }
 });
 

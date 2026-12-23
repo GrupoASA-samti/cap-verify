@@ -117,7 +117,9 @@ async function pesquisar(pedir, tela, { nome, uf }) {
   ajax.set('AJAXREQUEST', '_viewRoot');
   ajax.set(`${P}:_idJsp53`, `${P}:_idJsp53`);
   const opcoes = await pedir(`${URL_DA_LISTA}?javax.portlet.faces.DirectLink=true`, ajax);
-  const iguais = [...opcoes.html.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)</g)].filter((m) => chave(decodificar(m[2])) === chave(nome));
+  const lidas = [...opcoes.html.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)</g)];
+  if (lidas.length === 0) throw new Falha('A tela do Transferegov veio sem a lista de municípios.');
+  const iguais = lidas.filter((m) => chave(decodificar(m[2])) === chave(nome));
   if (iguais.length !== 1) throw new Falha(`A lista de municípios do Transferegov não tem exatamente um “${nome}” em ${uf} (encontrados: ${iguais.length}).`);
   const codigo = iguais[0][1];
 
@@ -140,6 +142,8 @@ async function pesquisar(pedir, tela, { nome, uf }) {
   }
   if (!confirmada) throw new Falha('A resposta do Transferegov não pôde ser confirmada como a consulta deste município.');
   const total = Number(/id="countPage">[^<]*\((\d+)\s+ite/.exec(r.html)?.[1] ?? linhas.length);
+  // Lista vazia com registros anunciados e uma resposta quebrada: nunca pode virar "nenhum registro encontrado".
+  if (linhas.length === 0 && total > 0) throw new Falha('O Transferegov anunciou registros, mas devolveu a lista vazia.');
   return { pagina: r.html, linhas, total };
 }
 
@@ -174,9 +178,12 @@ export async function consultarIrregularidades(municipio, { fetch: fetchFn = glo
   try {
     pesquisa = await pesquisar(pedir, await abrirTela(pedir), municipio);
   } catch (erro) {
+    // Tempo e rede so quando o proprio erro diz; qualquer outro fica como nao identificado.
     const motivo = erro instanceof Falha || erro.name === 'ErroDeOrigemNaoPermitida'
       ? erro.message
-      : 'Não foi possível falar com o Transferegov (rede ou tempo esgotado).';
+      : erro.name === 'TimeoutError' ? 'O Transferegov não respondeu dentro do limite de tempo.'
+      : erro.message === 'fetch failed' || erro.message === 'terminated' ? 'Não foi possível falar com o Transferegov (falha de rede).'
+      : 'A consulta ao Transferegov não foi concluída por um erro não identificado.';
     return { ...base, status: 'indisponivel', motivo, registros: null };
   }
 
@@ -200,5 +207,5 @@ export async function consultarIrregularidades(municipio, { fetch: fetchFn = glo
   if (semDatas) motivos.push(`As datas dos eventos de ${semDatas} registro(s) não foram obtidas ou confirmadas (limite de ${limiteMs / 1000} s ou falha no detalhe).`);
   // shortcut: le so a primeira pagina (15 registros); paginar exige o AJAX da tela e um caso real para conferir.
   if (total > linhas.length) motivos.push(`Há ${total} registros e só os ${linhas.length} da primeira página foram lidos; veja o restante na tela oficial.`);
-  return { ...base, status: motivos.length ? 'parcial' : 'ok', ...(motivos.length ? { motivo: motivos.join(' ') } : {}), registros };
+  return { ...base, status: motivos.length ? 'parcial' : 'ok', ...(motivos.length ? { motivo: motivos.join(' ') } : {}), registros, total };
 }

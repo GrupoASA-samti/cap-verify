@@ -1,6 +1,13 @@
 # Aplicação web — Etapa 4: exportação para Excel
 
+> **REMOVIDA em 22/12/2026, a pedido do usuário.** O aplicativo não gera, baixa nem lista planilhas: os resultados consultados ficam só
+> na tela e na memória. Planilhas já geradas continuam na pasta `exportacoes/`, e o aviso dos arquivos com mais de 90 dias continua.
+> O texto abaixo é o registro histórico.
+
 ## Status: implementado e validado em 07/11/2026 (testes unitários, testes com rede e interface)
+
+> **Atualização de 21/12/2026:** o arquivo agora tem **9 abas**: entraram "Transferegov (consulta)" e "Transferegov registros", e o
+> Resumo ganhou 6 colunas da consulta. Veja [`etapa-06-transferegov.md`](etapa-06-transferegov.md), "Na planilha".
 
 > **Atualização da etapa 5 (07/11/2026):** o arquivo agora tem **7 abas**. "Transferegov
 > (manual)" passou a ter **1 linha por município** (a conferência manual vigente, ou "não

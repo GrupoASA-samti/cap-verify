@@ -3,25 +3,19 @@
  *
  * - Fonte: API de Localidades do IBGE, pela funcao listarMunicipios() do
  *   conector IBGE (usada como esta, sem alteracao).
- * - Cache em dois niveis: memoria e arquivo (cache/municipios.json, fora do
- *   Git). Validade de 7 dias, contada pela data de coleta registrada.
- * - Se a lista estiver vencida e o IBGE nao responder, usa a copia antiga e
+ * - Cache SO em memoria: resultados de consultas oficiais nao sao gravados em
+ *   disco. Validade de 7 dias, contada pela data de coleta.
+ * - Se a lista estiver vencida e o IBGE nao responder, usa a copia em memoria e
  *   marca "desatualizado: true" com o motivo - nunca inventa dados.
- * - Valida a resposta antes de gravar (quantidade minima, codigo de 7 digitos,
- *   UF presente) para nao guardar uma lista quebrada.
+ * - Valida a resposta antes de usar (quantidade minima, codigo de 7 digitos,
+ *   UF presente).
  * - Esta camada so le a lista e busca por nome/UF/codigo; nao consulta dados
  *   fiscais.
  */
 
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
-import path from 'node:path';
+import { explicarFalha } from './falhas-das-fontes.js';
 import { listarMunicipios } from '../connectors/ibge/index.js';
-import { pastaDoCache } from './caminhos.js';
 import { comCodigoDoErro } from './registro-seguro.js';
-
-// A pasta do cache vem de caminhos.js (CACHE_DIR, senao <APP_DADOS>/cache, senao cache/ do projeto) e e lida a cada uso.
-export const NOME_DO_ARQUIVO_DE_CACHE = 'municipios.json';
-const arquivoDoCache = () => path.join(pastaDoCache(), NOME_DO_ARQUIVO_DE_CACHE);
 
 const VALIDADE_MS = 7 * 24 * 60 * 60 * 1000;
 const TEMPO_LIMITE_DO_IBGE_MS = 30_000;
@@ -83,23 +77,6 @@ function estaFresco(dados) {
   return Number.isFinite(t) && Date.now() - t < VALIDADE_MS;
 }
 
-async function lerArquivo() {
-  try {
-    const dados = JSON.parse(await readFile(arquivoDoCache(), 'utf8'));
-    return ehValido(dados) ? dados : null;
-  } catch {
-    return null;
-  }
-}
-
-async function gravarArquivo(dados) {
-  const arquivo = arquivoDoCache();
-  await mkdir(path.dirname(arquivo), { recursive: true });
-  const temporario = `${arquivo}.tmp`;
-  await writeFile(temporario, JSON.stringify(dados), 'utf8');
-  await rename(temporario, arquivo);
-}
-
 async function baixar() {
   let temporizador;
   const limite = new Promise((_, rejeitar) => {
@@ -119,7 +96,7 @@ async function baixar() {
         .map((m) => ({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf.sigla, ufNome: m.uf.nome })),
     };
     if (!ehValido(dados)) {
-      throw new Error('a resposta do IBGE nao tem o formato esperado (poucos municipios ou campos ausentes)');
+      throw new Error('a resposta do IBGE veio em formato inesperado (poucos municipios ou campos ausentes)');
     }
     return dados;
   } finally {
@@ -153,34 +130,22 @@ function resposta(dados, origem, extra = {}) {
 }
 
 async function carregar() {
-  const doArquivo = await lerArquivo();
-  if (doArquivo && estaFresco(doArquivo)) {
-    emMemoria = preparar(doArquivo);
-    return resposta(emMemoria, 'arquivo');
-  }
   try {
-    const novo = await baixar();
-    try {
-      await gravarArquivo(novo);
-    } catch (erro) {
-      console.error(comCodigoDoErro('Aviso: não foi possível gravar o cache da lista de municípios. A lista segue só em memória.', erro)); // fixa: a mensagem do erro traz o caminho
-    }
-    emMemoria = preparar(novo);
+    emMemoria = preparar(await baixar());
     return resposta(emMemoria, 'api');
   } catch (erro) {
-    const antigo = emMemoria ?? (doArquivo ? preparar(doArquivo) : null);
-    if (antigo) {
-      emMemoria = antigo;
-      return resposta(antigo, 'cache-antigo', {
+    if (emMemoria) {
+      return resposta(emMemoria, 'cache-antigo', {
         desatualizado: true,
         motivoDesatualizado: `Nao foi possivel atualizar a lista no IBGE: ${erro.message}`,
+        mensagemDesatualizado: explicarFalha('ibge', erro).mensagem,
       });
     }
     throw new Error(`Lista de municipios indisponivel (sem cache e sem resposta do IBGE): ${erro.message}`);
   }
 }
 
-/** Esquece a lista em memoria (so para testes): a proxima consulta le o arquivo do cache ou baixa de novo. */
+/** Esquece a lista em memoria (so para testes): a proxima consulta baixa de novo. */
 export function limparCacheEmMemoria() {
   emMemoria = null;
   carregando = null;

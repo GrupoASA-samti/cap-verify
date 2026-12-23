@@ -53,7 +53,7 @@ test('o .env nunca e versionado (.gitignore) e o modelo .env.example nao traz va
 });
 
 test('a chave nunca vai para o navegador: nenhum arquivo publico a menciona, e o servidor a apaga do ambiente depois de ler', async () => {
-  for (const arquivo of ['index.html', 'app.js', 'manual.js', 'rotas.js', 'estilo.css']) {
+  for (const arquivo of ['index.html', 'app.js', 'rotas.js', 'estilo.css']) {
     const texto = await ler(`src/app/public/${arquivo}`);
     assert.doesNotMatch(texto, /GOOGLE_MAPS_ROUTES_API_KEY|X-Goog-Api-Key|AIza|api[_-]?key/i, arquivo);
   }
@@ -71,7 +71,7 @@ test('o painel de rotas nao usa NENHUM armazenamento do navegador (localStorage,
   // Os resultados vivem so em uma estrutura da pagina:
   assert.match(rotas, /const resultadosRotas = new Map\(\)/);
   // E nenhum outro arquivo publico toca nesses resultados nem os grava:
-  for (const arquivo of ['app.js', 'manual.js']) {
+  for (const arquivo of ['app.js']) {
     const texto = semComentarios(await ler(`src/app/public/${arquivo}`));
     assert.doesNotMatch(texto, /resultadosRotas|distanciaKm/, arquivo);
   }
@@ -91,7 +91,7 @@ test('atribuicao "Google Maps": texto com translate="no", nos tres lugares do pa
   assert.match(painel, /href="https:\/\/policies\.google\.com\/privacy"/);
   assert.match(painel, /não necessariamente o endereço da prefeitura/);
   assert.match(painel, /pode variar/);
-  assert.match(painel, /não é salvo nem exportado/);
+  assert.match(painel, /o valor não é salvo/);
   const css = await ler('src/app/public/estilo.css');
   const regra = /\.GMP-attribution\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
   assert.match(regra, /font-family:\s*Roboto,\s*Sans-Serif/);
@@ -107,7 +107,7 @@ test('atribuicao "Google Maps": texto com translate="no", nos tres lugares do pa
 });
 
 test('SEM MAPA: nenhum arquivo publico carrega mapa, iframe, canvas, tiles ou bibliotecas de mapa', async () => {
-  for (const arquivo of ['index.html', 'app.js', 'manual.js', 'rotas.js', 'estilo.css']) {
+  for (const arquivo of ['index.html', 'app.js', 'rotas.js', 'estilo.css']) {
     const texto = await ler(`src/app/public/${arquivo}`);
     assert.doesNotMatch(texto, /<iframe|<canvas|<embed|<object|maps\.googleapis\.com\/maps\/api\/js|leaflet|openlayers|mapbox|openstreetmap|tile\.|polyline|google\.maps/i, arquivo);
   }
@@ -116,8 +116,8 @@ test('SEM MAPA: nenhum arquivo publico carrega mapa, iframe, canvas, tiles ou bi
   assert.doesNotMatch(csp, /googleapis\.com|gstatic\.com|google\.com/, 'a CSP nao libera nenhum dominio do Google no navegador');
 });
 
-test('isolamento: conectores nao importam uns aos outros; lote, consolidar e Excel nao conhecem o Google', async () => {
-  const conectores = { 'google-rotas': ['index.js', 'origem-oficial.js'], 'localidades-ibge': ['index.js', 'localidades.js', 'zip.js', 'shapefile.js', 'capitais.js'] };
+test('isolamento: conectores nao importam uns aos outros; lote e consolidar nao conhecem o Google', async () => {
+  const conectores = { 'google-rotas': ['index.js', 'origem-oficial.js'], 'localidades-ibge': ['index.js', 'localidades.js', 'zip.js', 'shapefile.js', 'capitais.js', 'tabela-2022.js'] };
   for (const [pasta, arquivos] of Object.entries(conectores)) {
     for (const arquivo of arquivos) {
       const fonte = semComentarios(await ler(`src/connectors/${pasta}/${arquivo}`));
@@ -132,7 +132,7 @@ test('isolamento: conectores nao importam uns aos outros; lote, consolidar e Exc
       assert.doesNotMatch(fonte, /google-rotas|localidades-ibge/, `${outro}/${arquivo}`);
     }
   }
-  for (const arquivo of ['lote.js', 'consolidar.js', 'exportar-excel.js', 'exportacoes.js', 'cache-fontes.js']) {
+  for (const arquivo of ['lote.js', 'consolidar.js', 'exportacoes.js', 'cache-fontes.js']) {
     const fonte = await ler(`src/app/${arquivo}`);
     assert.doesNotMatch(fonte, /rotas-google|google-rotas|calcularDistancia|distanceMeters|distanciaKm|X-Goog/, arquivo);
   }
@@ -152,10 +152,9 @@ test('os modulos de rotas do Google nao registram nada em log e nao guardam resu
 
 test('nenhuma dependencia nova foi instalada nesta etapa', async () => {
   const pacote = JSON.parse(await ler('package.json'));
-  assert.deepEqual(Object.keys(pacote.dependencies).sort(), ['read-excel-file', 'write-excel-file']);
-  assert.equal(pacote.dependencies['write-excel-file'], '4.1.1');
+  assert.deepEqual(Object.keys(pacote.dependencies).sort(), ['read-excel-file']);
   assert.equal(pacote.engines.node, '>=18.0.0', 'o requisito do Node nao foi elevado');
-  assert.equal(pacote.devDependencies, undefined);
+  assert.deepEqual(pacote.devDependencies, { 'write-excel-file': '4.1.1' }, 'só para montar planilhas falsas nos testes');
   assert.equal(pacote.scripts['rotas:iniciar-contador'], 'node exemplos/inicializar-contador-rotas.js');
 });
 

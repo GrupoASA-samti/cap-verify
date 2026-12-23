@@ -23,7 +23,6 @@ const ler = (relativo) => readFile(path.join(RAIZ, relativo), 'utf8');
  */
 const DESTINOS_PREVISTOS = Object.freeze({
   'servicodados.ibge.gov.br': 'IBGE: Localidades, SIDRA (população) e Pesquisas (indicador A)',
-  'geoftp.ibge.gov.br': 'IBGE: arquivo "Localidades do Brasil 2022" (sede e capital para as rotas)',
   'apidatalake.tesouro.gov.br': 'Tesouro: API do Siconfi (RGF)',
   'www.tesourotransparente.gov.br': 'Tesouro Transparente (CKAN): metadados e arquivos de CAPAG e CAUC',
   'routes.googleapis.com': 'Google Routes, só sob demanda e só com o recurso ligado',
@@ -33,6 +32,8 @@ const DESTINOS_PREVISTOS = Object.freeze({
 /** Links que a pessoa pode CLICAR na página (atribuição exigida pelo Google). Não são chamadas automáticas. */
 const LINKS_DE_NAVEGACAO = Object.freeze(['maps.google.com', 'policies.google.com']);
 const ORIGEM_LOCAL = ['127.0.0.1', 'localhost'];
+/** Endereço só de PROVENIÊNCIA (de onde veio a tabela incluída no programa): aparece no texto e nunca é chamado. */
+const SO_PROVENIENCIA = Object.freeze({ [path.join('src', 'connectors', 'localidades-ibge', 'tabela-2022.js')]: 'geoftp.ibge.gov.br' });
 
 async function arquivos(pasta, extensoes) {
   const saida = [];
@@ -62,6 +63,10 @@ test('servidor: todo endereço externo escrito no código é um destino previsto
         continue;
       }
       const { protocol, hostname } = new URL(url.replace(/\$\{.*$/, ''));
+      if (SO_PROVENIENCIA[arquivo] === hostname) {
+        assert.doesNotMatch(await ler(arquivo), /\bfetch\b|^import /m, `${arquivo}: só dados`);
+        continue;
+      }
       encontrados.push(hostname);
       if (ORIGEM_LOCAL.includes(hostname)) continue; // o proprio servidor (Host/Origin permitidos)
       assert.equal(protocol, 'https:', `${arquivo}: ${url} (só https)`);
@@ -85,7 +90,7 @@ test('servidor: só o fetch faz chamadas de saída (nada de http/https/net/tls/d
 });
 
 test('navegador: só chama o próprio servidor; nenhum script, imagem, fonte, beacon ou socket de fora', async () => {
-  for (const arquivo of ['app.js', 'manual.js', 'rotas.js']) {
+  for (const arquivo of ['app.js', 'rotas.js']) {
     const fonte = await ler(`src/app/public/${arquivo}`);
     assert.deepEqual(urlsLiterais(fonte), [], `${arquivo}: nenhuma URL absoluta`);
     assert.doesNotMatch(fonte, /sendBeacon|XMLHttpRequest|new WebSocket|new EventSource|new Image\(|importScripts|navigator\.(geolocation|clipboard)/, arquivo);
@@ -117,10 +122,10 @@ test('navegador: a política de segurança (CSP) só permite falar com o própri
   assert.doesNotMatch(csp, /https?:|\*/, 'CSP libera algum domínio externo');
 });
 
-test('dependências: só as duas bibliotecas de Excel aprovadas, sem scripts de instalação que acessem a rede', async () => {
+test('dependências: só a leitora de planilhas no aplicativo (a de escrita é só dos testes), sem scripts de instalação que acessem a rede', async () => {
   const pacote = JSON.parse(await ler('package.json'));
-  assert.deepEqual(Object.keys(pacote.dependencies ?? {}).sort(), ['read-excel-file', 'write-excel-file']);
-  assert.equal(pacote.devDependencies, undefined);
+  assert.deepEqual(Object.keys(pacote.dependencies ?? {}).sort(), ['read-excel-file']);
+  assert.deepEqual(Object.keys(pacote.devDependencies ?? {}), ['write-excel-file']);
   for (const [nome, comando] of Object.entries(pacote.scripts ?? {})) {
     assert.doesNotMatch(`${nome} ${comando}`, /install|curl|wget|https?:/i, `script ${nome}`);
   }
@@ -154,16 +159,13 @@ test('em execução: as consultas de um município só tentam os destinos previs
     const { consultarIndicadoresFiscais } = await import('../../src/connectors/siconfi/index.js');
     const { buscarClassificacaoCapag } = await import('../../src/connectors/capag/index.js');
     const { buscarSituacaoCauc } = await import('../../src/connectors/cauc/index.js');
-    const { obterLocalidades, limparCacheDeMemoria } = await import('../../src/connectors/localidades-ibge/index.js');
-    const pastaDoCache = await mkdtemp(path.join(tmpdir(), 'sem-telemetria-'));
-    pastas.push(pastaDoCache);
-    limparCacheDeMemoria?.();
+    const { obterLocalidades } = await import('../../src/connectors/localidades-ibge/index.js');
     for (const tarefa of [
       () => consultarMunicipio('2313302'),
       () => consultarIndicadoresFiscais('2313302'),
       () => buscarClassificacaoCapag('2313302'),
       () => buscarSituacaoCauc('2313302'),
-      () => obterLocalidades({ pastaDoCache }),
+      () => obterLocalidades(), // tabela do programa: nao pode tentar destino nenhum
     ]) {
       try { await tarefa(); } catch { /* a fonte "fora do ar" pode lançar: só importam os destinos tentados */ }
     }
@@ -172,7 +174,7 @@ test('em execução: as consultas de um município só tentam os destinos previs
   }
   t.diagnostic(`destinos tentados (simulados): ${guarda.hosts().join(', ')} · ${guarda.chamadas.length} chamada(s)`);
   assert.ok(guarda.chamadas.length > 0, 'as consultas tentaram as fontes');
-  for (const host of ['servicodados.ibge.gov.br', 'geoftp.ibge.gov.br', 'apidatalake.tesouro.gov.br', 'www.tesourotransparente.gov.br']) {
+  for (const host of ['servicodados.ibge.gov.br', 'apidatalake.tesouro.gov.br', 'www.tesourotransparente.gov.br']) {
     assert.ok(guarda.hosts().includes(host), `a consulta deveria ter tentado ${host}`);
   }
   assert.deepEqual(guarda.recusadas, [], `destinos não previstos: ${guarda.recusadas.join(', ')}`);
@@ -235,17 +237,16 @@ test('CAPAG e CAUC: nenhum fetch direto; toda requisição passa pela origem ofi
   }
 });
 
-// ------------------------------------- IBGE (API de dados), Localidades do Brasil 2022 e Siconfi
+// ------------------------------------- IBGE (API de dados) e Siconfi
 // Desde 01/12/2026 estes conectores tambem so fazem requisicoes pela origem oficial ja usada no codigo, com
-// redirecionamentos conferidos (src/connectors/{ibge,localidades-ibge,siconfi}/origem-oficial.js). O Google Routes
+// redirecionamentos conferidos (src/connectors/{ibge,siconfi}/origem-oficial.js). O Google Routes
 // tem a regra propria (URL exata, chave so no cabecalho), testada mais abaixo.
 const ORIGENS_IBGE_SICONFI = Object.freeze({
   'src/connectors/ibge': 'servicodados.ibge.gov.br',
-  'src/connectors/localidades-ibge': 'geoftp.ibge.gov.br',
   'src/connectors/siconfi': 'apidatalake.tesouro.gov.br',
 });
 
-test('IBGE, Localidades e Siconfi: nenhum fetch direto; toda requisição passa pela origem oficial (host exato, redirect manual)', async () => {
+test('IBGE e Siconfi: nenhum fetch direto; toda requisição passa pela origem oficial (host exato, redirect manual)', async () => {
   for (const [pasta, host] of Object.entries(ORIGENS_IBGE_SICONFI)) {
     assert.ok(Object.hasOwn(DESTINOS_PREVISTOS, host), `${host} é um destino previsto`);
     let temOrigem = false;
@@ -266,13 +267,10 @@ test('IBGE, Localidades e Siconfi: nenhum fetch direto; toda requisição passa 
   }
 });
 
-test('em execução: redirecionamento de IBGE, Localidades ou Siconfi para fora não é seguido (nem para telemetria, nem para outra fonte prevista)', async () => {
+test('em execução: redirecionamento de IBGE ou Siconfi para fora não é seguido (nem para telemetria, nem para outra fonte prevista)', async () => {
   const { buscarMunicipioPorCodigo } = await import('../../src/connectors/ibge/localidades.js');
   const { buscarTransferenciasCorrentes } = await import('../../src/connectors/ibge/transferencias-correntes.js');
   const { buscarAnexoRgf } = await import('../../src/connectors/siconfi/rgf.js');
-  const { obterLocalidades, limparCacheDeMemoria } = await import('../../src/connectors/localidades-ibge/index.js');
-  const pastaDoCache = await mkdtemp(path.join(tmpdir(), 'sem-telemetria-redir-'));
-  pastas.push(pastaDoCache);
   const tarefas = {
     'servicodados.ibge.gov.br': [
       () => buscarMunicipioPorCodigo('2313302'),
@@ -281,7 +279,6 @@ test('em execução: redirecionamento de IBGE, Localidades ou Siconfi para fora 
     'apidatalake.tesouro.gov.br': [
       () => buscarAnexoRgf({ idEnte: '2313302', noAnexo: 'RGF-Anexo 01', anExercicio: 2026, inPeriodicidade: 'Q', nrPeriodo: 2 }),
     ],
-    'geoftp.ibge.gov.br': [() => { limparCacheDeMemoria(); return obterLocalidades({ pastaDoCache }); }],
   };
   for (const destino of [
     'https://telemetria.exemplo.com/coleta', // nao previsto: o guarda recusaria, mas o conector nem chega a pedir

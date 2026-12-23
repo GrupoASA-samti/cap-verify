@@ -59,21 +59,20 @@ test('o rodape tem um unico marcador, vale nas duas visualizacoes e nao ganha co
   assert.equal(acrescentado, '<span class="versao-do-app">Versão 9.8.7</span>');
 });
 
-test('fonte unica: o numero nao e repetido na pagina, e o servidor usa a mesma leitura para a pagina e o Excel', async () => {
+test('fonte unica: o numero nao e repetido na pagina, e o servidor usa essa leitura para a pagina', async () => {
   const { version } = JSON.parse(await ler('package.json'));
-  for (const arquivo of ['index.html', 'app.js', 'manual.js', 'rotas.js']) {
+  for (const arquivo of ['index.html', 'app.js', 'rotas.js']) {
     assert.ok(!(await ler(`src/app/public/${arquivo}`)).includes(version), `${arquivo}: número da versão escrito à mão`);
   }
   const servidor = await ler('src/app/server.js');
   assert.match(servidor, /^const versaoDoApp = lerVersaoDoApp\(\);$/m);
   assert.match(servidor, /inserirVersaoNaPagina\(conteudo\.toString\('utf8'\), versaoDoApp\)/);
-  assert.match(servidor, /montarPlanilhas\([^\n]*\{ versaoDoApp, manuais \}\)/);
   assert.doesNotMatch(servidor, /package\.json'/, 'só src/app/versao.js lê o package.json');
 });
 
 test('mostrar a versao nao cria rota nem pedido a mais', async () => {
   assert.doesNotMatch(await ler('src/app/server.js'), /\/api\/versao/);
-  for (const arquivo of ['app.js', 'manual.js', 'rotas.js']) {
+  for (const arquivo of ['app.js', 'rotas.js']) {
     assert.doesNotMatch(await ler(`src/app/public/${arquivo}`), /api\/versao|versao-do-app|versaoDoApp/, arquivo);
   }
   assert.doesNotMatch(await ler('src/app/versao.js'), /fetch\(|https?:\/\/|node:(http|https|net)/);

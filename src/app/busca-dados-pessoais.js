@@ -27,7 +27,7 @@
 import { createHash } from 'node:crypto';
 import { open, readFile, readdir, rm, stat, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { NOME_DO_ARQUIVO, NOME_DA_PASTA_DE_COPIAS, validarConteudo } from './manual-armazenamento.js';
+import { NOME_DO_ARQUIVO, NOME_DA_PASTA_DE_COPIAS, validarConteudo } from './manual-leitura.js';
 import { TIPO_DA_PLANILHA, TIPO_DO_RELATORIO_DE_BUSCA, listarExportacoes, nomeBaseDoRelatorio, NOME_DE_RELATORIO_VALIDO } from './exportacoes.js';
 import { listarQuarentena } from './quarentena.js';
 

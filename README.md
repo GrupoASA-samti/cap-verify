@@ -1,7 +1,10 @@
 # Consulta de dados de prefeituras brasileiras
 
 Aplicação em Node.js para reunir dados públicos de prefeituras brasileiras
-e, futuramente, exportá-los para Excel.
+e mostrá-los na tela.
+
+> **22/12/2026:** os resultados consultados aparecem só na tela; não são gravados nem exportados. A exportação para Excel descrita
+> abaixo foi **removida**. No pacote, o aplicativo abre sem deixar a janela preta. Detalhes em `CLAUDE.md`, "Decisões de 22/12/2026".
 
 ## Status atual
 
@@ -59,22 +62,24 @@ Regras e decisões do projeto: [`docs/regras-do-projeto.md`](docs/regras-do-proj
   (fora do Git, nunca sobrescreve). Dependência nova, fixa e auditada:
   `write-excel-file` 4.1.1. Veja [`docs/app-web-etapa-04.md`](docs/app-web-etapa-04.md).
 
+- **Desde a 0.8.1:** a conferência manual foi retirada da tela **e do servidor** (sem rotas e sem código que grave ou altere registros). O item abaixo é histórico.
 - **Aplicação web, etapa 5** — **conferência manual do Transferegov**: a pessoa registra
   na aplicação o que conferiu à mão (4 estados: não conferido [padrão], conferido sem
   ocorrência, conferido com ocorrência, não foi possível confirmar), com histórico,
   controle de versão e aviso visual para conferência com mais de 30 dias (só aviso: não
-  altera o estado). **O aplicativo não consulta o Transferegov** e o CAUC não preenche
+  altera o estado). **A consulta automática do Registro de Irregularidade (só na tela) não preenche a conferência** e o CAUC não preenche
   esses dados. Os registros e as cópias de recuperação ficam em `dados/`, só neste computador (fora
   do Git e dos backups de código). **Não há backup externo:** falha, roubo ou perda do equipamento
-  pode causar a perda dos dados desta instalação; as cópias locais não protegem contra isso. Excel com 7 abas. Veja
+  pode causar a perda dos dados desta instalação; as cópias locais não protegem contra isso. Excel com 9 abas (duas delas com a consulta automática do Transferegov). Veja
   [`docs/app-web-etapa-05.md`](docs/app-web-etapa-05.md).
 
 - **Aplicação web, etapa 6** — **rotas até a capital pelo Google Maps, só na tela**:
-  distância de carro (km) entre a sede e a capital (pontos do IBGE, por código), sob demanda, com a
-  atribuição "Google Maps". **Desligada por padrão** e **sem nenhuma chamada real feita**: só liga depois
+  distância de carro (km) entre a sede e a capital (pontos do IBGE, por código, tabela dentro do programa), junto de
+  cada consulta de município ou lote que você iniciar (desde a 0.8.0), com a atribuição "Google Maps". **Cada município pode consumir
+  uma chamada (até 30 por lote).** O limite de 300/mês é **de cada computador** e **não controla o total** de várias máquinas com a mesma chave. **Desligada por padrão** e **sem nenhuma chamada real feita**: só liga depois
   de você confirmar as cotas no Google Cloud. Limite de **300 consultas por mês** (horário do Pacífico),
   contado antes de cada chamada, persistente, sem tentativas automáticas. **O resultado não é guardado
-  nem exportado** (termos do Google): some ao recarregar e a aba "Rotas" do Excel não tem valor do Google.
+  nem exportado** (termos do Google): some ao recarregar, e cada nova consulta conta outra chamada. Não há mais exportação para Excel.
   Veja [`docs/app-web-etapa-06.md`](docs/app-web-etapa-06.md) (inclui o checklist para ligar).
 
 Ainda não implementados: Transferegov no lote e no Excel, banco de dados e

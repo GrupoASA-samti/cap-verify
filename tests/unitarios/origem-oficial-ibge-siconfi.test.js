@@ -1,4 +1,4 @@
-// Protecao das requisicoes dos conectores IBGE (API de dados), Localidades do Brasil 2022 (arquivo do IBGE) e Siconfi:
+// Protecao das requisicoes dos conectores IBGE (API de dados) e Siconfi:
 // so as origens oficiais ja usadas no codigo, com redirecionamentos conferidos um a um (maximo de 3 saltos).
 // Testes ISOLADOS com fetch simulado: nada sai daqui (nem IBGE, nem Tesouro, nem Google).
 import test, { after } from 'node:test';
@@ -8,12 +8,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as origemIbge from '../../src/connectors/ibge/origem-oficial.js';
 import * as origemSiconfi from '../../src/connectors/siconfi/origem-oficial.js';
-import * as origemLocalidades from '../../src/connectors/localidades-ibge/origem-oficial.js';
 import { buscarMunicipioPorCodigo, listarMunicipios } from '../../src/connectors/ibge/localidades.js';
 import { buscarPopulacaoEstimada } from '../../src/connectors/ibge/populacao.js';
 import { buscarTransferenciasCorrentes, montarUrl } from '../../src/connectors/ibge/transferencias-correntes.js';
 import { buscarAnexoRgf } from '../../src/connectors/siconfi/rgf.js';
-import { obterLocalidades, limparCacheDeMemoria, URL_DO_ARQUIVO, ErroDeLocalidades } from '../../src/connectors/localidades-ibge/index.js';
 
 const IBGE = 'https://servicodados.ibge.gov.br';
 const SICONFI = 'https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rgf';
@@ -54,18 +52,6 @@ const MODULOS = [
       'subcaminho': `${SICONFI}/extra`,
       'escapa com ..': 'https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rgf/../../../outra',
       'documentação': 'https://apidatalake.tesouro.gov.br/docs/siconfi/',
-    },
-  },
-  {
-    nome: 'Localidades do Brasil 2022',
-    m: origemLocalidades,
-    host: 'geoftp.ibge.gov.br',
-    validas: [URL_DO_ARQUIVO],
-    caminho: new URL(URL_DO_ARQUIVO).pathname,
-    caminhosRecusados: {
-      'outro arquivo da mesma pasta': URL_DO_ARQUIVO.replace('Localidades_Brasil_shp.zip', 'outro.zip'),
-      'outra edição': URL_DO_ARQUIVO.replace('/2022/', '/2010/'),
-      'a pasta': URL_DO_ARQUIVO.replace('Localidades_Brasil_shp.zip', ''),
     },
   },
 ];
@@ -290,30 +276,4 @@ test('Siconfi RGF: chamada normal com redirect manual; redirecionamento http ou 
     await assert.rejects(comFetchGlobal(fn, () => buscarAnexoRgf(parametros)), origemSiconfi.ErroDeOrigemNaoPermitida, destino);
     assert.equal(chamadas.length, 1, `${destino}: não pode ser chamado`);
   }
-});
-
-test('Localidades do Brasil 2022: redirecionamento para fora e URL trocada são recusados; nada vai para o cache', async () => {
-  const pasta = await mkdtemp(path.join(tmpdir(), 'origem-localidades-'));
-  pastas.push(pasta);
-  limparCacheDeMemoria();
-  const chamadas = [];
-  const fn = async (u, init) => { chamadas.push({ u: String(u), init }); return redireciona('https://geoftp.ibge.gov.br.exemplo.com/Localidades_Brasil_shp.zip'); };
-  await assert.rejects(
-    obterLocalidades({ fetch: fn, pastaDoCache: pasta }),
-    (e) => e instanceof ErroDeLocalidades && /recusado por segurança/.test(e.message) && /domínio não permitido/.test(e.message),
-  );
-  assert.equal(chamadas.length, 1);
-  assert.equal(chamadas[0].u, URL_DO_ARQUIVO);
-  assert.equal(chamadas[0].init.redirect, 'manual');
-  assert.equal(chamadas[0].init.headers['User-Agent'], 'consulta-prefeituras-local/0.1');
-  assert.ok(chamadas[0].init.signal, 'o tempo limite continua valendo');
-
-  limparCacheDeMemoria();
-  let tentativas = 0;
-  await assert.rejects(
-    obterLocalidades({ fetch: async () => { tentativas++; return ok(); }, pastaDoCache: pasta, url: 'https://127.0.0.1/Localidades_Brasil_shp.zip' }),
-    /recusado por segurança/,
-  );
-  assert.equal(tentativas, 0, 'URL fora da regra não é chamada');
-  assert.deepEqual(await readdir(pasta), [], 'nada gravado no cache');
 });

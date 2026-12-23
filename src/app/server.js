@@ -6,7 +6,7 @@
  * - Rejeita requisicoes cujo cabecalho Host nao seja 127.0.0.1/localhost na
  *   porta do servidor (protecao contra DNS rebinding).
  * - So GET/HEAD, exceto POST em /api/lotes (criar/cancelar lote), PUT da
- *   conferencia manual e da selecao e POST das rotas; todos exigem
+ *   selecao e POST das rotas; todos exigem
  *   Content-Type application/json (impede formularios de outros sites) e, se
  *   houver cabecalho Origin, que seja esta mesma aplicacao.
  *   Arquivos estaticos por lista fixa (sem caminho livre).
@@ -25,12 +25,9 @@ import { consultarTudo } from './consolidar.js';
 import { obterMunicipios, buscar, listarUfs, aquecerCache, LIMITE_MAXIMO, SEM_PREFEITURA } from './municipios.js';
 import { criarGerenciadorDeLotes, ErroDeLote } from './lote.js';
 import { estadoDosCaches } from './cache-fontes.js';
-import { montarPlanilhas, gerarBuffer } from './exportar-excel.js';
-import { nomeBaseDoArquivo, salvarSemSobrescrever, lerExportacao, listarExportacoes, pastaDasExportacoes, TIPO_XLSX } from './exportacoes.js';
+import { listarExportacoes } from './exportacoes.js';
 import { lerVersaoDoApp, inserirVersaoNaPagina } from './versao.js';
-import { criarArmazenamento } from './manual-armazenamento.js';
-import { criarServicoManual, ErroManual, pastaDosDadosManuais } from './manual-servico.js';
-import { pastaDoCache, pastaDasPreferencias } from './caminhos.js';
+import { pastaDasPreferencias, pastaDosDados } from './caminhos.js';
 import { criarArmazenamentoDaSelecao, ErroDeSelecao } from './selecao-armazenamento.js';
 import { listarQuarentena } from './quarentena.js';
 import { carregarEnv } from './env.js';
@@ -43,6 +40,9 @@ import { criarSessaoLocal, lerCodigoDeEntrada } from './sessao-local.js';
 import { calcularDistancia } from '../connectors/google-rotas/index.js';
 import { obterLocalidades } from '../connectors/localidades-ibge/index.js';
 import { consultarIrregularidades } from '../connectors/transferegov-irregularidades/index.js';
+import { criarFilaDeIrregularidades } from './irregularidades-fila.js';
+import { resumirIrregularidades } from './irregularidades-resumo.js';
+import { explicarFalha } from './falhas-das-fontes.js';
 
 const HOST = '127.0.0.1';
 const PORTA = Number(process.env.PORT) || 3000;
@@ -51,7 +51,6 @@ const PASTA_PUBLICA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'p
 const ARQUIVOS_ESTATICOS = {
   '/': { arquivo: 'index.html', tipo: 'text/html; charset=utf-8' },
   '/app.js': { arquivo: 'app.js', tipo: 'text/javascript; charset=utf-8' },
-  '/manual.js': { arquivo: 'manual.js', tipo: 'text/javascript; charset=utf-8' },
   '/rotas.js': { arquivo: 'rotas.js', tipo: 'text/javascript; charset=utf-8' },
   '/estilo.css': { arquivo: 'estilo.css', tipo: 'text/css; charset=utf-8' },
 };
@@ -83,6 +82,14 @@ function responderJson(res, status, objeto) {
   responder(res, status, 'application/json; charset=utf-8', JSON.stringify(objeto));
 }
 
+/** A lista de municipios do IBGE nao veio: frase curta para a tela; o texto do erro segue para os detalhes. */
+function semListaDoIbge(res, erro) {
+  responderJson(res, 503, { erro: erro.message, mensagem: explicarFalha('ibge', erro).mensagem });
+}
+
+// ---- Registro de Irregularidade do Transferegov: uma fila so (lote e municipio avulso), em memoria, nada e gravado.
+const filaDeIrregularidades = criarFilaDeIrregularidades({ consultar: consultarIrregularidades });
+
 // ---- Consulta em lote (etapa 3) ------------------------------------------
 let listaParaResolver = [];
 const gerenciadorDeLotes = criarGerenciadorDeLotes({
@@ -92,39 +99,30 @@ const gerenciadorDeLotes = criarGerenciadorDeLotes({
     return m ? { nome: m.nome, uf: m.uf, semPrefeitura: Object.hasOwn(SEM_PREFEITURA, codigo) } : null;
   },
   estadoDosArquivos: estadoDosCaches,
+  irregularidades: filaDeIrregularidades,
 });
 
 const TAMANHO_MAXIMO_DO_CORPO = 20_000;
-// Uma conferencia com 50 ocorrencias de 1.000 caracteres chega a ~57 KB; 128 KB da folga e continua pequeno.
-const TAMANHO_MAXIMO_DO_CORPO_MANUAL = 128 * 1024;
-
-// ---- Conferencia manual do Transferegov (etapa 5): dados locais, nada e consultado no Transferegov ----
-const armazenamentoManual = criarArmazenamento({ pasta: pastaDosDadosManuais() });
-const servicoManual = criarServicoManual({ armazenamento: armazenamentoManual, obterMunicipios, semPrefeitura: SEM_PREFEITURA });
-
 // ---- Rotas ate a capital pelo Google (etapa 6): DESLIGADO por padrao; resultado so na tela, sem guardar ----
 // A chave vem do .env (ou do ambiente), fica so na memoria do servico e e apagada de process.env.
 carregarEnv();
 const rotasGoogleLigado = recursoLigado(process.env.GOOGLE_ROTAS_ATIVO);
 const chaveDoGoogle = process.env.GOOGLE_MAPS_ROUTES_API_KEY;
 delete process.env.GOOGLE_MAPS_ROUTES_API_KEY;
-// Pasta do cache (CACHE_DIR, senao <APP_DADOS>/cache, senao cache/ do projeto): a mesma regra para a lista de municipios e para
-// o arquivo de localidades (ver caminhos.js).
-const pastaDoCacheDeLocalidades = pastaDoCache();
 // Limites das rotas por cliente (15/12/2026): lidos do ambiente (.env pelo mecanismo de sempre). Ausente = padroes de sempre;
 // INVALIDO = o servico bloqueia as rotas sem ler nem gravar o contador (nunca cai no padrao em silencio).
 const configuracaoDasRotas = lerConfiguracaoDasRotas();
 const servicoRotasGoogle = criarServicoRotasGoogle({
   configuracao: { ativo: rotasGoogleLigado, chave: chaveDoGoogle },
   configuracaoDeRotas: configuracaoDasRotas,
-  contador: criarContador({ pasta: pastaDosDadosManuais(), ...(configuracaoDasRotas.valida ? { limite: configuracaoDasRotas.limiteMensal } : {}) }),
-  obterLocalidades: () => obterLocalidades({ pastaDoCache: pastaDoCacheDeLocalidades }),
+  contador: criarContador({ pasta: pastaDosDados(), ...(configuracaoDasRotas.valida ? { limite: configuracaoDasRotas.limiteMensal } : {}) }),
+  obterLocalidades: () => obterLocalidades(),
   calcularDistancia,
   obterMunicipios,
   semPrefeitura: SEM_PREFEITURA,
 });
 
-// Versao (do package.json): mostrada no rodape da pagina e citada na aba de notas do Excel. Sem ela, nenhum dos dois a cita.
+// Versao (do package.json): mostrada no rodape da pagina. Sem ela, o rodape nao a cita.
 const versaoDoApp = lerVersaoDoApp();
 
 /** Origem do navegador (quando enviada) precisa ser esta mesma aplicacao local. */
@@ -153,42 +151,6 @@ async function lerCorpoJson(req, limite = TAMANHO_MAXIMO_DO_CORPO) {
 
 function hostPermitido(cabecalhoHost) {
   return [`${HOST}:${PORTA}`, `localhost:${PORTA}`].includes(String(cabecalhoHost ?? '').toLowerCase());
-}
-
-/**
- * Rotas /api/transferegov-manual (conferencia manual). Devolve true se tratou a requisicao.
- *   GET  /estado               situacao do armazenamento (pronto/bloqueado, avisos)
- *   GET  ?codigos=a,b,c        selos (ate 100 codigos)
- *   GET  /:codigo              registro e historico
- *   PUT  /:codigo              grava uma revisao (JSON, origem local, versaoEsperada)
- */
-async function tratarRotaManual(req, res, url) {
-  if (url.pathname !== '/api/transferegov-manual' && !url.pathname.startsWith('/api/transferegov-manual/')) return false;
-  try {
-    const alvo = /^\/api\/transferegov-manual(?:\/([^/]*))?$/.exec(url.pathname)?.[1];
-    if (req.method === 'PUT') {
-      if (!alvo) return responderJson(res, 405, { erro: 'Método não permitido.' }), true;
-      if (!origemPermitida(req.headers.origin)) return responderJson(res, 403, { erro: 'Origem não permitida.' }), true;
-      const corpo = await lerCorpoJson(req, TAMANHO_MAXIMO_DO_CORPO_MANUAL);
-      responderJson(res, 200, await servicoManual.salvar(decodeURIComponent(alvo), corpo));
-      return true;
-    }
-    if (req.method !== 'GET' && req.method !== 'HEAD') return responderJson(res, 405, { erro: 'Método não permitido.' }), true;
-    if (alvo === 'estado') {
-      responderJson(res, 200, await servicoManual.estado());
-    } else if (alvo === undefined) {
-      const codigos = (url.searchParams.get('codigos') ?? '').split(',').map((c) => c.trim()).filter(Boolean);
-      responderJson(res, 200, await servicoManual.resumos(codigos));
-    } else {
-      responderJson(res, 200, await servicoManual.obter(decodeURIComponent(alvo)));
-    }
-    return true;
-  } catch (erro) {
-    if (erro instanceof ErroManual) return responderJson(res, erro.status, { erro: erro.message, ...erro.extra }), true;
-    if (erro instanceof ErroDeLote) return responderJson(res, erro.status, { erro: erro.message }), true;
-    if (erro instanceof URIError) return responderJson(res, 400, { erro: 'Endereço inválido.' }), true;
-    throw erro;
-  }
 }
 
 // ---- Selecao de municipios: um arquivo proprio na pasta de preferencias; guardar nao consulta nenhuma fonte ----
@@ -274,37 +236,32 @@ const servidor = http.createServer(async (req, res) => {
     // Antes de QUALQUER rota (inclusive a pagina e os arquivos estaticos): sem a sessao, nada e lido, gravado ou consultado.
     if (sessao.tratar(req, res, url)) return;
 
-    if (await tratarRotaManual(req, res, url)) return;
     if (await tratarRotaDaSelecao(req, res, url)) return;
     if (await tratarRotaGoogle(req, res, url)) return;
 
-    // Registro de irregularidade do Transferegov: so quando a pessoa clica, um por vez, sem guardar o resultado.
+    // Registro de irregularidade do Transferegov de UM municipio (acompanha a consulta do municipio). `novo=1` ignora o
+    // resultado recente. Passa pela fila unica: nunca ha duas consultas ao Transferegov ao mesmo tempo.
     if (url.pathname === '/api/transferegov-irregularidades') {
+      if (req.method !== 'GET') return responderJson(res, 405, { erro: 'Método não permitido.' });
       const codigo = url.searchParams.get('codigo') ?? '';
       if (!/^\d{7}$/.test(codigo)) {
         return responderJson(res, 400, { erro: 'Informe o código IBGE com exatamente 7 dígitos.' });
       }
-      const chaveDaConsulta = `transferegov:${codigo}`;
-      let consulta = emAndamento.get(chaveDaConsulta);
-      if (!consulta) {
-        if ([...emAndamento.keys()].some((c) => c.startsWith('transferegov:'))) {
-          return responderJson(res, 429, { erro: 'Já há uma consulta ao Transferegov em andamento. Aguarde e tente de novo.' });
-        }
-        let municipio;
-        try {
-          municipio = (await obterMunicipios()).itens.find((m) => m.codigoIbge === codigo);
-        } catch (erro) {
-          return responderJson(res, 503, { erro: erro.message });
-        }
-        if (!municipio) return responderJson(res, 404, { erro: 'Município não encontrado na lista do IBGE.' });
-        consulta = consultarIrregularidades({ codigoIbge: codigo, nome: municipio.nome, uf: municipio.uf })
-          .finally(() => emAndamento.delete(chaveDaConsulta));
-        emAndamento.set(chaveDaConsulta, consulta);
+      let municipio;
+      try {
+        municipio = (await obterMunicipios()).itens.find((m) => m.codigoIbge === codigo);
+      } catch (erro) {
+        return semListaDoIbge(res, erro);
       }
-      return responderJson(res, 200, await consulta);
+      if (!municipio) return responderJson(res, 404, { erro: 'Município não encontrado na lista do IBGE.' });
+      const resultado = await filaDeIrregularidades.pedir({ codigoIbge: codigo, nome: municipio.nome, uf: municipio.uf }, { novo: url.searchParams.get('novo') === '1' });
+      if (!resultado) return responderJson(res, 503, { erro: 'Consulta cancelada: o aplicativo está fechando.' });
+      const comResumo = { ...resultado, resumo: resumirIrregularidades(resultado) };
+      gerenciadorDeLotes.atualizarIrregularidade(codigo, comResumo);
+      return responderJson(res, 200, comResumo);
     }
 
-    // POST: criar, cancelar e exportar lotes (com Content-Type JSON e origem local).
+    // POST: criar e cancelar lotes (com Content-Type JSON e origem local).
     if (req.method === 'POST' && url.pathname.startsWith('/api/lotes')) {
       if (!origemPermitida(req.headers.origin)) {
         return responderJson(res, 403, { erro: 'Origem não permitida.' });
@@ -313,30 +270,12 @@ const servidor = http.createServer(async (req, res) => {
         if (url.pathname === '/api/lotes') {
           const corpo = await lerCorpoJson(req);
           // Garante a lista carregada para validar os codigos (mesmo cache da busca).
-          listaParaResolver = (await obterMunicipios()).itens;
-          return responderJson(res, 202, gerenciadorDeLotes.criar(corpo?.codigos));
-        }
-        const exportacao = /^\/api\/lotes\/([0-9a-f]{6,20})\/exportar$/.exec(url.pathname);
-        if (exportacao) {
-          await lerCorpoJson(req); // exige Content-Type JSON, como os demais POST
-          const lote = gerenciadorDeLotes.obter(exportacao[1]);
-          if (!lote) return responderJson(res, 404, { erro: 'Lote não encontrado.' });
-          if (lote.estado === 'em-andamento') throw new ErroDeLote('Aguarde o lote terminar antes de exportar.', 409);
-          if (!lote.itens.some((i) => i.estado === 'concluido')) {
-            throw new ErroDeLote('Nenhum município deste lote foi consultado; não há o que exportar.', 409);
+          try {
+            listaParaResolver = (await obterMunicipios()).itens;
+          } catch (erro) {
+            return semListaDoIbge(res, erro);
           }
-          // Conferencias manuais vigentes (se o armazenamento estiver bloqueado, falha: 503).
-          const manuais = await servicoManual.atuaisParaExportacao(lote.itens.map((i) => i.codigoIbge));
-          const { abas, contagens } = montarPlanilhas(lote, gerenciadorDeLotes.obterResultados(lote.id), { versaoDoApp, manuais });
-          const buffer = await gerarBuffer(abas);
-          const salvo = await salvarSemSobrescrever(buffer, nomeBaseDoArquivo(lote.id));
-          return responderJson(res, 201, {
-            arquivo: salvo.nome,
-            bytes: salvo.bytes,
-            pasta: path.basename(pastaDasExportacoes()),
-            linhasPorAba: contagens,
-            download: `/api/exportacoes/${salvo.nome}`,
-          });
+          return responderJson(res, 202, gerenciadorDeLotes.criar(corpo?.codigos));
         }
         const cancelamento = /^\/api\/lotes\/([0-9a-f]{6,20})\/cancelar$/.exec(url.pathname);
         if (cancelamento) {
@@ -346,7 +285,6 @@ const servidor = http.createServer(async (req, res) => {
         return responderJson(res, 404, { erro: 'Não encontrado.' });
       } catch (erro) {
         if (erro instanceof ErroDeLote) return responderJson(res, erro.status, { erro: erro.message });
-        if (erro instanceof ErroManual) return responderJson(res, erro.status, { erro: erro.message });
         throw erro;
       }
     }
@@ -362,34 +300,15 @@ const servidor = http.createServer(async (req, res) => {
     // Lista SO nome e data (lida do nome) dos arquivos em quarentena, para o aviso dos que tem mais de 90 dias.
     // So leitura (GET): nao ha rota para apagar, mover ou restaurar, e os arquivos nao sao abertos.
     if (url.pathname === '/api/quarentena') {
-      return responderJson(res, 200, await listarQuarentena(pastaDosDadosManuais()));
+      return responderJson(res, 200, await listarQuarentena(pastaDosDados()));
     }
 
-    // Lista SO metadados (nome e data) das exportacoes, para o aviso das que tem mais de 90 dias.
-    // So leitura (GET): nao ha rota para apagar, e o conteudo dos arquivos nao e aberto.
+    // Lista SO metadados (nome e data) dos arquivos da pasta exportacoes/ (planilhas de versoes antigas e relatorios de busca de
+    // dados pessoais), para o aviso dos que tem mais de 90 dias. So leitura: o aplicativo nao gera, serve nem apaga planilhas.
     if (url.pathname === '/api/exportacoes') {
       return responderJson(res, 200, await listarExportacoes());
     }
 
-    // Download de uma exportacao ja gravada: so por nome, validado de forma estrita.
-    const download = /^\/api\/exportacoes\/([^/]+)$/.exec(url.pathname);
-    if (download) {
-      let nome;
-      try {
-        nome = decodeURIComponent(download[1]);
-      } catch {
-        return responderJson(res, 400, { erro: 'Nome de arquivo inválido.' });
-      }
-      const conteudo = await lerExportacao(nome);
-      if (!conteudo) return responderJson(res, 404, { erro: 'Arquivo de exportação não encontrado.' });
-      res.writeHead(200, {
-        'Content-Type': TIPO_XLSX,
-        'Content-Disposition': `attachment; filename="${nome}"`,
-        'Content-Length': conteudo.length,
-        ...CABECALHOS_DE_SEGURANCA,
-      });
-      return res.end(req.method === 'HEAD' ? undefined : conteudo);
-    }
     const consultaDeLote = /^\/api\/lotes\/([0-9a-f]{6,20})(?:\/municipios\/(\d{7}))?$/.exec(url.pathname);
     if (consultaDeLote) {
       const [, idDoLote, codigo] = consultaDeLote;
@@ -414,7 +333,7 @@ const servidor = http.createServer(async (req, res) => {
       try {
         lista = await obterMunicipios();
       } catch (erro) {
-        return responderJson(res, 503, { erro: erro.message });
+        return semListaDoIbge(res, erro);
       }
       const resultado = buscar(lista.itens, { busca, uf, limite: limiteTexto ?? undefined });
       return responderJson(res, 200, { ...resultado, meta: lista.meta });
@@ -425,7 +344,7 @@ const servidor = http.createServer(async (req, res) => {
         const lista = await obterMunicipios();
         return responderJson(res, 200, { ufs: listarUfs(lista.itens), meta: lista.meta });
       } catch (erro) {
-        return responderJson(res, 503, { erro: erro.message });
+        return semListaDoIbge(res, erro);
       }
     }
 
@@ -467,11 +386,12 @@ const encerramento = criarEncerramentoOrdenado({
   servidor,
   antes: () => {
     const lote = gerenciadorDeLotes.atual();
-    if (lote?.estado === 'em-andamento') gerenciadorDeLotes.cancelar(lote.id);
+    if (lote) gerenciadorDeLotes.cancelar(lote.id);
+    filaDeIrregularidades.esvaziar();
   },
   tarefas: () => {
     const lote = gerenciadorDeLotes.atual();
-    return [...emAndamento.values(), ...(lote?.estado === 'em-andamento' ? [gerenciadorDeLotes.aguardar(lote.id)] : [])];
+    return [...emAndamento.values(), ...(lote?.estado === 'em-andamento' ? [gerenciadorDeLotes.aguardar(lote.id)] : []), ...[filaDeIrregularidades.emCurso()].filter(Boolean)];
   },
 });
 process.on(EVENTO_DE_ENCERRAMENTO, () => { encerramento.encerrar(); });
@@ -496,16 +416,4 @@ servidor.listen(PORTA, HOST, () => {
     else console.warn(`[rotas google] ATIVO, mas BLOQUEADO (${e.situacao}). Nenhuma chamada será feita até resolver.`);
     if (e.situacao !== 'configuracao-invalida' && !e.configuracao?.valida) console.warn('[rotas google] a configuração dos limites (.env) é inválida e precisa ser corrigida antes de ligar o recurso.');
   }).catch(() => console.warn('[rotas google] não foi possível ler o estado do contador.'));
-  // Prepara os dados manuais (cria a pasta, confere o arquivo). Se estiver corrompido, o servidor continua de pe,
-  // mas a conferencia manual fica bloqueada e a interface mostra o motivo (nada e sobrescrito).
-  armazenamentoManual.iniciar().then(
-    () => {
-      armazenamentoManual.estado().then((e) => {
-        // Mensagens fixas: o aviso e o motivo reais trazem nome de arquivo, codigo de municipio ou trecho do conteudo, e ficam so na tela.
-        if (e.aviso) console.warn('[dados manuais] AVISO: o arquivo de dados exigiu atenção ao iniciar (por exemplo, uma restauração). Os detalhes aparecem na tela do aplicativo e não são registrados aqui.');
-        if (e.estado === 'bloqueado') console.error('[dados manuais] BLOQUEADO: a conferência manual ficou bloqueada e nada foi sobrescrito. O motivo aparece na tela do aplicativo e não é registrado aqui.');
-      }).catch(() => {});
-    },
-    (erro) => console.error(comCodigoDoErro('[dados manuais] falha ao iniciar. Os detalhes não são registrados.', erro)),
-  );
 });

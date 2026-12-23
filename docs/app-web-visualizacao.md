@@ -91,3 +91,29 @@ alterou o servidor (a versão no rodapé, acima, é outra mudança e passa pelo 
   medição no navegador real (56 de 56 elementos técnicos ocultos no simplificado e 0 de 56 no detalhado; atribuição do Google sempre visível).
   Não foi usado o servidor do projeto nem dado real.
 - **Não verificado:** leitores de tela de verdade (só a marcação), outros navegadores além do do app, e impressão.
+
+## Falha de uma fonte (23/12/2026)
+
+Quando uma fonte não entrega a informação, os dois modos mostram uma frase curta; o motivo técnico (o mesmo de antes) fica só no
+detalhado, em "Detalhes técnicos", recolhido. O que o texto acima diz sobre "motivos" aparecerem nos dois modos passa a valer para a frase.
+
+- Regra em `src/app/falhas-das-fontes.js`: tipo do erro ou texto fixo escrito pelos conectores. Causas: não encontrado, conexão, tempo
+  esgotado, resposta de erro do serviço, formato inesperado, endereço recusado, cálculo impossível e desconhecida.
+- A mesma frase em dois ou mais campos aparece uma vez no alto do bloco; cada campo continua com o selo "indisponível" e sem valor.
+- Também na lista de municípios do IBGE, no aviso de cópia antiga (CAPAG/CAUC), no Transferegov e na dica da tabela do lote (só quando o
+  bloco inteiro falhou).
+- **Revisão (23/12/2026):** resposta do Siconfi sem a lista `items` agora é formato inesperado e encerra a busca (lista vazia segue
+  para o período anterior, como antes). Transferegov separa tempo, rede e erro não identificado. Causas acrescentadas: informação
+  repetida (nenhuma é escolhida) e resposta não confirmada como do município.
+- **Sem segurança para separar:** consulta do Transferegov não confirmada (a tela do site às vezes ignora o filtro); indicador A e
+  Siconfi quando o item esperado some de uma resposta bem formada (ausência x mudança de rótulo). Rotas do Google e erros do
+  servidor local não mudaram.
+- Testes: `tests/unitarios/mensagens-de-falha.test.js` (dados simulados). Tela conferida com servidor simulado, em computador e em 375 px.
+
+**0.8.8 (23/12/2026):** sem a lista de municípios do IBGE, a busca, as UFs, o Transferegov e o lote respondem 503 com a frase simples e
+nenhum município é aceito; o detalhe técnico fica na busca, só no modo detalhado. Na tabela do lote a frase da fonte que falhou (inteira ou
+em parte) fica escrita na célula, nos dois modos; o motivo técnico fica em "Ver detalhes". Teste: `lista-de-municipios-falha.test.js`.
+
+**Depois do 0.8.8 (23/12/2026), sem pacote:** município do lote com falha total mostrava o texto bruto do erro no mouse, também no
+simplificado. Agora o mouse mostra só "Não foi possível consultar este município." e o texto técnico fica em "Detalhes técnicos",
+recolhido, apenas no detalhado.

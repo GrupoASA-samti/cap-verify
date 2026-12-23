@@ -65,12 +65,12 @@ function resolver(env, variavel, derivado, padrao) {
   return { caminho: padrao, origem: 'padrao' };
 }
 
-/** Pasta dos dados (conferencias manuais, contador do Google, copias de recuperacao e quarentena). */
+/** Pasta dos dados (contador do Google, conferencias antigas, copias de recuperacao e quarentena). */
 export function pastaDosDados(env = process.env) {
   return resolver(env, 'DADOS_DIR', 'dados', PADROES_SEM_APP_DADOS.dados).caminho;
 }
 
-/** Pasta das exportacoes para Excel. */
+/** Pasta exportacoes/: planilhas de versoes anteriores e relatorios da busca de dados pessoais. */
 export function pastaDasExportacoes(env = process.env) {
   return resolver(env, 'EXPORT_DIR', 'exportacoes', PADROES_SEM_APP_DADOS.exportacoes).caminho;
 }

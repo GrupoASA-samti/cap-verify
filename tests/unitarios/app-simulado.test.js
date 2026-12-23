@@ -13,7 +13,6 @@ import http from 'node:http';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import readExcelFile from 'read-excel-file/node';
 import { BASE_TEMPORARIA_PADRAO, CODIGOS, adquirirTrava, executarPrototipo } from '../../desktop/ciclo.js';
 import { ambienteDoAppSimulado, iniciarAppSimulado, resumirEventos } from '../../desktop/simulacao/app-simulado.js';
 import { MUNICIPIO_FICTICIO, URL_DA_PLANILHA, URL_DO_CSV, responderSimulado } from '../../desktop/simulacao/fontes-falsas.js';
@@ -240,7 +239,7 @@ function edgeFalso(aoAbrir) {
   };
 }
 
-test('fluxo completo no app REAL isolado: página, municípios fictícios, consulta com todas as fontes, exportação e limpeza', SO_WINDOWS, async () => {
+test('fluxo completo no app REAL isolado: página, municípios fictícios, consulta com todas as fontes, nada gravado e limpeza', SO_WINDOWS, async () => {
   const baseDoTeste = await baseDeTeste();
   const trava = `\\\\.\\pipe\\cp-sim-${process.pid}-${Date.now()}`;
   const visto = {};
@@ -280,12 +279,9 @@ test('fluxo completo no app REAL isolado: página, municípios fictícios, consu
         visto.estadoDoLote = lote.estado;
         visto.resultado = (await pedir(`${origem}/api/lotes/${id}/municipios/${MUNICIPIO_FICTICIO.codigoIbge}`)).json();
 
-        const exportado = await pedir(`${origem}/api/lotes/${id}/exportar`, { metodo: 'POST', cabecalhos: json, corpo: '{}' });
-        visto.exportacao = exportado.json();
-        visto.arquivoNaPastaTemporaria = existsSync(path.join(visto.appDados, 'exportacoes', visto.exportacao.arquivo));
-        visto.abas = await readExcelFile((await pedir(`${origem}${visto.exportacao.download}`)).bytes);
+        visto.exportacao = (await pedir(`${origem}/api/lotes/${id}/exportar`, { metodo: 'POST', cabecalhos: json, corpo: '{}' })).status;
         visto.rotas = await pedir(`${origem}/api/rotas-google/consulta/${MUNICIPIO_FICTICIO.codigoIbge}`, { metodo: 'POST', cabecalhos: json, corpo: '{}' });
-        visto.gravado = (await readdir(visto.appDados, { recursive: true })).map((p) => p.replaceAll('\\', '/'));
+        visto.gravado = (await readdir(visto.appDados, { recursive: true }).catch(() => [])).map((p) => p.replaceAll('\\', '/'));
         visto.envFileCriado = existsSync(visto.ambiente.ENV_FILE);
       } catch (erro) {
         falhaNoFluxo = erro;
@@ -308,12 +304,9 @@ test('fluxo completo no app REAL isolado: página, municípios fictícios, consu
   assert.equal(valor('capag', 'capag.classificacao'), 'B');
   assert.match(valor('cauc', 'cauc.itens'), /^3 itens/);
 
-  assert.match(visto.exportacao.arquivo, /\.xlsx$/);
-  assert.equal(visto.arquivoNaPastaTemporaria, true, 'a exportação foi gravada em <APP_DADOS>/exportacoes (temporária)');
-  assert.ok(JSON.stringify(visto.abas).includes('Município Fictício de Teste'));
-  assert.doesNotMatch(JSON.stringify(visto.abas), /Tauá/);
+  assert.equal(visto.exportacao, 404, 'não há mais exportação');
   assert.equal(visto.rotas.status, 403, 'rotas do Google desligadas');
-  assert.ok(visto.gravado.includes('cache/municipios.json'));
+  assert.deepEqual(visto.gravado.filter((p) => /^(cache|exportacoes)\/|\.xlsx$/.test(p)), [], 'nenhum resultado consultado vai para o disco');
   assert.equal(visto.envFileCriado, false, 'o .env temporário nunca existiu');
 
   const i = r.isolamento;
@@ -330,7 +323,7 @@ test('fluxo completo no app REAL isolado: página, municípios fictícios, consu
   assert.equal(r.servidorEncerrado, true);
   assert.equal(vivo(r.pidDoServidor), false);
   assert.equal(r.temporariosRemovidos, true);
-  assert.equal(existsSync(r.base), false, 'APP_DADOS (com a exportação) apagada');
+  assert.equal(existsSync(r.base), false, 'APP_DADOS temporária apagada');
   assert.equal(r.travaLiberada, true);
   const livre = await adquirirTrava(trava);
   assert.ok(livre);
@@ -389,5 +382,5 @@ test('desktop/simulacao: sem dependências novas e sem tocar no código do app',
     assert.doesNotMatch(fonte, /AIza|api[_-]?key\s*=/i, arquivo);
   }
   const pacote = JSON.parse(await readFile(path.join(RAIZ, 'package.json'), 'utf8'));
-  assert.deepEqual(Object.keys(pacote.dependencies).sort(), ['read-excel-file', 'write-excel-file']);
+  assert.deepEqual(Object.keys(pacote.dependencies).sort(), ['read-excel-file']);
 });

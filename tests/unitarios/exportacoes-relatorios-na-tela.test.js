@@ -36,21 +36,6 @@ async function abrir(lista) {
 const ver = (no, modo) => normalizar(textoVisivel(no, modo));
 const data = (a) => new Date(a.modificadoEm).toLocaleDateString('pt-BR');
 
-test('relatórios não entram na lista de exportações anteriores (não há download) e não contam no título', async () => {
-  const lista = [planilha(0), relatorio({ antiga: false, idadeEmDias: 1 }), planilha(1)];
-  const pagina = await abrir(lista);
-  const itens = pagina.elemento('exportacoes-anteriores-lista').querySelectorAll('li');
-  assert.equal(itens.length, 2);
-  assert.equal(pagina.elemento('exportacoes-anteriores-titulo').textContent, 'Exportações anteriores (2)');
-  const nomes = itens.map((li) => li.querySelector('a').getAttribute('download'));
-  assert.ok(!nomes.some((n) => n.endsWith('.json')), 'nenhum link de download para relatório');
-});
-
-test('só relatórios na pasta: a lista de planilhas fica escondida', async () => {
-  const pagina = await abrir([relatorio({ antiga: false, idadeEmDias: 1 })]);
-  assert.equal(pagina.elemento('exportacoes-anteriores').hidden, true);
-});
-
 test('aviso dos 90 dias com relatório antigo: o tipo aparece nos dois modos; o nome do arquivo só no detalhado', async () => {
   const antiga = planilha(0, { idadeEmDias: 200, antiga: true });
   const rel = relatorio();

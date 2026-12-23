@@ -2,6 +2,8 @@
 
 ## Status (18/12/2026): consulta **sob demanda** pela tela de acesso livre (ver "Consulta do Registro de Irregularidade")
 
+> **22/12/2026:** a exportação para Excel foi removida; o que este documento diz sobre abas e planilha é histórico.
+
 O texto abaixo, até a atualização de 18/12/2026, é o **registro histórico** da investigação de 06/11/2026 (quando não havia
 conector). Continua válido que **não há API ou CSV aberto** com o registro de irregularidades.
 
@@ -125,9 +127,11 @@ resultado; o conector não importa módulo de disco, registro ou cache. Ressalva
 código-fonte e nesta documentação e aparece na tela como fonte; e isto vale para o **código do aplicativo**, não para registros
 do site do governo, da rede ou de programas de segurança do computador.
 
-**Na tela:** botão "Consultar registro de irregularidades" no resultado de um município, num bloco próprio. **Só roda no clique**,
-uma consulta por vez; o resultado **não é salvo, não vai para o lote nem para o Excel**. Rota:
-`GET /api/transferegov-irregularidades?codigo=<IBGE>`.
+**Na tela (desde 21/12/2026, a pedido do usuário):** a consulta **acompanha a consulta do município** (avulsa ou em lote), sem
+outro clique. Ver "Integração ao fluxo" abaixo. O resultado **não é salvo em disco** (fora a planilha que a pessoa exporta) **e não preenche a
+conferência manual**. Rota: `GET /api/transferegov-irregularidades?codigo=<IBGE>` (`&novo=1` ignora o resultado recente).
+
+(Até o candidato 0.4.1 era um botão no resultado de um município, só no clique e fora do lote.)
 
 **Destinos permitidos** (`origem-oficial.js`): só `https`, porta padrão, host e caminho exatos:
 
@@ -173,3 +177,56 @@ console e do resultado (inclusive em falha) e o conector fora do lote, do Excel,
 **Estado no registro da mudança (18/12/2026):** **27 de 27** testes direcionados aprovados
 (`transferegov-irregularidades.test.js` e `sem-telemetria.test.js`, sem chamadas reais). A **suíte completa não foi executada**.
 A validação com o site real cobriu **apenas Sousa-PB**.
+
+## Integração ao fluxo (21/12/2026)
+
+**Quando consulta:** só quando a pessoa clica em "Consultar" (um município) ou em "Consultar selecionados" (lote de até 30).
+Abrir a página, buscar ou selecionar **não consulta nada**.
+
+**Limite (`src/app/irregularidades-fila.js`), escolhido para não sobrecarregar a tela pública:**
+
+| Regra | Valor |
+|---|---|
+| Consultas ao mesmo tempo no aplicativo | **1** (lote e avulsas na mesma fila) |
+| Pausa entre uma e outra | 3 s |
+| Municípios por lote | 30 (o limite que o lote já tinha) |
+| Reaproveitamento em memória de resultado `ok`/`parcial` | 15 min; falha nunca |
+| Parada por falhas | 3 seguidas: o resto do lote sai "não consultado" |
+
+Cada consulta leva cerca de 20 s (Sousa) e no máximo 30 s: **um lote de 30 pode levar de 10 a 17 minutos** no Transferegov. As
+quatro fontes e a exportação **não esperam** por ele. O pedido de um município avulso passa à frente do lote. "Cancelar lote"
+tira da fila o que ainda não começou; um lote novo faz o mesmo com o anterior. Os limites valem **por computador**: várias
+instalações na mesma rede somam.
+
+**Resumo (`src/app/irregularidades-resumo.js`):** só "Inadimplente" (em aberto) e "Inadimplência Excluída" são classificadas; outra
+situação aparece pelo nome. As datas vêm do evento correspondente (em aberto: a mais antiga entre os registros, pelo evento
+"Inadimplente" mais recente de cada um; excluídas: a última exclusão), **nunca da "Data do Registro"**. Sem registros, o texto diz
+que isso **não significa que o município esteja regular**. Com mais registros que os 15 lidos, o texto começa por "Nos N registros
+lidos, de T". Registros de mais de um CNPJ geram aviso (podem não ser da prefeitura).
+
+**Onde aparece:** resultado do município (resumo e "Ver registros do Transferegov"), coluna "Transferegov (consulta)" do lote, lista
+de municípios selecionados e topo da conferência manual.
+
+**Não testado com o site real:** o lote, a fila e a parada por falhas (só com consultas simuladas); nenhuma chamada real foi feita
+nesta mudança.
+
+### Na planilha (21/12/2026)
+
+A exportação do lote leva o que a consulta tinha **na hora da exportação**, sem consultar de novo:
+
+- **"Transferegov (consulta)"**, uma linha por município: situação da consulta (`consulta completa`, `PARCIAL`, `INDISPONÍVEL`,
+  `NÃO CONSULTADO`), registros lidos e total do site, em aberto e a data mais antiga do evento "Inadimplente", excluídos e a data mais
+  recente do evento "Inadimplência Excluída", outras situações, CNPJs, avisos, coleta e URL.
+- **"Transferegov registros"**, uma linha por registro lido (`EM ABERTO`, `EXCLUÍDA`, `OUTRA SITUAÇÃO`), com as datas dos eventos. A
+  "Data do Registro" aparece com o aviso de que não é o início da dívida.
+- **Resumo:** 6 colunas com o mesmo conteúdo resumido.
+
+Contagem sem leitura segura fica **vazia** (um zero só aparece quando todos os registros foram lidos e há outros grupos). "Nenhum
+registro encontrado" vem com o aviso de que **não comprova regularidade**. Município na fila, em consulta ou cancelado sai como
+`NÃO CONSULTADO` com o motivo, e a tela pergunta antes de exportar assim. Uma consulta avulsa bem-sucedida atualiza o lote que tem o
+município; uma falha nunca substitui o que já havia. Limite: o resultado vive na memória do aplicativo, junto com o lote.
+
+## Texto quando não há registros (0.8.3, 23/12/2026, pedido do usuário)
+
+Consulta completa sem registros mostra **"SICONV OK — ausência de registros não comprova regularidade"**, com o aviso completo no
+resultado. Consulta parcial, falha ou não feita nunca mostram OK.

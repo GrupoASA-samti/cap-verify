@@ -107,14 +107,6 @@ test('só reconhece o padrão exato do relatório; outros .json e nomes parecido
   assert.deepEqual(r.arquivos.map((a) => a.nome).sort(), Object.keys(RELATORIOS).sort());
 });
 
-test('o relatório não tem download: o nome de relatório não passa na validação do download de planilhas', async () => {
-  const { NOME_VALIDO, NOME_DE_RELATORIO_VALIDO, caminhoSeguroDeExportacao } = await import('../../src/app/exportacoes.js');
-  const pasta = await pastaComArquivos(RELATORIOS);
-  assert.equal(NOME_VALIDO.test('busca-dados-pessoais_2026-11-29_120000.json'), false);
-  assert.equal(NOME_DE_RELATORIO_VALIDO.test('busca-dados-pessoais_2026-11-29_120000.json'), true);
-  assert.equal(await caminhoSeguroDeExportacao('busca-dados-pessoais_2026-11-29_120000.json', pasta), null);
-});
-
 test('pasta inexistente: lista vazia, sem erro e sem criar a pasta', async () => {
   const base = await mkdtemp(path.join(tmpdir(), 'exportacoes-antigas-'));
   pastas.push(base);

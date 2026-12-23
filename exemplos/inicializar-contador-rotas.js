@@ -11,7 +11,7 @@ import { carregarEnv } from '../src/app/env.js';
 import { recursoLigado } from '../src/app/rotas-google.js';
 import { criarContador, ErroDeContador, NOME_DO_ARQUIVO } from '../src/app/rotas-contador.js';
 import { descreverProblemas, lerConfiguracaoDasRotas } from '../src/app/rotas-configuracao.js';
-import { pastaDosDadosManuais } from '../src/app/manual-servico.js';
+import { pastaDosDados } from '../src/app/caminhos.js';
 
 carregarEnv();
 const configuracao = lerConfiguracaoDasRotas();
@@ -21,7 +21,7 @@ if (recursoLigado(process.env.GOOGLE_ROTAS_ATIVO)) {
   process.exit(1);
 }
 
-const pasta = pastaDosDadosManuais();
+const pasta = pastaDosDados();
 try {
   const resultado = await criarContador({ pasta }).inicializar();
   const mensagens = {

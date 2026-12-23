@@ -1,24 +1,17 @@
 // Testes do conector das coordenadas do IBGE (Localidades do Brasil 2022): ZIP, shapefile, extracao de sedes e
-// capitais, travas de contagem e cache. Tudo com dados de TESTE em memoria; nenhuma rede.
-import test, { afterEach } from 'node:test';
+// capitais, travas de contagem (dados de TESTE) e a tabela incluida no programa (dados reais do IBGE). Nenhuma rede.
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readdir, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { crc32, lerEntradasDoZip, ErroDeZip } from '../../src/connectors/localidades-ibge/zip.js';
 import { lerPontos, lerDbf, ErroDeShapefile } from '../../src/connectors/localidades-ibge/shapefile.js';
 import { extrairSedesECapitais, ErroDeLocalidades, CONTAGENS_ESPERADAS } from '../../src/connectors/localidades-ibge/localidades.js';
 import {
-  obterLocalidades, limparCacheDeMemoria, distanciaEmLinhaRetaEmMetros, URL_DO_ARQUIVO, CAPITAIS_ESTADUAIS, capitalDaUf, ehCapitalEstadual,
+  obterLocalidades, distanciaEmLinhaRetaEmMetros, CAPITAIS_ESTADUAIS, capitalDaUf, ehCapitalEstadual,
 } from '../../src/connectors/localidades-ibge/index.js';
 import { montarZipDeLocalidades, construirZip, CONTAGENS_DE_TESTE } from './suporte-localidades.js';
 
-const pastas = [];
-afterEach(async () => {
-  limparCacheDeMemoria();
-  for (const p of pastas.splice(0)) await rm(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-});
-const novaPasta = async () => { const p = await mkdtemp(path.join(tmpdir(), 'localidades-teste-')); pastas.push(p); return p; };
 const extrair = (opcoes) => extrairSedesECapitais(montarZipDeLocalidades(opcoes), { contagens: CONTAGENS_DE_TESTE });
 
 // ------------------------------------------------------------------ capitais
@@ -184,99 +177,63 @@ test('distancia em linha reta (so para conferir plausibilidade): Taua-Fortaleza 
   assert.equal(distanciaEmLinhaRetaEmMetros(r.capitais.CE, r.capitais.CE), 0);
 });
 
-// -------------------------------------------------------------------- cache
-function fetchSimulado(zip, { status = 200, falhar = false } = {}) {
-  const chamadas = [];
-  const f = async (url, opcoes) => {
-    chamadas.push({ url, opcoes });
-    if (falhar) throw new Error('rede caiu');
-    return {
-      ok: status === 200, status,
-      headers: { get: (n) => ({ 'last-modified': 'Wed, 19 Nov 2025 19:15:00 GMT', 'content-length': String(zip.length) })[n.toLowerCase()] ?? null },
-      arrayBuffer: async () => zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.length),
-    };
-  };
-  f.chamadas = chamadas;
-  return f;
-}
-
-test('obterLocalidades baixa uma vez, guarda so dados do IBGE em cache/ e reaproveita (memoria e disco)', async () => {
-  const pasta = await novaPasta();
-  const zip = montarZipDeLocalidades();
-  const f = fetchSimulado(zip);
-  const agora = () => new Date('2026-11-09T12:00:00Z');
-  const a = await obterLocalidades({ fetch: f, pastaDoCache: pasta, agora, contagens: CONTAGENS_DE_TESTE });
-  assert.equal(f.chamadas.length, 1);
-  assert.equal(f.chamadas[0].url, URL_DO_ARQUIVO);
-  assert.equal(a.fonte.url, URL_DO_ARQUIVO);
-  assert.match(a.fonte.sha256DoZip, /^[0-9a-f]{64}$/);
-  assert.equal(a.fonte.tamanhoDoZipEmBytes, zip.length);
-  assert.equal(a.fonte.datum, 'SIRGAS 2000 (EPSG:4674)');
-  assert.equal(a.fonte.desatualizado, false);
-  assert.equal(a.sedes['2313302'].nome, 'Tauá');
-
-  await obterLocalidades({ fetch: f, pastaDoCache: pasta, agora, contagens: CONTAGENS_DE_TESTE });
-  assert.equal(f.chamadas.length, 1, 'memoria');
-  limparCacheDeMemoria();
-  const c = await obterLocalidades({ fetch: f, pastaDoCache: pasta, agora, contagens: CONTAGENS_DE_TESTE });
-  assert.equal(f.chamadas.length, 1, 'disco');
-  assert.equal(c.sedes['2313302'].latitude, -6.001725);
-
-  assert.deepEqual(await readdir(pasta), ['localidades-ibge-2022.json']);
-  const texto = await readFile(path.join(pasta, 'localidades-ibge-2022.json'), 'utf8');
-  assert.doesNotMatch(texto, /google|routes|X-Goog|AIza/i, 'o cache do IBGE nao tem nada do Google');
-});
-
-test('cache vencido (30 dias) baixa de novo; se o IBGE falhar, usa a copia antiga marcada como desatualizada', async () => {
-  const pasta = await novaPasta();
-  const zip = montarZipDeLocalidades();
-  const f1 = fetchSimulado(zip);
-  await obterLocalidades({ fetch: f1, pastaDoCache: pasta, agora: () => new Date('2026-11-09T12:00:00Z'), contagens: CONTAGENS_DE_TESTE });
-  limparCacheDeMemoria();
-  const depois = () => new Date('2026-12-15T12:00:00Z');
-  const f2 = fetchSimulado(zip);
-  await obterLocalidades({ fetch: f2, pastaDoCache: pasta, agora: depois, contagens: CONTAGENS_DE_TESTE });
-  assert.equal(f2.chamadas.length, 1, 'venceu: baixou de novo');
-
-  limparCacheDeMemoria();
-  const muitoDepois = () => new Date('2027-02-20T12:00:00Z');
-  const f3 = fetchSimulado(zip, { falhar: true });
-  const antiga = await obterLocalidades({ fetch: f3, pastaDoCache: pasta, agora: muitoDepois, contagens: CONTAGENS_DE_TESTE });
-  assert.equal(antiga.fonte.desatualizado, true);
-  assert.match(antiga.fonte.motivoDesatualizado, /Nao foi possivel baixar/);
-  assert.equal(antiga.sedes['2313302'].nome, 'Tauá');
-});
-
-test('sem cache e com falha (rede, HTTP 500, ZIP ruim, arquivo grande demais): erro claro, sem coordenada inventada', async () => {
-  const zip = montarZipDeLocalidades();
-  for (const [descricao, f, padrao] of [
-    ['rede', fetchSimulado(zip, { falhar: true }), /Nao foi possivel baixar/],
-    ['http 500', fetchSimulado(zip, { status: 500 }), /HTTP 500/],
-    ['zip ruim', fetchSimulado(Buffer.from('nao e zip'.repeat(10))), ErroDeZip],
-  ]) {
-    limparCacheDeMemoria();
-    const pasta = await novaPasta();
-    await assert.rejects(obterLocalidades({ fetch: f, pastaDoCache: pasta, contagens: CONTAGENS_DE_TESTE }), (e) => (padrao instanceof RegExp ? padrao.test(e.message) : e instanceof padrao || e instanceof ErroDeLocalidades), descricao);
-    assert.deepEqual(await readdir(pasta), [], `${descricao}: nada gravado`);
-  }
-  limparCacheDeMemoria();
-  const grande = { ok: true, status: 200, headers: { get: (n) => (n.toLowerCase() === 'content-length' ? String(80 * 1024 * 1024) : null) }, arrayBuffer: async () => new ArrayBuffer(0) };
-  await assert.rejects(obterLocalidades({ fetch: async () => grande, pastaDoCache: await novaPasta(), contagens: CONTAGENS_DE_TESTE }), /maior que o limite/);
-});
-
-test('cache em disco corrompido ou de formato antigo e ignorado (baixa de novo)', async () => {
-  const pasta = await novaPasta();
-  await writeFile(path.join(pasta, 'localidades-ibge-2022.json'), '{ corrompido');
-  const f = fetchSimulado(montarZipDeLocalidades());
-  const r = await obterLocalidades({ fetch: f, pastaDoCache: pasta, contagens: CONTAGENS_DE_TESTE });
-  assert.equal(f.chamadas.length, 1);
-  assert.equal(r.sedes['2312908'].nome, 'Sobral');
-});
-
 test('o conector nao importa outros conectores nem usa o Google', async () => {
-  for (const arquivo of ['index.js', 'localidades.js', 'zip.js', 'shapefile.js', 'capitais.js']) {
+  for (const arquivo of ['index.js', 'localidades.js', 'zip.js', 'shapefile.js', 'capitais.js', 'tabela-2022.js']) {
     const fonte = await readFile(new URL(`../../src/connectors/localidades-ibge/${arquivo}`, import.meta.url), 'utf8');
     assert.doesNotMatch(fonte, /from '\.\.\/(ibge|siconfi|capag|cauc|google-rotas)/, arquivo);
     assert.doesNotMatch(fonte, /googleapis|X-Goog|google-rotas/i, arquivo);
   }
+});
+
+// --------------------------------------------------------- tabela incluida no programa
+// Quantidade de municipios por UF (IBGE), sem o Distrito Federal (Brasilia e capital federal, sem prefeitura) e sem
+// Fernando de Noronha; MT ja com Boa Esperanca do Norte. Fonte de verdade independente da tabela.
+const POR_UF = { AC: 22, AL: 102, AM: 62, AP: 16, BA: 417, CE: 184, ES: 78, GO: 246, MA: 217, MG: 853, MS: 79, MT: 142, PA: 144, PB: 223, PE: 184, PI: 224, PR: 399, RJ: 92, RN: 167, RO: 52, RR: 15, RS: 497, SC: 295, SE: 75, SP: 645, TO: 139 };
+
+test('tabela cobre os 5.569 municipios com prefeitura, por UF, com coordenadas no Brasil', async () => {
+  const { sedes, capitais, fonte } = await obterLocalidades();
+  const lista = Object.entries(sedes);
+  assert.equal(lista.length, 5569);
+  const porUf = {};
+  const prefixos = {};
+  for (const [codigo, p] of lista) {
+    assert.match(codigo, /^\d{7}$/);
+    assert.equal(p.codigoIbge, codigo);
+    porUf[p.uf] = (porUf[p.uf] ?? 0) + 1;
+    (prefixos[p.uf] ??= new Set()).add(codigo.slice(0, 2));
+    assert.ok(p.nome && p.latitude > -34 && p.latitude < 6 && p.longitude > -74.1 && p.longitude < -32, codigo);
+  }
+  assert.deepEqual(porUf, POR_UF);
+  for (const [uf, s] of Object.entries(prefixos)) assert.equal(s.size, 1, `${uf}: um so prefixo de codigo`);
+  assert.equal(Object.keys(capitais).length, 26);
+  for (const [uf, c] of Object.entries(capitais)) {
+    assert.equal(c.codigoIbge, CAPITAIS_ESTADUAIS[uf].codigoIbge, uf);
+    assert.equal(sedes[c.codigoIbge].uf, uf);
+  }
+  assert.match(fonte.sha256DoZip, /^[0-9a-f]{64}$/);
+  assert.match(fonte.url, /^https:\/\/geoftp\.ibge\.gov\.br\//);
+});
+
+test('tabela: busca por codigo IBGE; codigo ausente nao tem coordenada', async () => {
+  const { sedes } = await obterLocalidades();
+  assert.equal(sedes['2313302'].nome, 'Tauá');
+  assert.equal(sedes['2313302'].uf, 'CE');
+  for (const ausente of ['1234567', '5300108', '2605459', '231330']) assert.equal(sedes[ausente], undefined, ausente);
+});
+
+test('tabela nao foi editada a mao (mudou a fonte: rode o gerador e atualize este hash)', async () => {
+  const t = await import('../../src/connectors/localidades-ibge/tabela-2022.js');
+  assert.equal(createHash('sha256').update(JSON.stringify([t.SEDES, t.CAPITAIS, t.CAPITAL_FEDERAL])).digest('hex'), '59a5f9165225bdd4d192e73f1678336cf7ed992b9cdc1c52904db3fbc2860676');
+});
+
+test('obter as coordenadas nao usa a rede, e o conector nao tem como baixar', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = () => assert.fail('nao pode chamar a rede');
+  try {
+    assert.equal(Object.keys((await obterLocalidades()).sedes).length, 5569);
+  } finally {
+    globalThis.fetch = original;
+  }
+  const fonte = await readFile(new URL('../../src/connectors/localidades-ibge/index.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(fonte, /\bfetch\b|node:(http|https|net|fs)|buscarNaOrigemOficial/);
 });

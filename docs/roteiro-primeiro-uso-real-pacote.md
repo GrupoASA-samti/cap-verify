@@ -208,4 +208,4 @@ Não executado: nada foi relatado como não executado. Os itens "Não detalhado"
 Passar neste roteiro vale só para este computador e para Tauá. Continuam pendentes: teste em outro computador; instalação (etapas 5 a 8
 do plano: instalador, assistente da primeira execução, endurecimento, atualização e assinatura); fases de produto do
 `docs/kit-lgpd-produto.md`; retenção, parada até a revisão jurídica; confirmação jurídica da licença do `worker-f` antes de qualquer
-distribuição comercial. O mini mapa continua só planejado, sem aprovação.
+distribuição comercial. O mini mapa não está planejado (retirado do roadmap em 23/12/2026).

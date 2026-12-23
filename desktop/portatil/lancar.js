@@ -12,6 +12,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import { closeSync, mkdirSync, openSync, statSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -20,6 +21,7 @@ import {
   CODIGOS, VARIAVEL_DA_TRAVA_DO_SERVIDOR, criarFechamentoDoServidor, executarPrototipo, nomeDaTravaDoServidor, nomeDaTravaPadrao,
 } from '../ciclo.js';
 import { raizDosDadosDoApp } from '../../src/app/caminhos.js';
+import { comCodigoDoErro } from '../../src/app/registro-seguro.js';
 import { CAMINHO_DE_ENTRADA, VARIAVEL_DO_CODIGO_DE_ENTRADA, gerarCodigoDeEntrada } from '../../src/app/sessao-local.js';
 
 /** Pasta `app/` do pacote (onde ficam src/, desktop/, node_modules/ e package.json). */
@@ -37,6 +39,15 @@ const dentroDe = (pasta, alvo) => {
   const relativo = path.relative(path.resolve(pasta).toLowerCase(), path.resolve(alvo).toLowerCase());
   return relativo === '' || (!relativo.startsWith('..') && !path.isAbsolute(relativo));
 };
+
+/** O que a pessoa ve se o servidor cair com a janela aberta. Texto fixo: nada da falha nem das consultas entra aqui. */
+export const AVISO_DE_QUEDA = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>O aplicativo parou</title>
+<body style="font:16px/1.5 'Segoe UI',sans-serif;max-width:36em;margin:2em auto;padding:0 1em">
+<h1>O aplicativo parou</h1>
+<p>Houve uma falha e não é mais possível consultar nem salvar.</p>
+<p>Se precisar de algo que está na outra janela, copie ou anote agora. Depois feche as janelas e abra de novo pelo atalho.</p>
+<p>Se repetir, avise quem cuida do aplicativo e envie este arquivo (cole o caminho na barra do Explorador de Arquivos):<br>
+<code>%LOCALAPPDATA%\\ConsultaPrefeituras\\registro\\aplicativo.log</code></p>`;
 
 /** A raiz de dados do usuario. Lanca erro (com mensagem para a tela) se nao der para decidir com seguranca. */
 export function pastaDeDadosDoUsuario(env, raizDoPacote) {
@@ -92,8 +103,9 @@ export async function iniciarServidorDoPacote({
   const { fechar, modo } = criarFechamentoDoServidor(filho);
   return new Promise((resolve, reject) => {
     const temporizador = setTimeout(() => { filho.kill(); reject(new Error('o servidor não ficou pronto a tempo.')); }, prazoMs);
-    filho.once('error', (erro) => { clearTimeout(temporizador); reject(erro); });
-    filho.once('exit', (codigo) => { clearTimeout(temporizador); reject(new Error(`o servidor saiu antes de ficar pronto (código ${codigo}). ${erros.trim()}`.trim())); });
+    filho.once('error', (erro) => { clearTimeout(temporizador); reject(new Error(comCodigoDoErro('o processo do servidor não pôde ser iniciado.', erro))); });
+    // A saida de erro do servidor vai a parte (`detalhe`): pode ter caminhos e nao entra no registro.
+    filho.once('exit', (codigo) => { clearTimeout(temporizador); reject(Object.assign(new Error(`o servidor saiu antes de ficar pronto (código ${codigo}).`), { detalhe: erros.trim() })); });
     createInterface({ input: filho.stdout }).on('line', (linha) => {
       aoEvento(linha);
       if (!linha.startsWith('{') && linha.includes(`http://127.0.0.1:${escolhida}`)) {
@@ -104,6 +116,54 @@ export async function iniciarServidorDoPacote({
         });
       }
     });
+  });
+}
+
+/** Registro das execucoes sem janela preta: so mensagens do iniciador e falhas do Node; nunca resultados de consulta. */
+export const ARQUIVO_DE_REGISTRO = path.join('registro', 'aplicativo.log');
+const TAMANHO_MAXIMO_DO_REGISTRO = 200_000; // passou disso, o proximo inicio comeca o arquivo de novo
+
+/**
+ * Abre o aplicativo num processo SEM CONSOLE. Devolve o codigo para o iniciar.cmd: 0 quando a janela do Edge foi aberta (a
+ * janela preta pode fechar) ou o codigo da falha (ela fica aberta). Ate la as mensagens aparecem na janela preta; depois, so no
+ * registro. Os processos continuam visiveis no Gerenciador de Tarefas: nada e escondido do Windows nem do antivirus.
+ */
+export function abrirSemJanela({ env, raizDoPacote, argumentos, executavel = process.execPath, log }) {
+  let registro;
+  let saida;
+  try {
+    registro = path.join(pastaDeDadosDoUsuario(env, raizDoPacote), ARQUIVO_DE_REGISTRO);
+    mkdirSync(path.dirname(registro), { recursive: true });
+    const tamanho = statSync(registro, { throwIfNoEntry: false })?.size ?? 0;
+    saida = openSync(registro, tamanho > TAMANHO_MAXIMO_DO_REGISTRO ? 'w' : 'a');
+  } catch (erro) {
+    log(erro.message);
+    return Promise.resolve(CODIGOS.erroDeConfiguracao);
+  }
+  let filho;
+  try {
+    filho = spawn(executavel, argumentos, { env, detached: true, windowsHide: true, stdio: ['ignore', 'ignore', saida, 'ipc'] });
+  } catch (erro) { // ex.: antivirus ou politica recusando o processo: a janela preta fica, com o motivo
+    log(comCodigoDoErro('O aplicativo não abriu: o Windows recusou iniciar o processo.', erro));
+    return Promise.resolve(CODIGOS.servidor);
+  } finally {
+    closeSync(saida);
+  }
+  return new Promise((resolve) => {
+    const falhou = (codigo) => {
+      log(`O aplicativo não abriu. Detalhes em: ${registro}`);
+      resolve(codigo || CODIGOS.servidor);
+    };
+    filho.on('message', (m) => {
+      if (m?.texto) log(m.texto);
+      if (!m?.pronto) return;
+      filho.removeAllListeners('close');
+      filho.disconnect();
+      filho.unref();
+      resolve(CODIGOS.ok);
+    });
+    filho.once('error', () => falhou());
+    filho.once('close', falhou);
   });
 }
 
@@ -134,6 +194,7 @@ export async function executarPortatil({
     baseTemporaria: path.join(appDados, 'tmp'),
     proibirEmLocalAppData: false,
     nomeDoPrograma: 'aplicativo',
+    avisoDeQueda: AVISO_DE_QUEDA,
     mensagemSemEdge: MENSAGEM_SEM_EDGE_NO_PACOTE,
   });
 }

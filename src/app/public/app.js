@@ -18,14 +18,23 @@ function el(tag, atributos = {}, ...filhos) {
 }
 
 const ROTULO_STATUS = {
-  ok: 'ok',
+  ok: 'OK',
   parcial: 'parcial',
   indisponivel: 'indisponível',
   pendente: 'pendente',
+  'nao-consultado': 'não consultado',
 };
 
-function badge(status) {
-  return el('span', { class: `badge badge-${status}` }, ROTULO_STATUS[status] ?? status);
+// O OK anima (check virando OK) so quando acaba de ficar pronto; um redesenho posterior mostra o OK parado.
+const okDesde = new Map();
+function recemPronto(chave) {
+  if (!okDesde.has(chave)) okDesde.set(chave, Date.now());
+  return Date.now() - okDesde.get(chave) < 900;
+}
+
+function badge(status, chave) {
+  const novo = status === 'ok' && (!chave || recemPronto(chave));
+  return el('span', { class: `badge badge-${status}${novo ? ' novo' : ''}` }, ROTULO_STATUS[status] ?? status);
 }
 
 function formatarValor(c) {
@@ -86,7 +95,13 @@ function alternarVisualizacao() {
 // Campos que so apoiam o calculo de outro (numerador e denominador do indicador A): aparecem so no modo detalhado.
 const CAMPOS_DE_APOIO = new Set(['ibge.transferenciasCorrentes.numerador', 'ibge.transferenciasCorrentes.denominador']);
 
-function renderCampo(c) {
+// Motivo tecnico de uma falha: recolhido, e so na visualizacao detalhada.
+function detalhesTecnicos(linhas) {
+  return el('details', { class: 'so-detalhado detalhe-tecnico' }, el('summary', {}, 'Detalhes técnicos'), linhas.map((l) => el('p', {}, l)));
+}
+
+// `noBloco` = mensagens que ja aparecem uma vez no alto do bloco, porque valem para mais de um campo.
+function renderCampo(c, noBloco = []) {
   const meta = [];
   // A referencia (ano/periodo) fica nos dois modos: sem ela o indicador nao se interpreta.
   if (c.referencia) meta.push(el('div', {}, el('span', { class: 'rot' }, 'Referência: '), c.referencia));
@@ -100,7 +115,7 @@ function renderCampo(c) {
     { class: `campo campo-${c.status}${CAMPOS_DE_APOIO.has(c.chave) ? ' so-detalhado' : ''}` },
     el('div', { class: 'campo-topo' }, el('span', { class: 'campo-nome' }, c.rotulo), badge(c.status)),
     el('div', { class: 'campo-valor' }, formatarValor(c)),
-    c.status !== 'ok' && c.motivo ? el('div', { class: 'motivo' }, c.motivo) : null,
+    c.status !== 'ok' && c.motivo && !noBloco.includes(c.mensagem) ? el('div', { class: 'motivo' }, c.mensagem ?? c.motivo) : null,
     el('div', { class: 'meta' }, meta)
   );
 }
@@ -134,18 +149,94 @@ function renderDetalhes(detalhes) {
   );
 }
 
+// Explicacao do CAUC em linguagem simples, fechada ate a pessoa clicar (popover nativo: Esc e clique fora fecham).
+const AJUDA_DO_CAUC = [
+  ['📅', 'Uma data (ex.: 30/01/2027)', 'Está comprovado até esse dia. Se a data for anterior à data da pesquisa, já estava vencido. A lista ainda não marca os vencidos: compare você.'],
+  ['❗', 'Ponto de exclamação (!)', 'O CAUC não conseguiu comprovar. Pode haver pendência: vale conferir.'],
+  ['⏸️', 'Desabilitado', 'O item não está disponível na data da consulta. Não quer dizer que está bem nem mal.'],
+  ['❔', 'Vazio ou outro texto', 'Não dá para concluir nada sobre esse item.'],
+  ['✅', 'Selo “OK” no alto', 'Só quer dizer que a consulta funcionou. Ele aparece mesmo com item “!” ou data vencida: não diz que a prefeitura está regular. “indisponível” quer dizer que não deu para consultar.'],
+  ['🔢', '“28 itens: …”', 'Quantos itens há, quantos têm data, quantos têm “!” e quantos estão desabilitados. “Com data” inclui as datas já vencidas.'],
+  ['🗓️', 'Referência', 'Data da pesquisa: o dia a que a informação se refere. Arquivo atualizado em: quando o arquivo do Tesouro mudou.'],
+  ['📋', 'Colunas da lista', 'Item: o número. Requisito: o que é cobrado. Valor no CAUC: o que veio no arquivo. Tipo de valor: o mesmo em palavras (data-de-validade, sem-comprovacao, desabilitado, vazio ou valor-nao-reconhecido). Validade (ISO): a data como ano-mês-dia.'],
+  ['🔎', 'No modo detalhado', 'Aparecem também população, código SIAFI e abrangência, só para informação.'],
+];
+let ajudasDoCauc = 0;
+
+function ajudaDoCauc() {
+  const id = `ajuda-cauc-${(ajudasDoCauc += 1)}`;
+  const botao = el('button', { type: 'button', class: 'ajuda-botao', popovertarget: id },
+    el('span', { class: 'ajuda-icone', 'aria-hidden': 'true' }, '?'), 'O que significa?');
+  const balao = el('div', { id, popover: 'auto', class: 'balao', role: 'dialog', 'aria-label': 'O que significa cada informação do CAUC' },
+    el('div', { class: 'balao-corpo', tabindex: '-1' },
+      el('h3', {}, 'O que é o CAUC?'),
+      el('p', {}, 'É como um boletim da prefeitura: mostra se ela comprovou que cumpre as exigências para receber alguns repasses do governo federal.'),
+      el('p', { class: 'balao-exemplo' }, el('strong', {}, 'Exemplo: '),
+        'se o item 1.1 (tributos federais) aparecer com “!”, o CAUC não conseguiu comprovar que a prefeitura está em dia com esses impostos: confira antes de dizer que ela deve. Se aparecer 10/12/2026 numa pesquisa de 23/12/2026, essa comprovação já estava vencida.'),
+      el('ul', {}, AJUDA_DO_CAUC.map(([icone, nome, explicacao]) => el('li', {},
+        el('span', { class: 'balao-icone', 'aria-hidden': 'true' }, icone),
+        el('div', {}, el('strong', {}, nome), el('div', {}, explicacao))))),
+      el('p', { class: 'dica' }, 'Esta explicação não substitui o extrato oficial do CAUC.'),
+      el('button', { type: 'button', class: 'secundario', popovertarget: id, popovertargetaction: 'hide' }, 'Entendi')));
+  balao.addEventListener('toggle', (ev) => { if (ev.newState === 'open') posicionarBalao(botao, balao); });
+  return [botao, balao];
+}
+
+// Ao lado do bloco do CAUC; sem espaco dos lados (janela estreita), logo abaixo do botao. Sempre dentro da janela.
+function posicionarBalao(botao, balao) {
+  const corpo = balao.querySelector('.balao-corpo');
+  corpo.style.maxHeight = '';
+  const tela = document.documentElement.clientWidth;
+  const altura = document.documentElement.clientHeight;
+  const largura = balao.offsetWidth;
+  const vao = 14;
+  let bloco = botao.closest('.bloco').getBoundingClientRect();
+  let b = botao.getBoundingClientRect();
+  let lado = 'direita';
+  let x = bloco.right + vao;
+  if (x + largura > tela - 8) { lado = 'esquerda'; x = bloco.left - vao - largura; }
+  let y;
+  if (x >= 8) {
+    y = Math.max(8, Math.min(bloco.top, altura - balao.offsetHeight - 8));
+    balao.style.setProperty('--seta', `${Math.round(Math.max(14, b.top + b.height / 2 - y - 9))}px`);
+  } else {
+    lado = 'abaixo';
+    // Pouco espaco embaixo: traz o botao para perto do alto antes de abrir.
+    if (altura - b.bottom < 360) { window.scrollBy(0, b.top - 90); b = botao.getBoundingClientRect(); }
+    x = Math.max(8, Math.min(b.left, tela - largura - 8));
+    y = b.bottom + vao;
+    corpo.style.maxHeight = `${Math.max(200, altura - y - 12)}px`;
+    balao.style.setProperty('--seta', `${Math.round(Math.max(16, b.left + b.width / 2 - x - 9))}px`);
+  }
+  balao.setAttribute('data-lado', lado);
+  balao.style.left = `${x + window.scrollX}px`;
+  balao.style.top = `${y + window.scrollY}px`;
+  // Foco no balao (setas rolam o texto; Esc devolve ao botao) SO depois de posicionado, sem mexer na rolagem da pagina.
+  corpo.scrollTop = 0; // reabre sempre do comeco
+  corpo.focus({ preventScroll: true });
+}
+
 function renderBloco(b) {
   // O aviso do cache (dado possivelmente desatualizado) e um aviso importante: no modo simplificado ele sai da lista de
   // "Detalhes" (oculta) e aparece como aviso; no detalhado continua so em "Detalhes", como antes.
   const avisoDoCache = (b.detalhes ?? []).find((d) => d.rotulo === 'Aviso do cache' && d.valor);
+  const falhas = b.campos.filter((c) => c.status === 'indisponivel' && c.mensagem);
+  const repetidas = [...new Set(falhas.map((c) => c.mensagem))].filter((m) => falhas.filter((c) => c.mensagem === m).length > 1);
+  const tecnicos = [...new Set([b.mensagem ? b.motivo : null, ...falhas.map((c) => c.motivo)].filter(Boolean))];
   return el(
     'article',
     { class: `bloco bloco-${b.status}` },
-    el('header', { class: 'bloco-topo' }, el('h2', {}, b.titulo), badge(b.status)),
-    b.motivo ? el('p', { class: 'motivo' }, b.motivo) : null,
+    el('header', { class: 'bloco-topo' }, el('h2', {}, b.titulo), b.id === 'cauc' ? ajudaDoCauc() : null, badge(b.status)),
+    b.motivo ? el('p', { class: 'motivo' }, b.mensagem ?? b.motivo) : null,
+    repetidas.map((m) => el('p', { class: 'motivo' }, m)),
     b.aviso ? el('p', { class: 'aviso' }, b.aviso) : null,
-    avisoDoCache ? el('p', { class: 'aviso so-simplificado' }, `Aviso do arquivo nacional: ${avisoDoCache.valor}`) : null,
-    b.campos.map(renderCampo),
+    avisoDoCache
+      ? el('p', { class: 'aviso so-simplificado' }, String(avisoDoCache.valor).startsWith('Ha uma versao nova')
+        ? 'Há um arquivo mais novo que não foi possível baixar; o valor vem de uma cópia baixada antes.'
+        : 'Não foi possível conferir se há um arquivo mais novo; o valor vem de uma cópia baixada antes.')
+      : null,
+    b.campos.map((c) => renderCampo(c, repetidas)),
+    tecnicos.length ? detalhesTecnicos(tecnicos) : null,
     b.tabela ? renderTabela(b.tabela) : null,
     renderDetalhes(b.detalhes ?? []),
     b.bruto
@@ -154,7 +245,7 @@ function renderBloco(b) {
   );
 }
 
-// Registro de irregularidade do Transferegov: bloco separado da conferencia manual, consultado so no clique.
+// Registro de irregularidade do Transferegov: bloco separado das outras fontes.
 function dataDoEvento(e) {
   const noSistema = e.execucaoNoSistema?.slice(0, 10);
   const extra = noSistema && noSistema !== e.dataInformada ? ` (executado no sistema em ${e.execucaoNoSistema})` : '';
@@ -162,12 +253,9 @@ function dataDoEvento(e) {
   return `${rotulo} — registrada em ${e.dataInformada ?? 'data não informada'}${extra}`;
 }
 
-function renderIrregularidades(r) {
+function renderRegistros(r) {
   const registros = r.registros ?? [];
   return [
-    el('header', { class: 'bloco-topo' }, el('h2', {}, 'Transferegov — registro de irregularidades'), badge(r.status)),
-    r.motivo ? el('p', { class: 'motivo' }, r.motivo) : null,
-    r.status === 'ok' && registros.length === 0 ? el('p', {}, 'Nenhum registro encontrado.') : null,
     registros.length
       ? el('ul', { class: 'lista-simples' }, registros.map((x) => el('li', {},
           el('p', {}, el('strong', {}, `Data do Registro: ${x.dataDoRegistro} · ${x.situacao}`)),
@@ -177,30 +265,85 @@ function renderIrregularidades(r) {
             : el('p', { class: 'aviso' }, 'Datas dos eventos não obtidas; confira na tela oficial.'))))
       : null,
     el('p', { class: 'dica' }, `${r.fonte}. Consultado em ${formatarData(r.coletadoEm)}. `, linkSeguro(r.url, 'Abrir a tela oficial')),
-    el('ul', { class: 'dica' }, r.cobertura.map((c) => el('li', {}, c))),
+    el('ul', { class: 'dica' }, (r.cobertura ?? []).map((c) => el('li', {}, c))),
   ];
 }
 
-function blocoIrregularidades(codigoIbge) {
+// Consulta automatica ao Transferegov, por codigo IBGE, so nesta pagina (nada e guardado). Acompanha a consulta do
+// municipio (avulsa ou em lote) e aparece tambem na lista de selecionados.
+const consultasDoTransferegov = new Map(); // codigo -> { estado, resumo }
+const ROTULO_DA_CONSULTA = { 'na-fila': 'na fila', consultando: 'consultando…', cancelado: 'consulta cancelada', erro: 'não foi possível consultar' };
+
+function textoDaConsultaAoTransferegov(codigo) {
+  const c = consultasDoTransferegov.get(codigo);
+  if (!c) return '';
+  if (!c.resumo) return `Transferegov (consulta automática): ${ROTULO_DA_CONSULTA[c.estado] ?? c.estado}`;
+  const hora = formatarData(c.resumo.coletadoEm);
+  return `Transferegov (consulta automática${hora ? `, ${hora}` : ''}): ${c.resumo.texto}`;
+}
+
+/** Atualiza no lugar os textos ja desenhados (sem redesenhar a lista nem o editor, para nao tirar o foco). */
+function guardarConsultaAoTransferegov(codigo, consulta) {
+  consultasDoTransferegov.set(codigo, consulta);
+  const texto = textoDaConsultaAoTransferegov(codigo);
+  for (const no of $('selecionados').querySelectorAll(`[data-irreg="${codigo}"]`)) no.textContent = texto;
+}
+
+/**
+ * Bloco do Transferegov no resultado de um municipio. `doLote` = o que o lote ja sabe dele; sem isso (consulta avulsa,
+ * ou o lote ainda nao chegou nele), o bloco pede a consulta sozinho, na fila do servidor.
+ */
+function blocoIrregularidades(codigoIbge, doLote) {
+  const selo = el('span', {});
   const corpo = el('div', {});
-  const botao = el('button', { type: 'button', class: 'secundario' }, 'Consultar registro de irregularidades');
   const estado = el('p', { class: 'estado', role: 'status' });
-  botao.addEventListener('click', async () => {
+  const botao = el('button', { type: 'button', class: 'secundario' }, 'Consultar de novo');
+
+  const desenhar = (dados) => {
+    const resumo = dados.resumo;
+    selo.replaceChildren(badge(resumo.status));
+    estado.textContent = '';
+    botao.textContent = dados.status === 'indisponivel' ? 'Tentar de novo' : 'Consultar de novo';
+    corpo.replaceChildren(...[
+      el('p', {}, el('strong', {}, resumo.texto)),
+      ...resumo.avisos.map((a) => el('p', { class: 'aviso' }, a)),
+      ...(resumo.detalheTecnico ? [detalhesTecnicos([resumo.detalheTecnico])] : []),
+      dados.status === 'indisponivel'
+        ? el('p', { class: 'dica' }, linkSeguro(dados.url, 'Abrir a tela oficial'))
+        : el('details', {}, el('summary', {}, 'Ver registros do Transferegov'), renderRegistros(dados)),
+    ]);
+  };
+
+  const consultar = async (novo) => {
     botao.disabled = true;
     corpo.replaceChildren();
-    estado.textContent = 'Consultando o Transferegov… pode levar até 30 segundos.';
+    selo.replaceChildren();
+    estado.textContent = 'Consultando o Transferegov (um município por vez, cerca de 20 s cada). As outras fontes não dependem disto.';
+    guardarConsultaAoTransferegov(codigoIbge, { estado: 'consultando' });
     try {
-      const resposta = await fetch(`/api/transferegov-irregularidades?codigo=${encodeURIComponent(codigoIbge)}`);
+      const resposta = await fetch(`/api/transferegov-irregularidades?codigo=${encodeURIComponent(codigoIbge)}${novo ? '&novo=1' : ''}`);
       const dados = await resposta.json();
-      estado.textContent = resposta.ok ? '' : dados.erro ?? `Erro ${resposta.status}.`;
-      if (resposta.ok) corpo.replaceChildren(...renderIrregularidades(dados).filter(Boolean));
+      if (!resposta.ok) throw new Error(dados.mensagem ?? dados.erro ?? `Erro ${resposta.status}.`);
+      desenhar(dados);
+      guardarConsultaAoTransferegov(codigoIbge, { estado: 'concluido', resumo: dados.resumo });
+      if (ultimoLote?.itens.some((i) => i.codigoIbge === codigoIbge)) acompanharLote(); // o lote passa a ter este resultado
     } catch (erro) {
-      estado.textContent = `Não foi possível consultar: ${erro.message}`;
+      estado.textContent = `Não foi possível consultar o Transferegov: ${erro.message}`;
+      botao.textContent = 'Tentar de novo';
+      guardarConsultaAoTransferegov(codigoIbge, { estado: 'erro' });
     } finally {
       botao.disabled = false;
     }
-  });
-  return el('article', { class: 'bloco' }, botao, estado, corpo);
+  };
+  botao.addEventListener('click', () => consultar(true));
+
+  if (doLote?.dados) desenhar(doLote.dados);
+  else if (doLote?.estado === 'cancelado') estado.textContent = 'A consulta deste município ao Transferegov foi cancelada com o lote.';
+  else consultar(false);
+
+  return el('article', { class: 'bloco' },
+    el('header', { class: 'bloco-topo' }, el('h2', {}, 'Transferegov — registro de irregularidades'), selo),
+    estado, corpo, botao);
 }
 
 function renderResultado(r, secao = $('resultado')) {
@@ -213,20 +356,18 @@ function renderResultado(r, secao = $('resultado')) {
       el('h2', {}, titulo),
       el('p', { class: 'sub so-detalhado' }, `Código IBGE ${r.codigoIbge} · consulta feita em ${formatarData(r.geradoEm)} (${(r.duracaoMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s)`)
     ),
-    el('div', { class: 'grade' }, r.blocos.map(renderBloco)),
-    blocoIrregularidades(r.codigoIbge),
-    // Bloco separado e local: a conferencia manual do Transferegov nao vem de nenhum conector.
-    manualBlocoNoResultado({ codigoIbge: r.codigoIbge, nome: m?.nome ?? `Município ${r.codigoIbge}`, uf: m?.uf ?? '' })
+    el('div', { class: 'grade' },
+      r.blocos.filter((b) => b.id !== 'pendencias').map(renderBloco),
+      blocoIrregularidades(r.codigoIbge, r.transferegov),
+      r.blocos.filter((b) => b.id === 'pendencias').map(renderBloco))
   );
 }
 
-let consultaAtual = 0;
+let consultaEmAndamento = false;
 
 async function consultar(codigo) {
-  const numero = ++consultaAtual;
   const estado = $('estado');
-  const botao = $('consultar');
-  botao.disabled = true;
+  consultaEmAndamento = true;
   $('resultado').replaceChildren();
   const inicio = Date.now();
   estado.textContent = 'Consultando as fontes (IBGE, Siconfi, CAPAG, CAUC)…';
@@ -237,53 +378,36 @@ async function consultar(codigo) {
   try {
     const resposta = await fetch(`/api/consulta?codigo=${encodeURIComponent(codigo)}`);
     const corpo = await resposta.json();
-    if (numero !== consultaAtual) return;
     if (!resposta.ok) {
       estado.textContent = corpo.erro ?? `Erro ${resposta.status}.`;
       return;
     }
     estado.textContent = '';
     renderResultado(corpo);
+    return true;
   } catch (erro) {
-    if (numero === consultaAtual) estado.textContent = `Não foi possível consultar: ${erro.message}`;
+    estado.textContent = `Não foi possível consultar: ${erro.message}`;
   } finally {
     clearInterval(relogio);
-    if (numero === consultaAtual) botao.disabled = false;
+    consultaEmAndamento = false;
   }
 }
 
-$('form').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  const codigo = $('codigo').value.trim();
-  if (!/^\d{7}$/.test(codigo)) {
-    $('estado').textContent = 'Informe o código IBGE com exatamente 7 dígitos.';
-    return;
-  }
-  consultar(codigo);
-});
-
-$('taua').addEventListener('click', () => {
-  $('codigo').value = '2313302';
-  consultar('2313302');
-});
-
 /**
- * Consulta um municipio a partir da busca ou da selecao, sem digitar o codigo IBGE (que nem aparece na visualizacao
- * simplificada). E a MESMA consulta do formulario por codigo, uma por vez. O recado aparece em `idDoEstado`, perto do botao
- * clicado; ao terminar, a tela vai ate o resultado, exceto se houver conferencia sendo digitada.
+ * Consulta um municipio a partir da busca ou da selecao, uma por vez. O recado aparece em `idDoEstado`, perto do botao
+ * clicado; ao terminar, a tela vai ate o resultado.
  */
 async function consultarMunicipio(m, idDoEstado) {
   const aviso = $(idDoEstado);
-  if ($('consultar').disabled) {
+  if (consultaEmAndamento) {
     aviso.textContent = 'Já há uma consulta em andamento. Espere ela terminar para consultar outro município.';
     return;
   }
   const recado = `Consultando as fontes de ${m.nome} (${m.uf}). O resultado abre no fim da página.`;
   aviso.textContent = recado;
-  $('codigo').value = m.codigoIbge;
-  await consultar(m.codigoIbge);
+  if (await consultar(m.codigoIbge)) rotasJuntoComAConsulta([m]);
   if (aviso.textContent === recado) aviso.textContent = '';
-  if (!manualTemAlteracoesNaoSalvas()) $('estado').scrollIntoView({ block: 'start' });
+  $('estado').scrollIntoView({ block: 'start' });
 }
 
 function botaoDeConsulta(m, idDoEstado) {
@@ -450,7 +574,6 @@ async function carregarSelecao() {
     migracaoPendente = true;
   }
   renderTudo();
-  manualGarantirResumos(selecionados.map((m) => m.codigoIbge));
   if (migracaoPendente && (await salvarSelecao())) {
     $('sel-estado').textContent = `Seleção guardada antes no navegador trazida para este computador (${antiga.length}).`;
   }
@@ -468,7 +591,7 @@ function rotuloMunicipio(m) {
   return `${m.nome} (${m.uf}), código ${m.codigoIbge}`;
 }
 
-function linhaDeMunicipio(m, botao) {
+function linhaDeMunicipio(m, botao, extra = null) {
   return el(
     'li',
     {},
@@ -477,7 +600,8 @@ function linhaDeMunicipio(m, botao) {
       { class: 'info' },
       el('span', { class: 'nome' }, m.nome),
       el('span', { class: 'chip', title: m.ufNome || null }, m.uf),
-      el('span', { class: 'chip cod so-detalhado', title: 'Código IBGE' }, m.codigoIbge)
+      el('span', { class: 'chip cod so-detalhado', title: 'Código IBGE' }, m.codigoIbge),
+      extra
     ),
     botao
   );
@@ -521,65 +645,22 @@ function renderResultados() {
   );
 }
 
-// Resumo e filtro da conferencia manual dos selecionados. O filtro vive so nesta pagina e so muda o que aparece na lista:
-// o lote, as rotas e a selecao salva continuam com todos.
-let soPrecisamDeConferencia = false;
-const ROTULOS_DOS_GRUPOS_DE_CONFERENCIA = [
-  ['nao_conferido', 'não conferidos'],
-  ['sem_confirmacao', 'não foi possível confirmar'],
-  ['antiga', 'conferidos há mais de 30 dias'],
-  ['recente', 'conferidos há até 30 dias'],
-];
-
-/** Atualiza o resumo e devolve os selecionados que devem aparecer na lista. */
-function selecionadosVisiveis() {
-  const grupos = selecionados.map((m) => manualGrupoDeConferencia(m.codigoIbge));
-  // Enquanto algum estado nao foi lido (carregando ou indisponivel), nao ha contagem nem filtro: aparecem todos.
-  const conhecidos = selecionados.length > 0 && !grupos.includes(null);
-  $('sel-conferencia').hidden = !conhecidos;
-  const aviso = $('sel-filtro-aviso');
-  if (!conhecidos) {
-    $('sel-conferencia-resumo').textContent = '';
-    aviso.hidden = true;
-    aviso.textContent = '';
-    return selecionados;
-  }
-  const partes = ROTULOS_DOS_GRUPOS_DE_CONFERENCIA
-    .map(([grupo, rotulo]) => [rotulo, grupos.filter((g) => g === grupo).length])
-    .filter(([, quantos]) => quantos > 0)
-    .map(([rotulo, quantos]) => `${rotulo}: ${quantos}`);
-  $('sel-conferencia-resumo').textContent = `Conferência do Transferegov — ${partes.join(' · ')}.`;
-  $('sel-filtro').checked = soPrecisamDeConferencia;
-  const visiveis = soPrecisamDeConferencia ? selecionados.filter((m, i) => grupos[i] !== 'recente') : selecionados;
-  let texto = '';
-  if (soPrecisamDeConferencia && visiveis.length === 0) {
-    texto = 'Nenhum dos selecionados precisa de conferência agora: todos foram conferidos há até 30 dias.';
-  } else if (visiveis.length < selecionados.length) {
-    texto = `Mostrando ${visiveis.length} de ${selecionados.length}. A consulta em lote e as rotas continuam usando todos os selecionados.`;
-  }
-  if (aviso.textContent !== texto) aviso.textContent = texto;
-  aviso.hidden = !texto;
-  return visiveis;
-}
-
 function renderSelecionados() {
   atualizarBotaoDoLote();
   if (typeof rotasAoMudarSelecao === 'function') rotasAoMudarSelecao();
-  manualDesenharProximo();
   $('contagem').textContent = `(${selecionados.length})`;
   $('sel-vazio').hidden = !selecaoCarregada || selecionados.length > 0;
   $('limpar').hidden = selecionados.length === 0;
   $('selecionados').replaceChildren(
-    ...selecionadosVisiveis().map((m) => {
+    ...selecionados.map((m) => {
       const botao = el(
         'button',
         { type: 'button', class: 'secundario', 'data-acao': 'remover', 'data-codigo': m.codigoIbge, 'aria-label': `Remover da seleção: ${rotuloMunicipio(m)}` },
         'Remover'
       );
       botao.addEventListener('click', () => remover(m.codigoIbge, true));
-      const conferencia = el('button', { type: 'button', class: 'secundario', 'aria-label': `Conferência manual do Transferegov: ${rotuloMunicipio(m)}` }, 'Conferência');
-      conferencia.addEventListener('click', () => manualAbrir(m));
-      return linhaDeMunicipio(m, el('div', { class: 'acoes' }, manualSelo(m.codigoIbge), botaoDeConsulta(m, 'sel-estado'), conferencia, botao));
+      return linhaDeMunicipio(m, el('div', { class: 'acoes' }, botaoDeConsulta(m, 'sel-estado'), botao),
+        el('div', { class: 'dica irreg-resumo', 'data-irreg': m.codigoIbge }, textoDaConsultaAoTransferegov(m.codigoIbge)));
     })
   );
 }
@@ -602,7 +683,6 @@ function alternar(m) {
   }
   $('sel-estado').textContent = '';
   selecionados.push({ codigoIbge: m.codigoIbge, nome: m.nome, uf: m.uf, ufNome: m.ufNome ?? '' });
-  manualGarantirResumos([m.codigoIbge]);
   salvarSelecao();
   renderTudo();
   $('sel-estado').textContent = `${m.nome} (${m.uf}) adicionado. Total: ${selecionados.length}.`;
@@ -612,7 +692,7 @@ function remover(codigo, veioDaLista) {
   if (!selecaoCarregada) return;
   const indice = selecionados.findIndex((m) => m.codigoIbge === codigo);
   if (indice === -1) return;
-  // Posicao na lista MOSTRADA (que pode estar filtrada), para devolver o foco ao "Remover" vizinho.
+  // Posicao na lista, para devolver o foco ao "Remover" vizinho.
   const botoesDeRemover = () => [...$('selecionados').querySelectorAll('[data-acao="remover"]')];
   const posicao = botoesDeRemover().findIndex((b) => b.getAttribute('data-codigo') === codigo);
   const [removido] = selecionados.splice(indice, 1);
@@ -680,7 +760,8 @@ function mostrarMeta(meta) {
   // que e importante, aparece nos dois.
   $('busca-meta').textContent = texto;
   const aviso = $('busca-aviso');
-  aviso.textContent = meta.desatualizado ? `ATENÇÃO: lista desatualizada. ${meta.motivoDesatualizado ?? ''}`.trim() : '';
+  aviso.textContent = meta.desatualizado ? `ATENÇÃO: lista desatualizada. ${meta.mensagemDesatualizado ?? meta.motivoDesatualizado ?? ''}`.trim() : '';
+  if (meta.desatualizado && meta.mensagemDesatualizado) $('busca-meta').append(detalhesTecnicos([meta.motivoDesatualizado]));
   aviso.hidden = !meta.desatualizado;
 }
 
@@ -706,7 +787,8 @@ async function buscarMunicipios() {
     if (!resposta.ok) {
       ultimosResultados = [];
       renderResultados();
-      estado.textContent = corpo.erro ?? `Erro ${resposta.status}.`;
+      estado.textContent = corpo.mensagem ?? corpo.erro ?? `Erro ${resposta.status}.`;
+      $('busca-meta').replaceChildren(...(corpo.mensagem ? [detalhesTecnicos([corpo.erro])] : []));
       return;
     }
     ultimosResultados = corpo.itens;
@@ -730,7 +812,7 @@ async function carregarUfs() {
   try {
     const resposta = await fetch('/api/ufs');
     const corpo = await resposta.json();
-    if (!resposta.ok) throw new Error(corpo.erro ?? `Erro ${resposta.status}`);
+    if (!resposta.ok) throw new Error(corpo.mensagem ?? corpo.erro ?? `Erro ${resposta.status}`);
     $('uf').append(...corpo.ufs.map((u) => el('option', { value: u.sigla }, `${u.sigla} — ${u.nome}`)));
     mostrarMeta(corpo.meta);
     purgarSemPrefeitura(corpo.meta.semPrefeitura ?? []);
@@ -790,82 +872,42 @@ function atualizarBotaoDoLote() {
   }
   escolha.value = String(grupoDoLote);
   $('lote-grupo-dica').textContent = dividido
-    ? `Você tem ${total} selecionados e cada lote consulta até ${limitesDoLote.maximo}. Consulte uma parte por vez e exporte antes de passar à seguinte: cada parte gera a sua planilha. A seleção não muda.`
+    ? `Você tem ${total} selecionados e cada lote consulta até ${limitesDoLote.maximo}. Consulte uma parte por vez: ao começar a seguinte, os resultados da anterior saem da tela. A seleção não muda.`
     : '';
   const botao = $('lote-iniciar');
   botao.textContent = dividido ? `Consultar ${grupos[grupoDoLote].length} de ${total} selecionados` : `Consultar selecionados (${total})`;
   botao.disabled = loteEmAndamento || total === 0;
 }
 
-// Os resultados do lote ficam so na memoria do servidor, e a tela mostra um lote por vez: enquanto nao forem exportados,
-// comecar outro lote ou fechar a janela pede confirmacao. "Exportado" vale para esta pagina (nada e guardado).
-const lotesExportados = new Set();
-
-function loteSemExportar() {
-  return Boolean(ultimoLote) && ultimoLote.estado !== 'em-andamento' && ultimoLote.itens.some((i) => i.estado === 'concluido') && !lotesExportados.has(ultimoLote.id);
-}
-
-function celulaDaFonte(item, idDaFonte) {
+function celulaDaFonte(item, idDaFonte, idDoLote) {
   if (item.estado === 'aguardando') return el('td', {}, el('span', { class: 'badge badge-pendente' }, 'aguardando'));
   if (item.estado === 'consultando') return el('td', {}, el('span', { class: 'badge badge-parcial' }, 'consultando…'));
   if (item.estado === 'cancelado') return el('td', {}, el('span', { class: 'badge badge-pendente' }, 'cancelado'));
-  if (item.estado === 'erro') return el('td', { title: item.erro ?? null }, el('span', { class: 'badge badge-indisponivel' }, 'erro'));
+  // Frase fixa no mouse: o texto bruto do erro so vai para os "Detalhes tecnicos" da linha (modo detalhado).
+  if (item.estado === 'erro') return el('td', { title: 'Não foi possível consultar este município.' }, el('span', { class: 'badge badge-indisponivel' }, 'erro'));
   const fonte = item.fontes?.[idDaFonte];
   if (!fonte) return el('td', {}, '—');
-  return el('td', { title: fonte.motivo ?? null }, badge(fonte.status));
+  // A frase simples fica escrita na celula (nao so no mouse); o motivo tecnico aparece em "Ver detalhes", no modo detalhado.
+  return el('td', { class: fonte.mensagem ? 'fonte-com-aviso' : null }, badge(fonte.status, `${idDoLote}|${item.codigoIbge}|${idDaFonte}`), fonte.mensagem ? el('div', { class: 'dica' }, fonte.mensagem) : null);
+}
+
+function celulaDoTransferegov(item, idDoLote) {
+  const t = item.transferegov;
+  if (!t) return el('td', {}, '—');
+  if (!t.resumo) return el('td', {}, el('span', { class: 'badge badge-pendente' }, ROTULO_DA_CONSULTA[t.estado] ?? t.estado));
+  return el('td', { class: 'irreg-celula', title: t.resumo.avisos.join(' ') || null }, badge(t.resumo.status, `${idDoLote}|${item.codigoIbge}|transferegov`), el('div', {}, t.resumo.texto));
 }
 
 let ultimoLote = null;
-let exportando = false;
-
-function atualizarBotaoExportar() {
-  const botao = $('lote-exportar');
-  botao.hidden = !ultimoLote;
-  botao.disabled =
-    exportando ||
-    !ultimoLote ||
-    ultimoLote.estado === 'em-andamento' ||
-    !ultimoLote.itens.some((i) => i.estado === 'concluido');
-}
 
 // Aviso de exportacoes com MAIS de 90 dias (Kit LGPD, Fase 4, decisao 1). So informativo: lista nome e data,
 // nao abre os arquivos e NAO oferece botao para apagar (a exclusao manual aguarda a revisao juridica).
 const MAXIMO_DE_EXPORTACOES_ANTIGAS_LISTADAS = 20;
 
-// Exportacoes anteriores: para baixar de novo depois de fechar o aplicativo. Usa os MESMOS dados do aviso acima (so
-// nome e data do arquivo) e a rota de download que ja existe. A data e a hora sao as da GERACAO do arquivo (identificam
-// a exportacao; nao sao de consulta municipal) e aparecem nos dois modos; o nome do arquivo, so no detalhado. Sem
-// exclusao, renomeacao ou abertura de pasta.
-const MAXIMO_DE_EXPORTACOES_LISTADAS = 20;
-let mostrarTodasAsExportacoes = false; // so nesta pagina; o botao "Mostrar todas" liga e desliga
-let arquivosExportados = [];
-
-// Relatorios da busca de dados pessoais (ferramenta de linha de comando) ficam na mesma pasta, mas NAO sao planilhas: nao ha
-// download para eles, entao nao entram na lista de "Baixar". Aparecem so no aviso dos 90 dias (verificarExportacoesAntigas).
+// A pasta exportacoes/ ainda pode ter planilhas de versoes anteriores e os relatorios da busca de dados pessoais. O
+// aplicativo nao gera, baixa nem apaga planilhas: so avisa dos arquivos antigos.
 const TIPO_RELATORIO_DE_BUSCA = 'relatorio-de-busca';
 const ehRelatorioDeBusca = (a) => a.tipo === TIPO_RELATORIO_DE_BUSCA;
-
-function mostrarExportacoesAnteriores(arquivos) {
-  arquivosExportados = arquivos;
-  const planilhas = arquivos.filter((a) => !ehRelatorioDeBusca(a));
-  const recentes = [...planilhas].sort((a, b) => b.modificadoEm.localeCompare(a.modificadoEm) || b.nome.localeCompare(a.nome));
-  const limite = mostrarTodasAsExportacoes ? recentes.length : MAXIMO_DE_EXPORTACOES_LISTADAS;
-  const outras = Math.max(0, recentes.length - limite);
-  const alternador = $('exportacoes-anteriores-todas');
-  alternador.hidden = recentes.length <= MAXIMO_DE_EXPORTACOES_LISTADAS;
-  alternador.textContent = mostrarTodasAsExportacoes ? `Mostrar só as ${MAXIMO_DE_EXPORTACOES_LISTADAS} mais recentes` : `Mostrar todas (${recentes.length})`;
-  $('exportacoes-anteriores-titulo').textContent = `Exportações anteriores (${recentes.length})`;
-  $('exportacoes-anteriores-lista').replaceChildren(...recentes.slice(0, limite).map((a) => {
-    const geradaEm = formatarData(a.modificadoEm);
-    return el('li', {},
-      `Gerada em ${geradaEm} — `,
-      el('a', { href: `/api/exportacoes/${encodeURIComponent(a.nome)}`, download: a.nome, 'aria-label': `Baixar a exportação gerada em ${geradaEm}` }, 'Baixar'),
-      el('span', { class: 'so-detalhado' }, ` ${a.nome}`));
-  }));
-  $('exportacoes-anteriores-resto').textContent = outras > 0 ? `Há mais ${outras} exportação(ões) que não aparecem aqui.` : '';
-  // So muda o "hidden": quem abriu a area continua com ela aberta depois de atualizar.
-  $('exportacoes-anteriores').hidden = recentes.length === 0;
-}
 
 async function verificarExportacoesAntigas() {
   const alvo = $('exportacoes-antigas');
@@ -875,13 +917,9 @@ async function verificarExportacoesAntigas() {
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
     lista = await resposta.json();
   } catch {
-    $('exportacoes-anteriores').hidden = true; // melhor nao mostrar uma lista que pode estar incompleta
-    alvo.replaceChildren(
-      el('p', { class: 'dica' }, 'Não foi possível verificar se há exportações antigas nesta pasta.'),
-      el('p', { class: 'dica' }, 'A lista de exportações anteriores também não pôde ser carregada.'));
+    alvo.replaceChildren(el('p', { class: 'dica' }, 'Não foi possível verificar se há exportações antigas nesta pasta.'));
     return;
   }
-  mostrarExportacoesAnteriores(lista.arquivos ?? []);
   if (!lista.total) { alvo.replaceChildren(); return; }
   const prazo = lista.prazoEmDias;
   // Sem relatorios de busca na pasta, o aviso e o de sempre (so planilhas do Excel); com eles, o texto identifica os dois tipos.
@@ -912,47 +950,56 @@ async function verificarExportacoesAntigas() {
     resto > 0 ? el('p', {}, `E mais ${resto} arquivo(s) antigo(s).`) : null));
 }
 
-async function exportarLote() {
-  if (!ultimoLote || exportando) return;
-  const idDoLote = ultimoLote.id;
-  exportando = true;
-  atualizarBotaoExportar();
-  const aviso = $('lote-exportacao');
-  aviso.textContent = 'Gerando o arquivo do Excel…';
+// Aviso de arquivos em quarentena (Kit LGPD, Fase 4): so nome, origem e data; nao abre, nao restaura e nao apaga.
+const MAXIMO_DE_ARQUIVOS_EM_QUARENTENA_LISTADOS = 20;
+const ORIGEM_DA_QUARENTENA = { conferencias: 'conferências manuais', contador: 'contador do Google' };
+
+async function verificarQuarentena() {
+  const alvo = $('quarentena-antiga');
+  let corpo;
   try {
-    const resposta = await fetch(`/api/lotes/${encodeURIComponent(idDoLote)}/exportar`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-    });
-    const corpo = await resposta.json();
-    if (!resposta.ok) {
-      aviso.textContent = corpo.erro ?? `Erro ${resposta.status}.`;
-      return;
-    }
-    lotesExportados.add(idDoLote);
-    const kb = Math.max(1, Math.round(corpo.bytes / 1024));
-    // O nome do arquivo so no detalhado; a pasta e o tamanho aparecem nos dois modos.
-    const partes = [`Arquivo salvo em ${corpo.pasta}`, el('span', { class: 'so-detalhado' }, `\\${corpo.arquivo}`), ` (${kb} KB). `];
-    if (typeof corpo.download === 'string' && corpo.download.startsWith('/api/exportacoes/')) {
-      partes.push(el('a', { href: corpo.download, download: corpo.arquivo }, 'Baixar de novo'));
-    }
-    aviso.replaceChildren(...partes);
-    verificarExportacoesAntigas();
-  } catch (erro) {
-    aviso.textContent = `Não foi possível exportar: ${erro.message}`;
-  } finally {
-    exportando = false;
-    atualizarBotaoExportar();
+    const resposta = await fetch('/api/quarentena');
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    corpo = await resposta.json();
+  } catch {
+    alvo.replaceChildren(el('p', { class: 'dica' }, 'Não foi possível verificar os arquivos em quarentena.'));
+    return;
   }
+  if (!corpo.total) { alvo.replaceChildren(); return; }
+  const prazo = corpo.prazoEmDias;
+  if (!corpo.antigos) {
+    alvo.replaceChildren(el('p', { class: 'dica so-detalhado' }, `${corpo.total} arquivo(s) em quarentena na pasta dados/; nenhum com mais de ${prazo} dias.`));
+    return;
+  }
+  const antigos = corpo.arquivos.filter((a) => a.antigo);
+  const itens = antigos.slice(0, MAXIMO_DE_ARQUIVOS_EM_QUARENTENA_LISTADOS).map((a) => {
+    const origem = ORIGEM_DA_QUARENTENA[a.origem] ?? a.origem;
+    // O nome do arquivo so no detalhado; no simplificado a linha comeca pela origem.
+    return el('li', {},
+      el('span', { class: 'so-detalhado' }, `${a.nome} (${origem})`),
+      el('span', { class: 'so-simplificado' }, origem),
+      ` — em quarentena desde ${new Date(a.quarentenaEm).toLocaleDateString('pt-BR')} (há ${a.idadeEmDias} dias)`);
+  });
+  const resto = antigos.length - itens.length;
+  alvo.replaceChildren(el('div', { class: 'aviso-guarda', role: 'note' },
+    el('strong', {}, `${antigos.length} arquivo(s) em quarentena com mais de ${prazo} dias na pasta dados/ (de ${corpo.total} no total).`),
+    el('p', {}, 'São arquivos que estavam inválidos e foram separados para análise; podem conter os mesmos dados das conferências. ' +
+      'O aplicativo não abre, não restaura e não apaga esses arquivos, e ainda não oferece exclusão. Eles ficam neste computador até alguém revisá-los.'),
+    el('ul', { class: 'lista-simples' }, ...itens),
+    resto > 0 ? el('p', {}, `E mais ${resto} arquivo(s) antigo(s) em quarentena.`) : null));
 }
+
+// Versoes anteriores guardavam no navegador o nome de quem conferiu: a chave antiga e removida ao abrir.
+try { localStorage.removeItem('manualUltimoResponsavel.v1'); } catch { /* sem armazenamento local: nada a remover */ }
 
 function renderLote(lote) {
   ultimoLote = lote;
-  atualizarBotaoExportar();
-  const codigosDoLote = lote.itens.map((i) => i.codigoIbge);
-  manualGarantirResumos(codigosDoLote);
-  const impressao = JSON.stringify([lote.estado, lote.itens.map((i) => [i.estado, JSON.stringify(i.fontes)]), lote.arquivosNacionais, manualAssinatura(codigosDoLote)]);
+  for (const item of lote.itens) {
+    // Uma consulta avulsa mais nova ("Consultar de novo") nao e substituida pelo que o lote obteve antes.
+    const jaTem = consultasDoTransferegov.get(item.codigoIbge)?.resumo?.coletadoEm;
+    if (item.transferegov && !(jaTem && !(item.transferegov.resumo?.coletadoEm >= jaTem))) guardarConsultaAoTransferegov(item.codigoIbge, item.transferegov);
+  }
+  const impressao = JSON.stringify([lote.estado, lote.itens.map((i) => [i.estado, JSON.stringify(i.fontes), JSON.stringify(i.transferegov)]), lote.arquivosNacionais]);
   const progresso = $('lote-progresso');
   progresso.hidden = false;
   progresso.max = lote.total;
@@ -971,9 +1018,13 @@ function renderLote(lote) {
       horarioDoFim = el('span', { class: 'so-detalhado' }, ` Terminou em ${formatarData(lote.concluidoEm)}.`);
     }
   }
+  const pendentes = lote.transferegovPendentes ?? 0;
+  if (lote.itens.some((i) => i.transferegov)) {
+    texto += `${texto.endsWith('.') ? '' : '.'} Transferegov: ${lote.total - pendentes} de ${lote.total} encerrados${pendentes ? ' (um por vez; as outras fontes não esperam por ele)' : ''}.`;
+  }
   $('lote-estado').replaceChildren(...[texto, horarioDoFim].filter(Boolean));
 
-  $('lote-cancelar').hidden = lote.estado !== 'em-andamento';
+  $('lote-cancelar').hidden = lote.estado !== 'em-andamento' && !pendentes;
 
   if (impressao === ultimaImpressaoDoLote) return; // nada mudou: nao refaz a tabela (preserva o foco)
   ultimaImpressaoDoLote = impressao;
@@ -986,15 +1037,13 @@ function renderLote(lote) {
           ? el('button', { type: 'button', class: 'secundario', 'aria-label': `Ver detalhes de ${item.nome} (${item.uf})` }, 'Ver detalhes')
           : null;
       if (detalhes) detalhes.addEventListener('click', () => abrirDetalheDoLote(lote.id, item));
-      const conferencia = el('button', { type: 'button', class: 'secundario', 'aria-label': `Conferência manual do Transferegov: ${item.nome} (${item.uf})` }, 'Conferência');
-      conferencia.addEventListener('click', () => manualAbrir({ codigoIbge: item.codigoIbge, nome: item.nome, uf: item.uf }));
       return el(
         'tr',
         {},
         el('td', {}, el('strong', {}, item.nome), ' ', el('span', { class: 'chip' }, item.uf), ' ', el('span', { class: 'chip cod so-detalhado' }, item.codigoIbge)),
-        ...FONTES_DO_LOTE.map(([id]) => celulaDaFonte(item, id)),
-        el('td', {}, manualSelo(item.codigoIbge)),
-        el('td', {}, el('div', { class: 'acoes' }, detalhes, conferencia))
+        ...FONTES_DO_LOTE.map(([id]) => celulaDaFonte(item, id, lote.id)),
+        celulaDoTransferegov(item, lote.id),
+        el('td', {}, el('div', { class: 'acoes' }, detalhes), item.estado === 'erro' && item.erro ? detalhesTecnicos([item.erro]) : null)
       );
     })
   );
@@ -1041,7 +1090,7 @@ async function acompanharLote() {
     loteEmAndamento = lote.estado === 'em-andamento';
     renderLote(lote);
     atualizarBotaoDoLote();
-    if (loteEmAndamento) temporizadorDoLote = setTimeout(acompanharLote, 1000);
+    if (loteEmAndamento || lote.transferegovPendentes) temporizadorDoLote = setTimeout(acompanharLote, 1000);
   } catch (erro) {
     $('lote-estado').textContent = `Sem resposta do servidor (${erro.message}). Tentando de novo…`;
     temporizadorDoLote = setTimeout(acompanharLote, 3000);
@@ -1049,8 +1098,8 @@ async function acompanharLote() {
 }
 
 async function iniciarLote() {
-  if (loteSemExportar() && !window.confirm('O resultado da última consulta em lote ainda não foi exportado para o Excel nesta janela. Se começar outra, esse resultado sai da tela. Começar mesmo assim?')) return;
-  const codigos = (gruposDoLote()[grupoDoLote] ?? []).map((m) => m.codigoIbge);
+  const grupo = gruposDoLote()[grupoDoLote] ?? [];
+  const codigos = grupo.map((m) => m.codigoIbge);
   $('lote-iniciar').disabled = true;
   $('lote-estado').textContent = 'Iniciando o lote…';
   try {
@@ -1061,7 +1110,7 @@ async function iniciarLote() {
     });
     const corpo = await resposta.json();
     if (!resposta.ok) {
-      $('lote-estado').textContent = corpo.erro ?? `Erro ${resposta.status}.`;
+      $('lote-estado').textContent = corpo.mensagem ?? corpo.erro ?? `Erro ${resposta.status}.`;
       atualizarBotaoDoLote();
       return;
     }
@@ -1069,10 +1118,10 @@ async function iniciarLote() {
     loteEmAndamento = true;
     ultimaImpressaoDoLote = '';
     $('lote-detalhe').replaceChildren();
-    $('lote-exportacao').textContent = '';
     renderLote(corpo);
     atualizarBotaoDoLote();
     temporizadorDoLote = setTimeout(acompanharLote, 1000);
+    rotasJuntoComAConsulta(grupo);
   } catch (erro) {
     $('lote-estado').textContent = `Não foi possível iniciar o lote: ${erro.message}`;
     atualizarBotaoDoLote();
@@ -1082,13 +1131,14 @@ async function iniciarLote() {
 async function cancelarLote() {
   if (!loteAtualId) return;
   $('lote-cancelar').disabled = true;
+  if (rotasEmAndamento) rotasCancelarConsulta();
   try {
     await fetch(`/api/lotes/${encodeURIComponent(loteAtualId)}/cancelar`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     });
-    $('lote-estado').textContent = 'Cancelando: os municípios já em andamento terminam; os demais não serão consultados.';
+    $('lote-estado').textContent = 'Cancelando: o que já está em andamento termina; o resto não será consultado.';
   } finally {
     $('lote-cancelar').disabled = false;
     acompanharLote();
@@ -1106,7 +1156,7 @@ async function carregarLoteInicial() {
       loteAtualId = corpo.atual.id;
       loteEmAndamento = corpo.atual.estado === 'em-andamento';
       renderLote(corpo.atual);
-      if (loteEmAndamento) temporizadorDoLote = setTimeout(acompanharLote, 1000);
+      if (loteEmAndamento || corpo.atual.transferegovPendentes) temporizadorDoLote = setTimeout(acompanharLote, 1000);
     }
   } catch {
     // Sem lotes anteriores ou servidor indisponivel: a tela segue sem lote.
@@ -1116,14 +1166,9 @@ async function carregarLoteInicial() {
 
 $('lote-iniciar').addEventListener('click', iniciarLote);
 $('lote-cancelar').addEventListener('click', cancelarLote);
-$('lote-exportar').addEventListener('click', exportarLote);
 $('lote-grupo').addEventListener('change', () => {
   grupoDoLote = Number($('lote-grupo').value) || 0;
   atualizarBotaoDoLote();
-});
-$('exportacoes-anteriores-todas').addEventListener('click', () => {
-  mostrarTodasAsExportacoes = !mostrarTodasAsExportacoes;
-  mostrarExportacoesAnteriores(arquivosExportados);
 });
 
 // Sempre comeca simplificada (sem ler nem gravar preferencia); o botao so alterna o modo desta pagina.
@@ -1135,15 +1180,10 @@ $('uf').addEventListener('change', buscarMunicipios);
 $('limpar').addEventListener('click', limparTudo);
 
 $('sel-tentar').addEventListener('click', tentarSelecaoDeNovo);
-$('sel-filtro').addEventListener('change', () => {
-  soPrecisamDeConferencia = $('sel-filtro').checked;
-  renderSelecionados();
-});
-manualDefinirFila(() => selecionados);
-// Fechar ou recarregar com conferencia digitada e nao salva, com lote em andamento ou com resultado de lote ainda nao
-// exportado: o navegador pergunta antes. Fora disso, nada aparece.
+// Fechar ou recarregar com lote ou rota em andamento, ou com distancia na tela: o navegador pergunta antes (o texto da
+// pergunta e do proprio navegador; a explicacao esta na tela). Nada e guardado.
 window.addEventListener?.('beforeunload', (ev) => {
-  if (!manualTemAlteracoesNaoSalvas() && !loteEmAndamento && !loteSemExportar()) return;
+  if (!loteEmAndamento && !rotasEmAndamento && !rotasHaResultadoNaTela()) return;
   ev.preventDefault();
   ev.returnValue = '';
 });
@@ -1152,13 +1192,7 @@ carregarSelecao();
 carregarUfs();
 carregarLoteInicial();
 verificarExportacoesAntigas();
+verificarQuarentena();
 
 // Rotas pelo Google (so na tela; os resultados nao sao guardados em lugar nenhum).
 rotasIniciar(() => selecionados);
-
-$('manual-fechar').addEventListener('click', manualFechar);
-// Quando os selos mudam (carregaram ou foram salvos), redesenha a selecao e a tabela do lote.
-manualIniciar(() => selecionados.map((m) => m.codigoIbge), () => {
-  renderSelecionados();
-  if (ultimoLote) renderLote(ultimoLote);
-});

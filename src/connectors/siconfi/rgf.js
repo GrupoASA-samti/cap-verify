@@ -78,7 +78,19 @@ async function buscarAnexoRgf({ idEnte, noAnexo, anExercicio, inPeriodicidade, n
     );
   }
 
-  const corpo = await resposta.json();
+  let corpo = null;
+  try {
+    corpo = await resposta.json();
+  } catch (erro) {
+    if (erro?.name !== 'SyntaxError') throw erro; // falha de rede ou tempo no meio da leitura nao e formato
+  }
+  // So uma lista em "items" e resposta valida (vazia = sem registros). Sem ela, a resposta nao diz nada sobre o relatorio.
+  if (!Array.isArray(corpo?.items)) {
+    throw new Error(
+      `Resposta do Siconfi em formato inesperado (sem a lista "items") em ${noAnexo}, ` +
+        `exercicio ${anExercicio}, periodo ${nrPeriodo}/${inPeriodicidade}. URL: ${url}`
+    );
+  }
 
   // A API do Siconfi usa paginacao ORDS: o resultado vem dentro de
   // "items". Se "hasMore" vier true, ha mais paginas do que a pagina
@@ -87,7 +99,7 @@ async function buscarAnexoRgf({ idEnte, noAnexo, anExercicio, inPeriodicidade, n
   // aproximar-se do tamanho de pagina default da API (5000 linhas).
   // Se isso um dia acontecer, o sintoma sera um valor "indisponivel"
   // inesperado, e o campo linhasCandidatas ajudara a diagnosticar.
-  const linhas = Array.isArray(corpo?.items) ? corpo.items : [];
+  const linhas = corpo.items;
 
   return { linhas, url };
 }

@@ -6,7 +6,7 @@
  *   1. confere o conteudo;
  *   2. roda `iniciar.cmd --verificar` (Node embutido carregando o aplicativo e as bibliotecas);
  *   3. sobe o servidor DO PACOTE com o node.exe DO PACOTE, com isolamento e fontes simuladas (do projeto), APP_DADOS temporaria,
- *      ENV_FILE inexistente e Google desligado; percorre a interface e o fluxo de consulta e exportacao; abre uma segunda vez;
+ *      ENV_FILE inexistente e Google desligado; percorre a interface e o fluxo de consulta (sem gravar resultados); abre uma segunda vez;
  *   4. confere encerramento, limpeza e que o pacote nao foi alterado.
  *
  * Tambem confere que a selecao de municipios gravada numa abertura aparece na seguinte, em outra porta, e que o arquivo dela
@@ -29,7 +29,6 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import readExcelFile from 'read-excel-file/node';
 import { LICENCAS_SUPLEMENTARES, conferirPacote, dependenciasDeProducao, listarArquivos, sha256 } from './conferir-pacote.js';
 import { NODE_EMBUTIDO, RAIZ_DO_PROJETO } from './gerar-pacote.js';
 import { resumirEventos } from '../simulacao/app-simulado.js';
@@ -229,7 +228,6 @@ try {
     conferir(`${rotulo}: temporários removidos e trava solta`, e.r.temporariosRemovidos && e.r.travaLiberada && !existsSync(path.join(dadosDoApp, 'tmp')));
   }
 
-  const visto = {};
   const primeira = await abrir({
     janela: false,
     fluxo: async (url) => {
@@ -237,7 +235,7 @@ try {
       const json = { 'Content-Type': 'application/json', Origin: origem };
       const pagina = await pedir(url);
       const estaticos = [];
-      for (const a of ['app.js', 'manual.js', 'rotas.js', 'estilo.css']) estaticos.push((await pedir(`${origem}/${a}`)).status);
+      for (const a of ['app.js', 'rotas.js', 'estilo.css']) estaticos.push((await pedir(`${origem}/${a}`)).status);
       conferir('interface servida pelo pacote (página, scripts e estilo)', pagina.status === 200 && /Consulta de prefeituras/.test(pagina.texto) && estaticos.every((s) => s === 200));
       const busca = (await pedir(`${origem}/api/municipios?busca=Fict`)).json();
       conferir('busca devolve o município fictício', busca.itens.some((m) => m.codigoIbge === MUNICIPIO_FICTICIO.codigoIbge));
@@ -245,16 +243,16 @@ try {
       let lote;
       for (let i = 0; i < 200; i += 1) {
         lote = (await pedir(`${origem}/api/lotes/${id}`)).json();
-        if (lote.estado !== 'em-andamento') break;
+        if (lote.estado !== 'em-andamento' && !lote.transferegovPendentes) break;
         await pausa(100);
       }
       const resultado = (await pedir(`${origem}/api/lotes/${id}/municipios/${MUNICIPIO_FICTICIO.codigoIbge}`)).json();
       const status = Object.fromEntries(resultado.blocos.map((b) => [b.id, b.status]));
       conferir('consulta com as quatro fontes simuladas', lote.estado === 'concluido' && ['ibge', 'siconfi', 'capag', 'cauc'].every((f) => status[f] === 'ok'), JSON.stringify(status));
-      const exportado = (await pedir(`${origem}/api/lotes/${id}/exportar`, { metodo: 'POST', cabecalhos: json, corpo: '{}' })).json();
-      visto.arquivo = exportado.arquivo;
-      const abas = await readExcelFile((await pedir(`${origem}${exportado.download}`)).bytes);
-      conferir('Excel gerado em <APP_DADOS>/exportacoes', existsSync(path.join(appDados, 'exportacoes', exportado.arquivo)) && JSON.stringify(abas).includes(MUNICIPIO_FICTICIO.nome));
+      conferir('nenhum resultado consultado gravado em <APP_DADOS>', !existsSync(path.join(appDados, 'cache')) && !existsSync(path.join(appDados, 'exportacoes')));
+      // O isolamento simula o Transferegov FORA DO AR: o conector do pacote tem de dizer que falhou.
+      const resumoDoTransferegov = lote.itens[0].transferegov?.resumo;
+      conferir('Transferegov fora do ar aparece como falha, sem dado inventado', lote.transferegovPendentes === 0 && resumoDoTransferegov?.status === 'indisponivel' && resumoDoTransferegov.contagens === null, JSON.stringify(resumoDoTransferegov?.avisos));
       const rotas = await pedir(`${origem}/api/rotas-google/consulta/${MUNICIPIO_FICTICIO.codigoIbge}`, { metodo: 'POST', cabecalhos: json, corpo: '{}' });
       conferir('rotas do Google desligadas', rotas.status === 403, `HTTP ${rotas.status}`);
 
@@ -267,12 +265,11 @@ try {
     },
   });
   conferirCiclo('1ª abertura (Edge falso)', primeira);
+  conferir('o conector do Transferegov do pacote pediu o endereço oficial', primeira.resumo.alvosSimulados.some((a) => a.includes('https://discricionarias.transferegov.sistema.gov.br/')));
 
   const segunda = await abrir({
     janela: false,
     fluxo: async (url) => {
-      const lista = (await pedir(`${url}api/exportacoes`)).texto;
-      conferir('2ª abertura enxerga a exportação da 1ª (dados permanecem fora do pacote)', lista.includes(visto.arquivo));
       const selecao = (await pedir(`${url}api/selecao`)).json();
       conferir('2ª abertura recebe a seleção gravada na 1ª', selecao.existe === true && JSON.stringify(selecao.municipios) === JSON.stringify([MUNICIPIO_FICTICIO]));
     },

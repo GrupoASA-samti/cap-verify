@@ -5,6 +5,19 @@
 > foram implementadas** (aviso nos campos livres; nenhuma telemetria, formalizada em teste); as demais não. Cada fase só começa com **autorização expressa do usuário**, uma de cada vez,
 > com testes, backup e commit sob aprovação, como mandam as regras do projeto.
 
+
+> **Atualização de 22/12/2026 (prevalece sobre o texto abaixo):** os resultados consultados não são mais gravados nem exportados (sem
+> Excel; caches do IBGE só em memória). Arquivos já existentes não foram apagados nem migrados: planilhas antigas em `exportacoes/`
+> continuam com o aviso de 90 dias, e `cache/` antigo fica sem uso. Novo arquivo local no pacote:
+> `%LOCALAPPDATA%\ConsultaPrefeituras\registro\aplicativo.log` (mensagens do iniciador e falhas do Node; pode conter caminhos com o nome
+> do usuário do Windows). Conferências manuais, seleção e preferências não mudaram. Revisão jurídica continua pendente.
+
+
+> **0.8.1 (23/12/2026):** a conferência manual saiu do servidor (rotas e gravação apagadas). Este aplicativo não grava, altera nem
+> apaga mais esses registros. A busca de dados pessoais continua lendo (só leitura) um arquivo antigo, se existir, e gravando o
+> relatório dela. Trechos deste documento sobre salvar, limite de revisões, cópias e quarentena das conferências são histórico.
+> Candidato 0.8.1 gerado e testado isolado, não instalado: `dist-portatil/entrega-0.8.1/`.
+
 ## 1. Decisões já tomadas
 
 | Data | Decisão |
@@ -373,7 +386,6 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     | Destino | Para quê |
     |---|---|
     | `servicodados.ibge.gov.br` | IBGE: Localidades, SIDRA (população) e Pesquisas (indicador A) |
-    | `geoftp.ibge.gov.br` | IBGE: "Localidades do Brasil 2022" (sede e capital para as rotas) |
     | `apidatalake.tesouro.gov.br` | Tesouro: API do Siconfi (RGF) |
     | `www.tesourotransparente.gov.br` | Tesouro Transparente (CKAN): metadados e arquivos de CAPAG e CAUC |
     | `routes.googleapis.com` | Google Routes, só sob demanda e só com o recurso ligado |
@@ -422,7 +434,7 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
     | Conector | Host exato | Caminhos aceitos |
     |---|---|---|
     | IBGE (API de dados) | `servicodados.ibge.gov.br` | `/api/v1/localidades/…` (Localidades), `/api/v3/agregados/6579/…` (SIDRA, população), `/api/v1/pesquisas/21/…` (indicador A) |
-    | Localidades do Brasil 2022 | `geoftp.ibge.gov.br` | só o caminho exato de `Localidades_Brasil_shp.zip` (2022) |
+    | Localidades do Brasil 2022 | nenhum desde 22/12/2026 (tabela dentro do programa) | — |
     | Siconfi | `apidatalake.tesouro.gov.br` | só o caminho exato `/ords/siconfi/tt/rgf` (parâmetros na query) |
 
     - só `https`, porta padrão, sem usuário ou senha, sem espaços nem caracteres de controle; **não** vale "qualquer domínio
@@ -821,7 +833,11 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
         `criar-atalho.js` ausente ou que não roda: "PAROU", sem abrir. Na recusa do segundo local, o primeiro é desfeito. O `LEIA-ME` não ensina
         mais a criar o atalho à mão. É comportamento do `.cmd`: `iniciar.cmd` e `instalar.cmd` continuam no pacote e não fazem essa conferência.
       - **Área de trabalho redirecionada (17/12/2026, a pedido do usuário):** o destino do atalho é o valor `Desktop` de
-        `HKCU\...\Explorer\User Shell Folders`, lido com `reg.exe export` (só leitura, sem administrador; sai em UTF-16). Valor ilegível,
+        `HKCU\...\Explorer\User Shell Folders`, lido com `reg.exe export` (não grava no registro, sem administrador; sai em UTF-16).
+        **Até a 0.4.0 o comando criava um arquivo temporário:** `%TEMP%\consulta-prefeituras-XXXXXX\pastas.reg` (nome de pasta sorteado), com a chave
+        inteira das pastas do usuário (caminhos, não só a Área de trabalho). O instalador lê o arquivo, **nunca o importa**, e apaga a pasta
+        logo depois, também quando a leitura falha; um erro nessa remoção é ignorado, e se o processo for encerrado no meio (pelo antivírus,
+        por exemplo) o arquivo pode ficar. **Desde a 0.4.1 é `reg.exe query`, sem arquivo** (ver o candidato 0.4.1). Valor ilegível,
         variável desconhecida, caminho não absoluto, pasta inexistente ou `reg.exe` bloqueado: "PAROU", sem segundo meio. Os atalhos passaram a
         ser o último passo da instalação (`instalar.js --com-atalho`): se falham, a versão nova é retirada e a anterior volta. O `instalar.cmd`
         continua instalando sem atalho. A consulta real foi executada uma vez, só leitura, com o código do pacote nesta máquina (Área de
@@ -839,6 +855,30 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
         simulados. A suíte inteira (753 de 753) rodou antes da correção, não depois. O pacote 0.3.0 não foi alterado.
       - **Não feito / não validado:** instalar o 0.3.1 num computador real, outro computador, antivírus e políticas da empresa, Área de trabalho
         redirecionada (OneDrive), perfis móveis, dois usuários na mesma máquina, publicar em compartilhamento e escolher ferramenta de distribuição.
+    - **Candidato interno 0.4.0 (18/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA; NÃO instalado, NÃO distribuído.**
+      Substitui o 0.3.1, que **não deve ser pilotado** (não tem a consulta do Registro de Irregularidade). Traz o instalador de um clique,
+      o atalho com Área de trabalho redirecionada e o bloco do Transferegov.
+      - **Pacote:** `dist-portatil/ConsultaPrefeituras-portatil-0.4.0-win-x64` (991 arquivos). **Entrega:** `dist-portatil/entrega-0.4.0/`
+        (fora do Git e dos backups). SHA-256 do zip: `c4da7b677ef48ac4b551fbf6e367073dec4d7dd44790b37874c3cd7669584cfb`.
+      - **Testes (18/12/2026):** **`npm.cmd test` 788 de 788** (49 arquivos, execução única) e **`testar-pacote.js` 37 de 37** (Edge falso,
+        fontes simuladas, Google desligado). O teste do pacote **não passa pelo bloco do Transferegov**: à parte, o conector do pacote rodou
+        com o Node do pacote contra a fonte falsa. Zip extraído idêntico ao pacote. Os pacotes anteriores não mudaram (hash de cada arquivo).
+      - **Validações reais que faltam antes de distribuir:** (1) a TI resolver o **bloqueio do Kaspersky** observado num teste em outro
+        computador (relato do usuário, 18/12/2026; versão e mensagem não registradas), sem desativar a proteção; (2) piloto em um
+        computador, usuário comum: instalação nova e atualização por cima de versão anterior, atalho, janela real do Edge, telas e Excel;
+        (3) Área de trabalho no OneDrive; (4) Transferegov pela tela com o site real, na rede da empresa (inclusive o host `idp`), em mais
+        municípios (sem registro, mais de 15, outros estados); (5) licença do `worker-f` antes de distribuir fora da empresa.
+    - **Candidato interno 0.4.1 (18/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA; NÃO instalado, NÃO distribuído.**
+      Substitui o 0.4.0 (marcado na pasta de entrega, sem alterar o pacote). Só muda a leitura da Área de trabalho.
+      - **Leitura:** `reg.exe query` só do valor `Desktop`, resposta em memória, nenhum arquivo. O `reg.exe` responde na página de código
+        OEM (850 no Windows em português; conferido nesta máquina, inclusive com o console pai em UTF-8), então, **só quando há acento**, um
+        segundo `reg query` lê `HKLM\...\Nls\CodePage`, valor `OEMCP`. Reconhecidas 850, 437 e 65001; outra, ou caractere que a página
+        não tem (chega como "?"), faz o instalador parar. **Limite novo em relação ao `reg export`, que lia qualquer caractere.**
+      - **Entrega:** `dist-portatil/entrega-0.4.1/`. SHA-256 do zip: `d822f5d5f4fa501b3b25f383e3ddde131d8abbad26033d3978a2ae1e2636ca35`.
+      - **Testes (18/12/2026):** `instalador.test.js` 46 de 46 (na primeira execução, 45: o teste que renomeia o `node.exe` em uso falhou
+        com `EBUSY` e passou na repetição); `pacote-portatil.test.js` + `versao-na-tela.test.js` 21 de 21; `testar-pacote.js` 37 de 37.
+        Suíte inteira não rodada. Com o `reg.exe` real, só leitura, o módulo do pacote achou a Área de trabalho desta máquina (pasta
+        padrão) e decodificou um valor do Windows com acento. **OneDrive real não testado.**
     - **Versão na tela (08/12/2026):** o código passou a mostrar a versão no rodapé (`docs/app-web-visualizacao.md`);
       `versao-na-tela.test.js` passou em 16/12/2026, tela não conferida. O pacote instalado 0.2.0 não tem isso; o candidato 0.3.0 tem.
     - **Testes executados (07/12/2026), sem fontes reais:**
@@ -965,3 +1005,35 @@ foi resolvido em 30/11/2026, com a revisão dos textos)*:
   ler a chave). Contador local: **1 de 300** em 2026-11. O `.env.example` continua com `nao`: **todo cliente novo começa desligado**.
 - **Da seção 4, só as Fases 1 e 7 foram implementadas** (aviso nos campos livres; nenhuma telemetria formalizada em teste; ambas em 28/11/2026), **mais a versão inicial somente de leitura da Fase 5** (15/12/2026; busca local de linha de comando; os 4 arquivos de teste da etapa passaram em 16/12/2026, suíte inteira não executada). O intervalo entre consultas no código passou para **7,5 s** por computador (decisão do
   usuário; fora do roteiro da seção 4).
+
+### Candidato interno 0.5.0 (21/12/2026)
+
+Consulta do Transferegov integrada ao fluxo e incluída no Excel (abas "Transferegov (consulta)" e "Transferegov registros"). A
+planilha passa a levar dados de ocorrências do município e das entidades listadas (CNPJ, ente, órgão): tratar o arquivo como
+informação interna. `npm.cmd test` 809 de 809; `testar-pacote.js` 40 de 40 (Edge falso, fontes simuladas, Google desligado).
+Gerado e **não instalado nem distribuído**; o bloqueio do Kaspersky segue pendente. Entrega em `dist-portatil/entrega-0.5.0/`.
+
+### Candidato interno 0.6.0 (22/12/2026)
+
+Sem gravação de resultados e sem Excel; abertura sem janela preta; aviso "O aplicativo parou" se o servidor cair com a janela aberta;
+registro local sem caminhos, saída de erro do servidor nem resultados. `npm.cmd test` 750 de 750; `testar-pacote.js` 38 de 38 (Edge
+falso, fontes simuladas, Google desligado). Gerado e **não instalado nem distribuído**. Falta validar no computador real: a abertura sem
+janela, o aviso de queda no Edge e o antivírus. Entrega em `dist-portatil/entrega-0.6.0/`.
+
+### Candidato interno 0.7.0 (22/12/2026)
+
+Tela sem a conferência manual e sem a consulta por código (registros antigos preservados); selo "OK" animado; download das coordenadas
+do IBGE com até 3 tentativas. `npm.cmd test` 713 de 713; `testar-pacote.js` 38 de 38 (Edge falso, fontes simuladas, Google desligado).
+Gerado e **não instalado nem distribuído**. SHA-256 do zip `97d2ae084616dd975012fe4be47369bc6bf1caa2656175bc24d01ae50643d6b3`.
+
+### Depois do 0.7.0: coordenadas dentro do programa (22/12/2026, fora de pacote)
+
+As rotas deixaram de baixar as coordenadas do IBGE (`geoftp.ibge.gov.br` saiu dos destinos): tabela oficial do Censo 2022 no programa,
+5.569 sedes e 26 capitais. `npm.cmd test` 702 de 702. **Nenhum pacote gerado**: o 0.7.0 não tem esta mudança; o próximo precisa de número novo.
+
+### Candidato interno 0.8.0 (22/12/2026)
+
+Rota junto com cada consulta de município ou lote; resumo do Transferegov junto das fontes; coordenadas dentro do programa.
+Conferências manuais antigas: nenhum arquivo existia neste computador, nada apagado. `npm.cmd test` 711 de 711; `testar-pacote.js`
+38 de 38 (Edge falso, fontes simuladas, Google desligado). Gerado e **não instalado nem distribuído**. Entrega em
+`dist-portatil/entrega-0.8.0/`; SHA-256 do zip `3dff0a6efd52276e88da6a82cd35311658a21fc9ae050ef3206a28a2fe5ccddf`.

@@ -3,8 +3,7 @@
 ## Objetivo
 
 Aplicação em **Node.js (JavaScript, módulos ES, Node 18+)** que reúne dados
-públicos de prefeituras brasileiras, por município, e os exporta para **Excel**
-(etapa 4 da aplicação web). Município de referência para validação: **Tauá-CE (código IBGE
+públicos de prefeituras brasileiras, por município, e os **mostra somente na tela** (ver "Decisões de 22/12/2026"). Município de referência para validação: **Tauá-CE (código IBGE
 2313302)**.
 
 Campos desejados: município e UF; irregularidades/inadimplências (quantidade,
@@ -17,6 +16,149 @@ pessoal; distância rodoviária até a capital estadual (**só na tela**, pelo G
 
 Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
 `docs/regras-do-projeto.md` (regras trazidas da memória do claude.ai).
+
+## Decisões de 22/12/2026 (prevalecem sobre tudo o que vem depois neste arquivo)
+
+- **Resultados consultados (IBGE, Siconfi, CAPAG, CAUC, Transferegov) só na tela e na memória.** Nada em disco: sem cache em arquivo,
+  histórico ou exportação. **Não reintroduzir Excel** nem gravação de resultados. Os caches de municípios e de localidades do IBGE
+  agora são só em memória: sem IBGE ao abrir, a busca fica indisponível.
+- **Excel removido:** geração, botões, lista "Exportações anteriores" e rotas de exportar e baixar. `write-excel-file` ficou só em
+  `devDependencies` (monta a planilha falsa da CAPAG nos testes). Tudo abaixo sobre abas, exportação ou `cache/` em arquivo é histórico.
+- **Nada existente foi apagado nem migrado:** planilhas em `exportacoes/`, arquivos antigos em `cache/`, conferências, seleção e
+  preferências ficam como estão. O aviso dos arquivos com mais de 90 dias continua. **Não mudar o armazenamento da conferência manual,
+  da seleção ou das preferências sem confirmar com o usuário.** A busca de dados pessoais segue gravando o relatório dela em `exportacoes/`.
+- **Tela:** saíram a coluna "Transferegov (manual)" do lote e o item de irregularidades das "Pendências". O resto da conferência manual
+  e as **rotas continuam**.
+- **Janela preta (pacote):** `iniciar.cmd` abre o aplicativo num processo sem console; a janela fecha quando o Edge abre e fica aberta,
+  com o motivo, se não abrir. Registro em `%LOCALAPPDATA%\ConsultaPrefeituras\registro\aplicativo.log` (só mensagens do iniciador e
+  falhas do Node, nunca resultados). `iniciar.cmd --visivel` mantém a janela. Os processos continuam visíveis no Gerenciador de Tarefas;
+  **nunca usar a ocultação para contornar antivírus ou política da empresa**. O atalho não mudou. **Não testado em janela real.**
+  A janela preta só fecha quando o Edge **usa o perfil** (não basta o processo ter sido iniciado). Se o servidor cair com a janela aberta,
+  o mesmo Edge abre o aviso "O aplicativo parou" (HTML fixo, temporário, com o caminho do registro) e a janela anterior não é morta.
+  O registro não leva caminhos, saída de erro do servidor nem pilha do Node (o detalhe só aparece com `--visivel`). Ele é zerado no início
+  quando passa de 200 KB; cada abertura grava poucas linhas. Fechar a janela preta enquanto abre **não** cancela a abertura.
+- **Mini mapa: NÃO PLANEJADO, retirado do roadmap (decisão do usuário em 23/12/2026).** Seria apenas visual e criaria complexidade de
+  serviço externo (chave de navegador, restrições, faturamento, configuração e manutenção). Vale também para alternativas de mini mapa que
+  dependam de serviço externo. **Não propor nem implementar.** As rotas atuais continuam; a chave do servidor nunca vai ao navegador.
+- **Relato do usuário (22/12/2026):** instalou a 0.4.1; testou a 0.5.0 e os testes de uso deram certo (sem detalhe por item). Nada disso
+  vale para o código posterior à 0.5.0, que **não foi instalado nem visto em tela** (está no candidato 0.6.0, abaixo).
+- **Testes deste código (22/12/2026):** a saída da primeira falha não foi guardada. Repetindo a suíte, falhou uma vez o teste do
+  instalador que renomeia o `node.exe` do pacote falso (`EBUSY`); o teste agora insiste no renomear. `test:rede` e `testar-pacote.js`
+  foram ajustados e **não executados**.
+
+- **Candidato interno 0.6.0 (22/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído.**
+  Substitui o 0.5.0 para validação. Entrega em `dist-portatil/entrega-0.6.0/`; SHA-256 do zip
+  `320f519f10ec9412a63b3a7885b66168bbed6dd62aac2adf1feb1454338ce69b`. `npm.cmd test` 750 de 750; `testar-pacote.js` 38 de 38 (Edge falso,
+  fontes simuladas, Google desligado); testes de processos do iniciador 3 de 3 com os arquivos e o `node.exe` do pacote. `test:rede` não
+  rodado. Pacotes anteriores não alterados. Kaspersky continua pendente.
+
+- **Validação da 0.6.0 (relato do usuário, 22/12/2026):** instalou; os demais testes passaram (sem detalhe por item).
+- **Tela, pedido do usuário em 22/12/2026 (prevalece sobre o que este arquivo diz da conferência manual na tela):** saíram **a conferência
+  manual do Transferegov inteira** (painel, bloco no resultado, botões, selos, filtro; `public/manual.js` apagado) e a **consulta por código
+  IBGE**. **As rotas do servidor `/api/transferegov-manual`, o armazenamento e os registros já gravados continuam intactos.** O aviso de
+  quarentena passou para o painel do lote. O selo "ok" virou **OK**, com um check virando OK quando fica pronto. `npm.cmd test` 709 de 709
+  (os testes da tela removida foram apagados). A animação foi conferida só em quadros parados, **não em movimento**.
+- **Autorização do usuário para testes reais das rotas do Google (22/12/2026):** pode consumir consultas, **sem passar do limite de 300/mês**.
+  Continua proibido criar chave ou mexer em faturamento. Feito em 22/12: 3 chamadas pelo app local (Tauá 343,5 km, Sobral 246,2 km, Sousa
+  434,5 km); a primeira tentativa de Tauá não chamou o Google porque as coordenadas do IBGE não vieram (repetida, funcionou).
+
+- **Coordenadas do IBGE (22/12/2026):** falha passageira (rede, HTTP 429/5xx) é repetida até 3 vezes (1 s e 3 s); tempo esgotado não; sem
+  coordenadas a falha é lembrada por 30 s e nada vai ao Google. A causa exata da falha vista no teste de Tauá não foi registrada.
+- **Candidato interno 0.7.0 (22/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído.**
+  Substitui o 0.6.0 para validação. Entrega em `dist-portatil/entrega-0.7.0/`; SHA-256 do zip
+  `97d2ae084616dd975012fe4be47369bc6bf1caa2656175bc24d01ae50643d6b3`. `npm.cmd test` 713 de 713; `testar-pacote.js` 38 de 38 (Edge falso,
+  fontes simuladas, Google desligado); processos do iniciador 3 de 3 com os arquivos e o `node.exe` do pacote. `test:rede` não rodado.
+  Kaspersky continua pendente.
+
+- **Rotas ligadas no app instalado neste computador (22/12/2026, a pedido do usuário):** `.env` copiado para a pasta de dados do app (sem
+  mostrar a chave) e contador próprio criado em 0 de 300, separado do contador do projeto. **O pacote não tem como criar esse contador**:
+  em outro computador, só o `.env` não basta.
+
+- **Coordenadas das rotas dentro do programa (22/12/2026, a pedido do usuário; substitui o download descrito na etapa 6 e acima):**
+  `src/connectors/localidades-ibge/tabela-2022.js` (5.569 sedes e 26 capitais, Censo 2022; gerada por `exemplos/gerar-tabela-localidades.js`,
+  sem editar à mão). Sem download nem alternativa: código ausente = indisponível, sem chamar o Google. `npm.cmd test` 702 de 702. **Sem pacote**
+  (o usuário está no piloto do 0.7.0, que não tem isto). Remover as conferências antigas fica para depois do piloto.
+
+- **0.8.0, a pedido do usuário (22/12/2026; prevalece sobre "rotas só no botão" abaixo; o usuário informou que terminou o piloto do 0.7.0):**
+  (1) a **rota acompanha cada consulta** de município ou lote iniciada pela pessoa (só na tela; o que já está na tela não é reconsultado;
+  cota/chave recusada para a fila; limites e contador iguais; `public/rotas.js`); (2) o **resumo do Transferegov virou caixa junto das
+  fontes**; (3) coordenadas dentro do programa. **Conferências manuais antigas:** procuradas por nome em `dados/` (projeto e app instalado):
+  **não existia nenhum arquivo, nada foi apagado**; as rotas do servidor `/api/transferegov-manual` e o código de armazenamento continuam.
+- **Candidato interno 0.8.0 (22/12/2026): GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído.** Entrega em
+  `dist-portatil/entrega-0.8.0/`; SHA-256 do zip `3dff0a6efd52276e88da6a82cd35311658a21fc9ae050ef3206a28a2fe5ccddf`. `npm.cmd test` 711 de 711; `testar-pacote.js` 38 de 38; `test:rede` não rodado.
+  Rotas automáticas e tela não conferidas com Google real nem no navegador.
+
+- **0.8.1, correção antes de instalar (23/12/2026, a pedido do usuário; prevalece sobre tudo abaixo sobre conferência manual):** o
+  **servidor não tem mais** as rotas `/api/transferegov-manual` nem código que grave ou altere conferências (`manual-armazenamento.js`,
+  `manual-servico.js` e os testes deles apagados). Sobrou só a **leitura** (`manual-leitura.js` + `manual-modelo.js`) para a busca de dados
+  pessoais na linha de comando, que o servidor não carrega (teste `conferencias-removidas.test.js`). Seleção, preferências, contador,
+  relatórios da busca e planilhas não mudaram; nenhum dado do usuário foi apagado. **Não reintroduzir.** Rotas continuam automáticas:
+  uma chamada por município, até 30 por lote; os 300/mês são **de cada computador**, não um controle da cota de todas as máquinas.
+  **Candidato 0.8.1: GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído** (substitui o 0.8.0). Entrega em
+  `dist-portatil/entrega-0.8.1/`; SHA-256 do zip `dbaeb11dfe9c41d0c2c879522e15f4970804ed080253fed35709dbcd16fc0f12`. `npm.cmd test` 649 de 649;
+  `testar-pacote.js` 38 de 38 (Edge falso, fontes simuladas, Google desligado); `test:rede` não rodado.
+
+- **0.8.3 (23/12/2026, a pedido do usuário; substitui o 0.8.2, que tinha cache em memória e NÃO deve ser instalado):** sem cache de rotas
+  no servidor nem no navegador; **cada consulta iniciada pela pessoa consulta a rota de novo** (substitui o "o que já está na tela não é
+  reconsultado" da 0.8.0). Recarregar não consulta rota. Com distância na tela há aviso e o navegador pergunta antes de atualizar ou
+  fechar (o texto dessa pergunta é do navegador). Nova consulta recusada não apaga o valor exibido. Transferegov sem registros em
+  consulta completa mostra **"SICONV OK — ausência de registros não comprova regularidade"**; parcial ou falha nunca viram OK.
+  **Candidato 0.8.3: GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído.** Entrega em `dist-portatil/entrega-0.8.3/`;
+  SHA-256 do zip `f0d8c72fe55433a3e7c1d497474543de67a180e6c6da563236c0250f331e2630`. `npm.cmd test` 653 de 653; `testar-pacote.js` 38 de 38 (Edge falso,
+  fontes simuladas, Google desligado); `test:rede` não rodado. O pacote 0.8.2 continua no disco, só como registro.
+
+- **Relato do usuário (23/12/2026):** testou o candidato 0.8.3 e os testes deram certo (relato geral, sem verificações detalhadas). Depois
+  apontou um problema visual: a rota de um município consultado sozinho, após outros, aparecia abaixo do painel.
+- **0.8.4 (23/12/2026, a pedido do usuário):** toda rota aparece **só no painel "Rotas até a capital"**: os selecionados na ordem da lista
+  e, depois, os consultados fora dela, na ordem da primeira consulta (`rotasConsultados`, só na memória da página). **Saíram o bloco de
+  rota do resultado do município e a coluna de rota da tabela do lote** (substitui o que a 0.8.0 e a 0.8.3 dizem sobre isso). Sem cache,
+  como na 0.8.3. Teste: `rotas-no-painel.test.js`.
+  **Candidato 0.8.4: GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído** (o 0.8.3 foi preservado). Entrega em
+  `dist-portatil/entrega-0.8.4/`; SHA-256 do zip `4863f379274fe6e79c428a536bc48f45ce5a8804cbdb9d643dec72d03f65ed5b`. `npm.cmd test` 656 de 656;
+  `testar-pacote.js` 38 de 38 (Edge falso, fontes simuladas, Google desligado); `test:rede` não rodado.
+
+- **0.8.5 (23/12/2026, a pedido do usuário):** cada rota do painel diz o consumo: **"Não consumiu chamada"** (capital, sem coordenadas,
+  configuração, chave, limite, cancelada antes do envio), **"Chamada contabilizada pelo app; não confirma cobrança do Google"** (sucesso ou
+  erro respondido) ou **"Considerada consumida pelo app; o Google não confirmou o resultado"** (sem resposta). É o contador local, **nunca a
+  cobrança do Google**, e não se chama "tokens". Na dúvida conta como consumida (inclusive cancelada na tela com o pedido em andamento: o
+  servidor ainda pode enviá-lo). Coordenada inválida passou a ser barrada **antes** de contar. Contador, limites e "sem repetição" iguais.
+  Teste: `rotas-consumo.test.js`.
+  **Candidato 0.8.5: GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído** (o 0.8.4 foi preservado). Entrega em
+  `dist-portatil/entrega-0.8.5/`; SHA-256 do zip `a461eb734f3ca903d9922a676e3f24d6c99a8ea3a039b678447b042e2c602f09`. `npm.cmd test` 665 de 665;
+  `testar-pacote.js` 38 de 38 (Edge falso, fontes simuladas, Google desligado); `test:rede` não rodado.
+
+- **0.8.6, ajuda do CAUC (23/12/2026, a pedido do usuário):** botão "O que significa?" no bloco do CAUC abre um balão animado (popover
+  nativo, fechado até o clique) com explicação simples e exemplos (`ajudaDoCauc` em `public/app.js`). Diz que o selo OK só significa que a
+  consulta funcionou e que a lista **ainda não marca as datas vencidas** (o conector calcula `validadeJaPassada`; a tela não mostra).
+  Tela conferida com dados simulados (larga e estreita, claro e escuro, Enter, Tab, Esc, clique fora); movimento reduzido só forçando a
+  regra CSS; a animação não foi vista em movimento. Teste: `ajuda-cauc-na-tela.test.js`.
+  **Candidato 0.8.6: GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído** (o 0.8.5 foi preservado). Entrega em
+  `dist-portatil/entrega-0.8.6/`; SHA-256 do zip `aab5bcc661ce8cee4d294e8c511c8f704deca288bc8085854f4cf289479b38d6`. `npm.cmd test` 666 de 666;
+  `testar-pacote.js` 38 de 38 (Edge falso, fontes simuladas, Google desligado); `test:rede` não rodado.
+
+- **Mensagens simples de falha (23/12/2026, a pedido do usuário; código posterior ao 0.8.6; estão no candidato 0.8.7):** fonte sem a
+  informação mostra uma frase curta (`src/app/falhas-das-fontes.js`), uma vez por bloco quando vale para vários campos; o campo segue
+  indisponível e sem valor. O motivo técnico fica em "Detalhes técnicos" (só no detalhado, recolhido). **Classificar só pelo tipo do erro
+  ou por texto fixo dos conectores; na dúvida, "não foi possível identificar".**
+- **Revisão no mesmo dia:** Siconfi sem a lista `items` é formato inesperado (antes virava lista vazia) e encerra a busca, como um erro
+  HTTP; consulta e períodos iguais. Transferegov separa tempo, rede e erro não identificado; população do IBGE separa lista vazia de
+  estrutura errada; arquivo da CAPAG/CAUC sem linhas é formato. **Suíte offline inteira: 673 de 673.** Sem `test:rede` e sem serviço
+  real. Detalhes: `docs/app-web-visualizacao.md`.
+
+- **Candidato 0.8.7 (23/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído** (o 0.8.6 foi
+  preservado). Entrega em `dist-portatil/entrega-0.8.7/`; SHA-256 do zip `b8b05b7b10b432854d2bd9e0c4b7f1b175cf4d6070db7dd13d64f6cdfbba7835`.
+  `npm.cmd test` 673 de 673; `testar-pacote.js` 38 de 38 (Edge falso, fontes simuladas, Google desligado); `test:rede` não rodado. Tela
+  conferida em servidor simulado (1280 e 375 px, claro e escuro); não vista no aplicativo instalado. Na validação, a frase do indicador A
+  passou a nomear o indicador (o bloco do IBGE pode ter a população OK).
+
+- **0.8.8 (23/12/2026, a pedido do usuário; substitui o 0.8.7, preservado):** testes da falha da lista de municípios acharam três
+  defeitos, corrigidos: o lote respondia 500 sem a lista (agora 503 com frase simples, também na tela); resposta inválida da lista caía em
+  "não foi possível identificar"; na tabela do lote a falha parcial não tinha explicação (agora escrita na célula). Teste:
+  `lista-de-municipios-falha.test.js`. **Candidato 0.8.8: GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído.** Entrega em
+  `dist-portatil/entrega-0.8.8/`; SHA-256 do zip `e7ed23f37306dcebb267a0ae87c2b00f39800110e6acff8ec6218910ea8c14ce`. `npm.cmd test` 683 de
+  683; `testar-pacote.js` 38 de 38 (Edge falso, fontes simuladas, Google desligado); `test:rede` não rodado.
+- **Depois do 0.8.8 (23/12/2026): tooltip do município do lote com falha total agora tem frase fixa;** o erro bruto só em "Detalhes
+  técnicos" (detalhado, recolhido). **Sem pacote:** o 0.8.8 não tem a correção; o próximo candidato precisa de número novo.
 
 ## Regras de trabalho
 
@@ -45,6 +187,8 @@ Detalhes e histórico: `README.md`, `docs/etapa-NN-*.md` e
   resultado do lote nem Excel. **Nunca** criar chave, ligar o recurso ou fazer chamada real ao Google
   (nem testar cotas) sem autorização expressa e separada do usuário. A chave fica só no servidor,
   em `.env` (fora do Git), no cabeçalho `X-Goog-Api-Key`; nunca no navegador, em log ou URL.
+  **Sem cache de resultado de rota, nem em memória** (decisão do usuário em 23/12/2026, 0.8.3): a memória no servidor (0.8.2) foi
+  removida. **Não reintroduzir cache nem exceção sem confirmação jurídica.** O resultado vive só na página aberta, para exibição.
 - **Backups:** ao concluir cada etapa, `backups/etapa-NN-nome/` (ou
   `backups/estado-...`), sem segredos (**nem `.env`**), sem `node_modules`, sem `.git`, **sem `dados/`**
   (nunca copiar registros manuais para backups do projeto), **sem `preferencias/`** e sem sobrescrever
@@ -132,7 +276,7 @@ Investigação das APIs abertas em `docs/etapa-06-transferegov.md`. Das 5 APIs
 publica o histórico/ocorrências de irregularidade por município. Os campos de
 ocorrências (quantidade, situação, datas) são **conferência manual**: desde a
 etapa 5 da aplicação web uma pessoa registra o que conferiu (ver abaixo). **O
-aplicativo não consulta o Transferegov. O CAUC não preenche lacunas do
+registro manual nunca é preenchido pela consulta automática (abaixo). O CAUC não preenche lacunas do
 Transferegov.**
 
 **Consulta do "Registro de Irregularidade" (18/12/2026, autorizada pelo usuário): IMPLEMENTADA** em
@@ -146,7 +290,35 @@ link público. **Cookies e `Referer` nunca vão para log, arquivo ou cache.** Os
 cookie ou credencial sem novo pedido. **A tela às vezes ignora o filtro de município:** conferir
 todas as linhas e repetir; nunca mostrar outra cidade. Limite de 30 s; só a 1ª página (15 registros), com `parcial` acima disso. "Data do
 Registro" não é início da dívida; "Nenhum registro encontrado" nunca vira "regular". Conferido só em Sousa-PB (10 registros, 22,5 s e
-20,1 s). Detalhes: `docs/etapa-06-transferegov.md`. **Entra só em pacote novo, com número de versão novo (o 0.3.1 não tem).**
+20,1 s). Detalhes: `docs/etapa-06-transferegov.md`. **Está no candidato 0.4.0 (o 0.3.1 não tem).**
+
+**Consulta integrada ao fluxo (21/12/2026, a pedido do usuário; substitui o "só no clique, fora do lote" acima):** roda junto com
+"Consultar" (um município) e "Consultar selecionados" (lote); nunca ao abrir, buscar ou selecionar. **Uma consulta por vez no
+aplicativo** (`src/app/irregularidades-fila.js`: pausa de 3 s, reaproveita `ok`/`parcial` por 15 min só em memória, para após 3
+falhas seguidas); o lote **não espera** por ela. Resumo em `src/app/irregularidades-resumo.js` (datas dos eventos, nunca a "Data do
+Registro"; sem registro **não** é "regular"). Continua fora do disco e da conferência manual. Não testada com o site real.
+**No Excel (21/12/2026, a pedido do usuário; substitui o "não vai para o Excel" acima):** abas "Transferegov (consulta)" e "Transferegov
+registros" mais 6 colunas no Resumo (9 abas no total), com a fotografia do lote na hora da exportação; parcial, indisponível e não
+consultado saem escritos, contagem sem leitura segura fica vazia e há o aviso de que ausência de registros não comprova regularidade.
+Exportar com o Transferegov pendente pergunta antes. Lista vazia com registros anunciados pelo site é falha.
+**Mini mapa:** não planejado (retirado do roadmap em 23/12/2026).
+
+**Candidato interno 0.5.0 (21/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído.** Traz a
+consulta do Transferegov integrada e no Excel, para o usuário validar. Entrega em `dist-portatil/entrega-0.5.0/`; substitui o 0.4.1.
+**`npm.cmd test` 809 de 809** e **`testar-pacote.js` 40 de 40** (Edge falso, fontes simuladas, Transferegov simulado fora do ar, Google
+desligado). Sem consulta real e sem conferir tela nem Excel aberto. O bloqueio do Kaspersky continua pendente.
+
+**Candidato interno 0.4.0 (18/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA; NÃO instalado, NÃO distribuído.** Substitui
+o 0.3.1, que **não deve ser pilotado**. Entrega em `dist-portatil/entrega-0.4.0/`. **O 0.4.0 foi substituído pelo 0.4.1 (abaixo).** **`npm.cmd test` 788 de 788** e **`testar-pacote.js` 37 de
+37** (Edge falso, fontes simuladas, Google desligado). **Pendência para distribuir:** o Kaspersky bloqueou a instalação num teste em outro
+computador (relato do usuário, 18/12/2026); é assunto da TI, sem desativar a proteção. Falta o piloto real. Detalhes:
+`docs/kit-lgpd-produto.md` (Fase 8).
+
+**Candidato interno 0.4.1 (18/12/2026, a pedido do usuário): GERADO E TESTADO DE FORMA ISOLADA, NÃO instalado, NÃO distribuído.** Substitui o
+0.4.0; só muda a leitura da Área de trabalho (`reg query`). Entrega em `dist-portatil/entrega-0.4.1/` (com `MENSAGEM-PARA-A-TI.txt`, **não
+enviada**). Testes afetados: `instalador.test.js` 46 de 46 (na 1ª execução, 1 falha de `node.exe` bloqueado, `EBUSY`, que não se repetiu) e
+`pacote-portatil.test.js` + `versao-na-tela.test.js` 21 de 21; `testar-pacote.js` 37 de 37. Suíte inteira não rodada. Limite novo: caminho com
+caractere fora da página de código (850, 437 ou UTF-8) faz o instalador parar. O bloqueio do Kaspersky continua pendente.
 
 ### Aplicação web — v1 **local** (decisão do usuário em 06/11/2026)
 Etapa 1 (esqueleto) implementada e executada para Tauá: servidor Node em
@@ -158,11 +330,10 @@ Plano das próximas etapas (as 2, 3, 4, 5 e 6 já foram feitas): 7
 histórico e mais testes; 8 publicação (opcional, só com login e HTTPS). **Trilha própria, fora dessa numeração: os 2 indicadores
 financeiros do IBGE (A e B)**, pendentes, sem ordem de início; só começam por
 ordem do usuário e a refatoração de conector exige autorização expressa.
-**A fazer — ideia PLANEJADA, ainda NÃO APROVADA para implementação (registrada em 03/12/2026):** mini mapa das rotas dentro do app/site,
-com a **Google Maps JavaScript API**, junto das informações da rota. Antes de qualquer código, uma etapa de planejamento precisa verificar:
-custos e cotas da Maps JavaScript API; restrições da chave usada no navegador (hoje a regra é chave **só no servidor**); atribuição e
-termos do Google; e como o mapa se encaixa na regra de resultados de rota **só na tela, sem salvar nem exportar**. Não habilitar API, não
-criar nem alterar chave e não chamar o Google sem autorização expressa e separada. Detalhes: `docs/app-web-etapa-06.md` ("Ideia planejada").
+**Mini mapa: não planejado** (retirado do roadmap em 23/12/2026; ver as decisões no topo).
+**Ideia para o fim do projeto, SEM escopo aprovado (usuário, 23/12/2026): consulta a registros públicos sobre corrupção, sanções,
+decisões e informações sobre a gestão atual. Não implementar:** antes, o usuário define fontes, indicadores e apresentação. **Nunca
+classificar município ou governo como corrupto** sem fonte e situação oficial claras; diferenciar investigação, acusação, decisão e sanção.
 **Produto para venda (decisão do usuário em 28/11/2026): Modelo A, instalado no computador do cliente
 (localhost), sem nuvem.** Uso interno agora, venda depois. O roteiro (aviso nos campos livres, login e perfis,
 responsável vindo do login, retenção configurável, localizar/exportar dados de uma pessoa, anonimização,
@@ -232,8 +403,8 @@ existente. **Falha fechada (exigência do usuário, 17/12/2026): se a instalaç�
 bloqueada, o `.cmd` mostra "PAROU" e NÃO abre o aplicativo**, sem tentar o outro local nem outro meio (a primeira versão do 0.3.1 abria assim
 mesmo e foi reprovada). Não reintroduzir abertura após falha nem instruções para criar o atalho à mão ou abrir por outro caminho. **O atalho é o
 último passo da instalação: se falhar, ela é desfeita** (nada instalado, ou a versão anterior de volta). **A Área de trabalho não é presumida:** é o
-valor configurado no Windows (OneDrive, redirecionamento), lido só com `reg.exe export` em `desktop/portatil/area-de-trabalho.js`; se não puder
-ser lido, o instalador para, **sem cair em `%USERPROFILE%\Desktop`**. Nos testes a consulta é sempre simulada (a real acharia a Área de trabalho de verdade). Entrega em `dist-portatil/entrega-0.3.1/`
+valor configurado no Windows (OneDrive, redirecionamento), lido só com `reg.exe query` do valor `Desktop` em `desktop/portatil/area-de-trabalho.js` (desde a 0.4.1; até a 0.4.0 era `reg export`, que
+criava um arquivo temporário): resposta só em memória, sem arquivo; com acento, um segundo `reg query` lê a página de código (`OEMCP`); se não puder ser lido, o instalador para, **sem cair em `%USERPROFILE%\Desktop`**. Nos testes a consulta é sempre simulada (a real acharia a Área de trabalho de verdade). Entrega em `dist-portatil/entrega-0.3.1/`
 (`.zip`, `.sha256`, `COMO-INSTALAR.txt`, `PARA-A-TI.txt`; fora do Git e dos backups). Com esse código: `instalador.test.js` + `pacote-portatil.test.js` **60 de 60**,
 `testar-pacote.js` **37 de 37** e, sobre o `.zip`, **33 de 33** verificações em perfis fictícios (instalação nova, atualização por cima do 0.3.0,
 atalho aberto pelo Windows e casos em que não pode abrir, com abertura falsa). A suíte inteira (753 de 753) rodou antes da correção de falha
@@ -511,7 +682,7 @@ falha real durante a troca. O assistente não instala, desinstala nem abre o apl
   não faça isso.
 
 ### Não implementado
-Registro de irregularidade do Transferegov no lote e no Excel (a consulta é de um município por vez, na tela), exportar rotas para o Excel
+Exportar rotas para o Excel
 (**proibido pelos termos do Google**), OSRM/OpenRouteService (descartados nesta etapa), banco de
 dados, agendador, edição em massa/importação de conferências manuais e login (o responsável é
 autodeclarado). **Não verificados:** resposta real do Google, SKU efetivamente cobrado, nome

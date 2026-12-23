@@ -11,6 +11,35 @@
 - **Commit e envio concluídos:** a etapa 6 foi aprovada pelo usuário, entrou no commit **`d5a9b19`** (14/11/2026) e foi enviada ao
   GitHub (está na `main` remota).
 
+## Consumo desde a 0.8.0 (rotas junto com a consulta)
+
+- **Cada município consultado pode consumir uma chamada; um lote, até 30.** Não são repetidas as rotas que já estão na tela.
+- O limite de **300 por mês é local, de cada computador**. **Não controla o total** de várias máquinas que usem a mesma chave e **não é
+  proteção da cota global**: a cota do projeto no Google (100/dia) é compartilhada e o aplicativo não vê o uso das outras máquinas.
+- O mini mapa **não está planejado** (retirado do roadmap em 23/12/2026).
+
+## Consumo mostrado em cada rota (0.8.5, 23/12/2026)
+
+| Texto na linha | Quando | Contador local |
+|---|---|---|
+| Não consumiu chamada | capital, sem coordenadas, configuração, chave, limite, cancelada antes do envio | não muda |
+| Chamada contabilizada pelo app; não confirma cobrança do Google | o Google respondeu (sucesso ou erro) | +1 |
+| Considerada consumida pelo app; o Google não confirmou o resultado | pedido iniciado sem resposta (rede, tempo esgotado, erro interno) | +1 |
+| Considere consumida: o pedido estava em andamento... | a página não recebeu a resposta do app (cancelamento, conexão local) | pode ter +1 |
+
+É o contador deste computador, não a cobrança do Google. Cancelar na tela não interrompe um pedido já entregue ao aplicativo.
+
+## Onde a rota aparece (0.8.4, 23/12/2026)
+
+Só no painel "Rotas até a capital": selecionados na ordem da lista, depois os consultados fora dela. Não há mais bloco de rota no
+resultado do município nem coluna de rota na tabela do lote.
+
+## Sem cache de resultado (0.8.3, 23/12/2026)
+
+- A memória de rotas da 0.8.2 foi **removida** (servidor e navegador). Não reintroduzir sem confirmação jurídica.
+- Cada consulta que a pessoa inicia consulta a rota de novo e **conta**. Recarregar a página não consulta nada.
+- O valor fica só na página aberta. Com distância na tela há um aviso e o navegador pergunta antes de atualizar ou fechar.
+
 ## Decisões aprovadas (09/11/2026)
 
 | Decisão | Como ficou |
@@ -92,6 +121,15 @@ npm.cmd run rotas:iniciar-contador
    ou resolva manualmente; **não** apague o contador para "zerar".
 
 ## Como funciona
+
+**Desde a 0.8.0 (22/12/2026), a rota acompanha a consulta.** "Consultar" (um município) e "Consultar selecionados" (lote) também pedem a
+rota de cada município, sem outro clique nem confirmação; o botão do painel continua (com confirmação) para refazer as dos selecionados.
+
+- Uma consulta por município, uma de cada vez, no ritmo de sempre (lote de 30 = até 30 chamadas, cerca de 4 minutos). O que já está na
+  tela ou na fila não é consultado de novo (só em memória da página). Abrir, buscar, selecionar, recarregar ou "Ver detalhes" não consultam.
+- O limite mensal é o mesmo: o lote maior que o saldo é recusado por inteiro e o servidor reserva no contador antes de cada chamada.
+- Sem tentativa automática. Cota ou chave recusada pelo Google para a fila na primeira recusa.
+- Desligada, sem chave, sem saldo ou cancelada: "não consultado" com o motivo, sem distância.
 
 - `GET /api/rotas-google/estado` · `POST /api/rotas-google/verificar-lote` · `POST /api/rotas-google/consulta/:codigo`
   (JSON, origem local, `Cache-Control: no-store`). **Nenhuma rota guarda o resultado.**
@@ -226,12 +264,12 @@ chaves na lista fixa). Código: `src/app/rotas-configuracao.js` (só lê número
 ## Pontos do IBGE e limitações (documentadas na tela e no Excel)
 
 - **Fonte:** IBGE, [Localidades do Brasil 2022](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/Localidades_do_Brasil/2022/)
-  (`Localidades_Brasil_shp.zip`, 4.511.488 bytes, SHA-256 `1C0BEC39…382CA9`), datum SIRGAS 2000 (EPSG:4674). Cache de **dados do IBGE** em
-  `cache/localidades-ibge-2022.json` (30 dias; cópia antiga com aviso se o IBGE falhar).
-- **Download só da origem oficial (desde 01/12/2026):** `src/connectors/localidades-ibge/origem-oficial.js` aceita só `https`, host exato
-  `geoftp.ibge.gov.br` e o caminho exato do `Localidades_Brasil_shp.zip` (2022); redirecionamento manual, cada destino validado, máx. 3.
-  Fora da regra = erro ("recusado por segurança"), sem requisição ao destino; a cópia antiga do cache, se houver, segue com aviso.
-  Não executado contra o IBGE real (só testes simulados). O Google Routes tem regra própria desde 02/12/2026 (ver "Conector do Google" acima).
+  (`Localidades_Brasil_shp.zip`, 4.511.488 bytes, SHA-256 `1C0BEC39…382CA9`), datum SIRGAS 2000 (EPSG:4674).
+- **Desde 22/12/2026 a tabela vem dentro do programa** (`src/connectors/localidades-ibge/tabela-2022.js`, 5.569 sedes e 26 capitais),
+  porque o servidor de arquivos do IBGE falhou no uso real. **Nada é baixado e não há cópia alternativa**; município fora da tabela sai
+  "indisponível" e o Google não é chamado. O download e a guarda de origem dele foram removidos. A tabela foi gerada em 22/12/2026, sem
+  rede, a partir da cópia que o próprio aplicativo baixou do endereço oficial em 18/12/2026 (a proveniência está no arquivo). Para
+  atualizar: baixar o `.zip` à mão e rodar `node exemplos/gerar-tabela-localidades.js <zip>` (o teste confere contagens por UF e hash).
 - **Associação sempre por código IBGE** (`CD_MUN`); o nome diverge em casos como "Bom Jesus de Goiás" (no IBGE-Localidades: "Bom Jesus").
 - **Sede** = registro "Sede Municipal" (5.569, um por município); **capital** = "Capital Estadual" (26, um por UF, lista fixa conferida
   contra o arquivo). Se as contagens mudarem, o conector **erra** em vez de escolher em silêncio. Brasília e Fernando de Noronha ficam fora.
@@ -260,37 +298,11 @@ A aba **"Rotas"** (antes "Rotas (pendente)") tem **uma linha por município**: c
   lote recusado por inteiro (298 usadas) e limite de 300 atingido. A confirmação (`confirm`) foi aceita por script no teste.
 - `npm audit`: **0**. **Nenhuma dependência instalada.** Conectores IBGE, Siconfi, CAPAG e CAUC **não foram alterados**.
 
-## Ideia planejada: mini mapa das rotas (registrada em 03/12/2026)
+## Mini mapa das rotas: não planejado (retirado do roadmap em 23/12/2026)
 
-**Situação: PLANEJADA, ainda NÃO APROVADA para implementação.** Nada foi implementado, nenhuma API foi habilitada, nenhuma chave
-foi criada, mostrada ou alterada e nenhuma chamada foi feita ao Google. As decisões da tabela acima (inclusive "Mapa: Nenhum")
-**continuam valendo** até uma nova decisão do usuário.
-
-**Objetivo futuro:** exibir as rotas num mini mapa dentro do app/site, usando a **Google Maps JavaScript API**, junto das
-informações da rota, para facilitar a visualização.
-
-**Pendências da etapa de planejamento** (todas **a verificar** nas fontes oficiais; nada abaixo foi pesquisado agora):
-
-- [ ] **Custos e cotas da Maps JavaScript API:** SKU e preço de cada carregamento de mapa, franquia, cotas por dia e por minuto,
-  o que é compartilhado por projeto e por conta de faturamento, e como conciliar com o requisito de **custo zero** e com o limite
-  local de 300 consultas por mês (que hoje conta só as consultas de rota).
-- [ ] **Restrições da chave no navegador:** o mapa em JavaScript precisa de uma chave entregue ao navegador, o que **conflita com a
-  regra atual** (chave só no servidor, nunca no navegador nem em URL). Decidir se haverá uma segunda chave, só para o mapa, e que
-  restrições ela terá (por API e por origem). Conferir se a restrição por origem funciona em `127.0.0.1` com porta que muda a cada
-  abertura (pacote portátil) e como cada empresa cliente configura a própria chave.
-- [ ] **Atribuição e termos do Google:** o que a atribuição exige com mapa (hoje é o texto "Google Maps", sem mapa), termos e
-  política de privacidade aplicáveis, dados que o navegador passa a enviar ao Google e revisão jurídica.
-- [ ] **Regra "resultado só na tela":** garantir que mapa, traçado, distância e demais dados da rota **não sejam salvos nem
-  exportados** (nem cache próprio, histórico, `dados/`, logs, `localStorage`, resultado do lote, Excel ou imagem do mapa) e sumam
-  ao recarregar.
-
-**Pontos do aplicativo atual que o planejamento também precisa tratar:**
-
-- A consulta pede hoje só a distância (`routes.distanceMeters`), **sem o traçado**. Desenhar o caminho pode exigir pedir mais
-  campos, o que precisa ser verificado quanto a preço e SKU; há testes que travam esses campos.
-- A página só fala com o servidor local (política de segurança do navegador e teste de "nenhuma telemetria"). Carregar o mapa do
-  Google no navegador **muda essa garantia** e exige decisão expressa.
-- O recurso continua **desligado por padrão** em instalação nova, e o assistente não faz chamadas reais sem autorização separada.
+Decisão do usuário: não haverá a Maps JavaScript API nem alternativa de mini mapa que dependa de serviço externo. O mapa seria apenas
+visual e criaria complexidade de serviço externo (chave de navegador, restrições, faturamento, configuração e manutenção). Nada tinha
+sido implementado; as rotas atuais não mudam. Registro histórico: [`mini-mapa-planejamento.md`](mini-mapa-planejamento.md).
 
 ## Não feito / não verificado
 

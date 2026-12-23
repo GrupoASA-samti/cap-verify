@@ -343,7 +343,7 @@ test('ligação: o servidor lê a configuração e a entrega ao serviço e ao co
   const servidor = await lerFonte('src/app/server.js');
   assert.match(servidor, /const configuracaoDasRotas = lerConfiguracaoDasRotas\(\);/);
   assert.match(servidor, /configuracaoDeRotas: configuracaoDasRotas,/);
-  assert.match(servidor, /criarContador\(\{ pasta: pastaDosDadosManuais\(\), \.\.\.\(configuracaoDasRotas\.valida \? \{ limite: configuracaoDasRotas\.limiteMensal \} : \{\}\) \}\)/);
+  assert.match(servidor, /criarContador\(\{ pasta: pastaDosDados\(\), \.\.\.\(configuracaoDasRotas\.valida \? \{ limite: configuracaoDasRotas\.limiteMensal \} : \{\}\) \}\)/);
   const bruto = await lerFonte('src/app/rotas-configuracao.js');
   const fonte = bruto.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(fonte, /node:|fetch|writeFile|console\.|localStorage|JSON\.stringify|Date\b|setTimeout/, 'sem arquivo, rede, log, relógio nem armazenamento');

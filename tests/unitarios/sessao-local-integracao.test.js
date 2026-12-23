@@ -99,16 +99,16 @@ test('servidor real com sessão: sem ela nada é lido, gravado ou consultado; co
   const cod = MUNICIPIO_FICTICIO.codigoIbge;
   const post = (corpo) => ({ metodo: 'POST', cabecalhos: json, corpo: JSON.stringify(corpo) });
   const put = (corpo) => ({ metodo: 'PUT', cabecalhos: json, corpo: JSON.stringify(corpo) });
-  const pedidosComEfeito = (idDoLote, arquivo) => [
-    ['/', {}], ['/app.js', {}], ['/manual.js', {}], ['/rotas.js', {}], ['/estilo.css', {}], ['/', { metodo: 'HEAD' }],
+  const pedidosComEfeito = (idDoLote) => [
+    ['/', {}], ['/app.js', {}], ['/rotas.js', {}], ['/estilo.css', {}], ['/', { metodo: 'HEAD' }],
     ['/api/selecao', {}], ['/api/selecao', put({ municipios: [MUNICIPIO_FICTICIO] })],
     ['/api/transferegov-manual/estado', {}], [`/api/transferegov-manual?codigos=${cod}`, {}], [`/api/transferegov-manual/${cod}`, {}],
     [`/api/transferegov-manual/${cod}`, put({ versaoEsperada: 0 })],
     [`/api/consulta?codigo=${cod}`, {}], ['/api/municipios?busca=Fict', {}], ['/api/ufs', {}],
     ['/api/lotes', {}], ['/api/lotes', post({ codigos: [cod] })],
     [`/api/lotes/${idDoLote}`, {}], [`/api/lotes/${idDoLote}/municipios/${cod}`, {}],
-    [`/api/lotes/${idDoLote}/exportar`, post({})], [`/api/lotes/${idDoLote}/cancelar`, post({})],
-    ['/api/exportacoes', {}], [`/api/exportacoes/${arquivo}`, {}], ['/api/quarentena', {}],
+    [`/api/lotes/${idDoLote}/cancelar`, post({})],
+    ['/api/exportacoes', {}], ['/api/quarentena', {}],
     ['/api/rotas-google/estado', {}], ['/api/rotas-google/verificar-lote', post({ codigos: [cod] })], [`/api/rotas-google/consulta/${cod}`, post({})],
     ['/nao-existe', {}],
   ];
@@ -136,7 +136,7 @@ test('servidor real com sessão: sem ela nada é lido, gravado ou consultado; co
     }
 
     // 1. Antes de qualquer entrada.
-    await todosRecusados('sem cookie', pedidosComEfeito('abc123', 'qualquer.xlsx'));
+    await todosRecusados('sem cookie', pedidosComEfeito('abc123'));
     assert.equal(await readFile(selecao, 'utf8'), 'isca-nao-e-json', 'a isca não foi lida nem posta em quarentena');
 
     // 2. Codigo errado nao abre a sessao.
@@ -170,7 +170,7 @@ test('servidor real com sessão: sem ela nada é lido, gravado ou consultado; co
     assert.equal((await chamar(`${abertura.pathname}${abertura.search}`)).status, 401);
 
     // 6. Com a sessao: pagina e estaticos.
-    for (const caminho of ['/', '/app.js', '/manual.js', '/rotas.js', '/estilo.css']) assert.equal((await autorizado(caminho)).status, 200, caminho);
+    for (const caminho of ['/', '/app.js', '/rotas.js', '/estilo.css']) assert.equal((await autorizado(caminho)).status, 200, caminho);
 
     // 7. Contraexemplo da isca: agora o GET chega a rota e a quarentena acontece.
     const lida = await autorizado('/api/selecao');
@@ -197,18 +197,11 @@ test('servidor real com sessão: sem ela nada é lido, gravado ou consultado; co
     assert.equal(lote.estado, 'concluido');
     assert.ok(simulados(saida).length > fontesAntesDoLote, 'com sessão, as fontes (simuladas) foram consultadas');
 
-    // 10. Contraexemplo da exportacao e do download.
-    const exportado = await autorizado(`/api/lotes/${id}/exportar`, post({}));
-    assert.equal(exportado.status, 201);
-    const { arquivo, download } = exportado.json();
-    assert.ok(existsSync(path.join(app, 'exportacoes', arquivo)));
-    assert.equal((await autorizado(download)).status, 200);
-
-    // 11. Com a sessao ja aberta por outra pessoa, continuar sem o cookie (ou com um falso) da no mesmo: agora com lote e arquivo
-    //     que EXISTEM, inclusive o download.
-    await todosRecusados('sessão aberta, pedido sem cookie', pedidosComEfeito(id, arquivo));
-    await todosRecusados('sessão aberta, cookie falso', pedidosComEfeito(id, arquivo), { Cookie: `consulta_prefeituras_sessao_${s.porta}=${'B'.repeat(43)}` });
-    await todosRecusados('sessão aberta, código no lugar do cookie', pedidosComEfeito(id, arquivo), { Cookie: `consulta_prefeituras_sessao_${s.porta}=${codigo}` });
+    // 11. Com a sessao ja aberta por outra pessoa, continuar sem o cookie (ou com um falso) da no mesmo: agora com um lote que
+    //     EXISTE.
+    await todosRecusados('sessão aberta, pedido sem cookie', pedidosComEfeito(id));
+    await todosRecusados('sessão aberta, cookie falso', pedidosComEfeito(id), { Cookie: `consulta_prefeituras_sessao_${s.porta}=${'B'.repeat(43)}` });
+    await todosRecusados('sessão aberta, código no lugar do cookie', pedidosComEfeito(id), { Cookie: `consulta_prefeituras_sessao_${s.porta}=${codigo}` });
 
     // 12. As protecoes antigas continuam valendo por cima da sessao.
     assert.equal((await autorizado('/api/selecao', { ...put({ municipios: [] }), cabecalhos: { ...json, Origin: 'http://exemplo.test' } })).status, 403);

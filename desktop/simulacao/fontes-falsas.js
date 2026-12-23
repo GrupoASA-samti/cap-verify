@@ -123,6 +123,8 @@ export async function responderSimulado(url, metodo) {
   if (url.href === URL_DA_PLANILHA) {
     return { status: 200, cabecalhos: { 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, corpo: await planilhaDoCapag() };
   }
+  // Transferegov (registro de irregularidade): o ensaio simula a tela FORA DO AR. O app mostra a falha, sem dado inventado.
+  if (url.origin === 'https://discricionarias.transferegov.sistema.gov.br') return { status: 503, cabecalhos: {}, corpo: 'indisponível (ensaio)' };
   if (url.href === URL_DO_CSV) return { status: 200, cabecalhos: { 'content-type': 'text/csv' }, corpo: Buffer.from(csvDoCauc(), 'latin1') };
   return null;
 }

@@ -24,6 +24,7 @@ import { consultarIndicadoresFiscais } from '../connectors/siconfi/index.js';
 import { buscarClassificacaoCapag } from '../connectors/capag/index.js';
 import { buscarSituacaoCauc } from '../connectors/cauc/index.js';
 import { obterContextoCapag, obterContextoCauc } from './cache-fontes.js';
+import { explicarFalha } from './falhas-das-fontes.js';
 
 const TEMPO_LIMITE_POR_FONTE_MS = 120_000;
 const ROTULO_OFICIAL_TRANSFERENCIAS = 'Transferências correntes (Percentual em relação às receitas correntes brutas realizadas)';
@@ -59,6 +60,8 @@ function campo({ chave, rotulo, valor = null, unidade = '', status, motivo = nul
     referencia,
     dataColeta: origem.dataColeta ?? null,
     urlOrigem: origem.urlOrigem ?? origem.urlRecurso ?? null,
+    // Frase para a tela; o motivo tecnico acima fica para os detalhes.
+    ...(status === 'indisponivel' ? { mensagem: explicarFalha(chave.split('.')[0], motivo).mensagem } : {}),
   };
 }
 
@@ -99,6 +102,7 @@ async function executar(id, titulo, funcao, adaptar) {
       titulo,
       status: 'indisponivel',
       motivo: `Falha ao consultar esta fonte: ${erro?.message ?? erro}`,
+      mensagem: explicarFalha(id, erro).mensagem,
       campos: [],
       detalhes: [],
     };
@@ -314,20 +318,12 @@ function adaptarCauc(r, cache) {
 function blocoPendencias() {
   const campos = [
     campo({
-      chave: 'transferegov.irregularidades',
-      rotulo: 'Irregularidades / inadimplências (Transferegov)',
-      status: 'pendente',
-      motivo:
-        'Nenhuma API ou arquivo aberto do Transferegov publica isso por município (verificado em 06/11/2026). ' +
-        'Conferência manual: consulta autenticada no Transferegov ou extrato diário do CAUC. O CAUC não preenche esta lacuna.',
-    }),
-    campo({
       chave: 'rotas.distanciaCapital',
       rotulo: 'Distância e duração até a capital',
       status: 'pendente',
       motivo:
         'Disponível somente na tela, no painel "Rotas até a capital" (Google Maps), sob demanda e com limite mensal. ' +
-        'Os termos do Google não permitem guardar nem exportar o valor: ele não entra no lote nem no Excel.',
+        'Os termos do Google não permitem guardar nem exportar o valor: ele não entra no lote.',
     }),
   ];
   return { id: 'pendencias', titulo: 'Pendências (sem fonte automatizada)', status: 'pendente', campos, detalhes: [] };

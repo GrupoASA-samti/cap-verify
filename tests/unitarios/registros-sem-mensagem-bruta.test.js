@@ -162,7 +162,7 @@ test('nenhum registro do servidor usa texto bruto de erro, aviso, motivo, caminh
       assert.doesNotMatch(semChamadaSegura, /\.(message|stack|motivo|aviso|nome|name|cause)\b|\b(erro|err|error|excecao|resposta|corpo|resultado)\b(?![ a-zà-ú])/i, `texto de erro ou dado no registro: ${onde}`);
     }
   }
-  assert.ok(total >= 15, `a varredura encontrou os registros conhecidos (${total})`);
+  assert.ok(total >= 13, `a varredura encontrou os registros conhecidos (${total})`);
 });
 
 test('os registros trocados desta etapa: textos fixos exatos nos tres arquivos', async () => {
@@ -170,26 +170,21 @@ test('os registros trocados desta etapa: textos fixos exatos nos tres arquivos',
   assert.match(lote, /import \{ comCodigoDoErro \} from '\.\/registro-seguro\.js';/);
   assert.match(lote, /console\.error\(comCodigoDoErro\('Erro inesperado no lote\. Os detalhes não são registrados\.', erro\)\);/);
   const municipios = await readFile(path.join(RAIZ, 'src', 'app', 'municipios.js'), 'utf8');
-  assert.match(municipios, /console\.error\(comCodigoDoErro\('Aviso: não foi possível gravar o cache da lista de municípios\. A lista segue só em memória\.', erro\)\);/);
   assert.match(municipios, /console\.error\(comCodigoDoErro\('Aviso: não foi possível preparar a lista de municípios agora\. Ela será tentada de novo quando for pedida\.', erro\)\)/);
   const servidor = await readFile(path.join(RAIZ, 'src', 'app', 'server.js'), 'utf8');
   assert.match(servidor, /import \{ comCodigoDoErro \} from '\.\/registro-seguro\.js';/);
   for (const fixo of [
     'Erro interno ao processar um pedido. Os detalhes não são registrados.',
     'Erro no servidor local. Os detalhes não são registrados.',
-    '[dados manuais] falha ao iniciar. Os detalhes não são registrados.',
   ]) assert.ok(servidor.includes(`comCodigoDoErro('${fixo}', erro)`), fixo);
-  assert.ok(servidor.includes("console.warn('[dados manuais] AVISO: o arquivo de dados exigiu atenção ao iniciar"));
-  assert.ok(servidor.includes("console.error('[dados manuais] BLOQUEADO: a conferência manual ficou bloqueada e nada foi sobrescrito."));
+
 });
 
-test('o que a pessoa ve nao mudou: resposta 500, motivo do item do lote, avisos e motivo dos dados manuais e do contador', async () => {
+test('o que a pessoa ve nao mudou: resposta 500, motivo do item do lote, avisos e motivo do contador', async () => {
   const servidor = await readFile(path.join(RAIZ, 'src', 'app', 'server.js'), 'utf8');
   assert.match(servidor, /return responderJson\(res, 500, \{ erro: 'Erro interno ao processar a consulta\.' \}\);/);
   assert.match(servidor, /A porta \$\{PORTA\} já está em uso\. Feche o outro processo ou use outra porta/);
   const lote = await readFile(path.join(RAIZ, 'src', 'app', 'lote.js'), 'utf8');
   assert.match(lote, /item\.erro = erro\?\.message \?\? String\(erro\);/);
-  const manual = await readFile(path.join(RAIZ, 'src', 'app', 'manual-armazenamento.js'), 'utf8');
-  assert.match(manual, /motivo: motivoDoBloqueio,/, 'o motivo do bloqueio continua indo para a tela');
-  assert.match(manual, /O arquivo de dados estava inválido/, 'o aviso da restauração continua indo para a tela');
+
 });

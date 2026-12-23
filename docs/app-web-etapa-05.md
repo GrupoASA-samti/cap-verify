@@ -1,5 +1,13 @@
 # Aplicação web — Etapa 5: conferência manual do Transferegov
 
+> **Desde 22/12/2026 (pedido do usuário):** a tela **não tem mais** a conferência manual nem a consulta por código IBGE; `public/manual.js`
+> foi apagado.
+>
+> **Desde a 0.8.1 (23/12/2026):** o servidor também não tem mais as rotas `/api/transferegov-manual` nem código que grave ou altere
+> registros (`manual-armazenamento.js` e `manual-servico.js` apagados). Sobrou só a **leitura** (`manual-leitura.js`, com
+> `manual-modelo.js`), usada pela busca de dados pessoais na linha de comando; o servidor não a carrega. Teste:
+> `conferencias-removidas.test.js`. O texto abaixo é histórico.
+
 ## Status: implementado e validado em 07/11/2026 (testes unitários, testes com rede e interface)
 
 **Aguardando aprovação do usuário para o commit.** Não foi aberto no Excel de verdade:

@@ -219,7 +219,7 @@ export async function buscarSituacaoCauc(codigoIbge, opcoes = {}) {
   if (candidatas.length !== 1) {
     return indisponivel(
       candidatas.length === 0
-        ? `Municipio ${codigo} nao encontrado no CSV do CAUC.`
+        ? (dados.length === 0 ? 'O CSV do CAUC veio sem nenhuma linha de municipio.' : `Municipio ${codigo} nao encontrado no CSV do CAUC.`)
         : `Municipio ${codigo} aparece em ${candidatas.length} linhas do CSV do CAUC; nao escolhi nenhuma.`,
       { ...origem, diagnostico: { ...diagnosticoBase, linhasEncontradas: candidatas.length } }
     );

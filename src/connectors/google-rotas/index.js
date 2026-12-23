@@ -43,7 +43,7 @@ export function montarCorpo(origem, destino) {
   };
 }
 
-const valido = (p) =>
+export const pontoValido = (p) =>
   p && typeof p.latitude === 'number' && typeof p.longitude === 'number' &&
   Number.isFinite(p.latitude) && Number.isFinite(p.longitude) &&
   p.latitude >= -90 && p.latitude <= 90 && p.longitude >= -180 && p.longitude <= 180;
@@ -73,7 +73,7 @@ const falha = (codigo) => ({ status: 'indisponivel', codigo, motivo: MOTIVOS[cod
  */
 export async function calcularDistancia({ origem, destino, chave, fetch: fetchFn = globalThis.fetch, timeoutMs = 15_000 }) {
   if (typeof chave !== 'string' || chave.length < 10) return { ...falha('SEM_CHAVE'), chamadaFeita: false };
-  if (!valido(origem) || !valido(destino)) return { ...falha('PONTOS_INVALIDOS'), chamadaFeita: false };
+  if (!pontoValido(origem) || !pontoValido(destino)) return { ...falha('PONTOS_INVALIDOS'), chamadaFeita: false };
 
   const controle = new AbortController();
   const temporizador = setTimeout(() => controle.abort(), timeoutMs);

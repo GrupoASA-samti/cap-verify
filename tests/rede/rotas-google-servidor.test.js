@@ -240,7 +240,7 @@ test('a chave pode vir do .env (ENV_FILE), e nada a expoe: nem o estado, nem os 
   const r = await consulta('2313302');
   assert.equal((await r.json()).status, 'ok');
   assert.equal((await chamadasAoGoogle(a))[0].chaveNoCabecalho, true);
-  for (const caminho of ['/', '/app.js', '/manual.js', '/rotas.js', '/estilo.css', '/api/rotas-google/estado']) {
+  for (const caminho of ['/', '/app.js', '/rotas.js', '/estilo.css', '/api/rotas-google/estado']) {
     const texto = await (await fetch(`${BASE}${caminho}`)).text();
     assert.equal(texto.includes(CHAVE_FALSA), false, `${caminho} nao pode conter a chave`);
     assert.doesNotMatch(texto, /AIza[0-9A-Za-z_-]{35}/);
@@ -414,7 +414,7 @@ test('o lote e a exportacao nao tem nenhum caminho para o Google: /api/lotes nao
   const html = await (await fetch(`${BASE}/`)).text();
   assert.match(html, /id="rotas-painel"/);
   assert.match(html, /translate="no">Google Maps</);
-  assert.match(html, /não é salvo nem exportado|nao e salvo nem exportado|só aparece aqui/i);
+  assert.match(html, /o valor não é salvo/i);
   assert.equal((await fetch(`${BASE}/rotas.js`)).status, 200);
   for (const caminho of ['/src/app/rotas-google.js', '/rotas-google.js', '/rotas-contador.js', '/.env', '/dados/rotas-google-contador.json']) {
     assert.equal((await fetch(`${BASE}${caminho}`)).status, 404, caminho);

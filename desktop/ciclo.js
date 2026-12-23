@@ -22,11 +22,11 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, rmdir, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const PASTA_DO_DESKTOP = path.dirname(fileURLToPath(import.meta.url));
 /** Temporarios do prototipo. Fica na pasta do projeto (ignorada pelo Git): o %TEMP% do Windows fica dentro de %LOCALAPPDATA%. */
@@ -250,7 +250,7 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
  * Se o processo aberto sair com o perfil AINDA em uso (o Edge repassou a janela a outro processo), a janela segue aberta e o
  * acompanhamento continua, sem prazo.
  */
-async function acompanharJanela({ r, edgeSaiu, estaEmUso, estado, graciaMs, intervaloMs, estabilidadeMs, log }) {
+async function acompanharJanela({ r, edgeSaiu, estaEmUso, estado, graciaMs, intervaloMs, estabilidadeMs, log, aoAbrirJanela }) {
   let livreDesde = null;
   let saiuDesde = null;
   let avisou = false;
@@ -260,6 +260,7 @@ async function acompanharJanela({ r, edgeSaiu, estaEmUso, estado, graciaMs, inte
     const agora = Date.now();
     r.perfilEmUso = emUso;
     if (emUso) {
+      if (!r.sinalDoPerfilVisto) aoAbrirJanela?.();
       r.sinalDoPerfilVisto = true;
       livreDesde = null;
     } else livreDesde ??= agora;
@@ -305,6 +306,12 @@ export async function executarPrototipo({
   sinalDeDesistencia = undefined,
   // Nome da trava que o PROPRIO SERVIDOR segura enquanto vive (null = nao confere; o pacote sempre informa).
   nomeTravaDoServidor = null,
+  // Chamado quando o Edge passa a usar o perfil, ou seja, a janela abriu de fato (o pacote usa para fechar a janela preta).
+  aoAbrirJanela = undefined,
+  // Recebe o texto bruto de uma falha do servidor. So o modo visivel o mostra: ele pode ter caminhos, entao nunca vai ao registro.
+  detalhar = () => {},
+  // Pagina (HTML fixo) mostrada se o servidor cair com a janela ja aberta; sem ela, a janela e so fechada.
+  avisoDeQueda = null,
 } = {}) {
   const desistencia = new Promise((resolve) => {
     if (!sinalDeDesistencia) return;
@@ -340,6 +347,8 @@ export async function executarPrototipo({
     return { ...r, codigo: CODIGOS.servidorAnteriorAtivo };
   }
 
+  // Nome curto da pasta temporaria (ex.: tmp\execucao-ab12): o caminho completo traz o nome do usuario do Windows.
+  const naBase = () => path.relative(path.dirname(baseTemporaria), r.base);
   let servidor = null;
   let edge = null;
   const estado = { cancelado: false, limite: null };
@@ -359,6 +368,7 @@ export async function executarPrototipo({
       });
     } catch (erro) {
       log(`Não foi possível iniciar o servidor: ${erro.message}`);
+      if (erro.detalhe) detalhar(erro.detalhe);
       r.codigo = CODIGOS.servidor;
       return r;
     }
@@ -389,7 +399,7 @@ export async function executarPrototipo({
       if (sinal.aborted) resolve('interrompido');
       else sinal.addEventListener('abort', () => resolve('interrompido'), { once: true });
     });
-    const janela = acompanharJanela({ r, edgeSaiu: () => r.processoDoEdgeSaiu, estaEmUso, estado, graciaMs, intervaloMs, estabilidadeMs, log });
+    const janela = acompanharJanela({ r, edgeSaiu: () => r.processoDoEdgeSaiu, estaEmUso, estado, graciaMs, intervaloMs, estabilidadeMs, log, aoAbrirJanela });
     let motivo = await Promise.race([janela, erroDoEdge, interrompido, esperarSaida(servidor.filho).then(() => 'servidor-saiu')]);
     r.tempoDeJanelaMs = Date.now() - inicio;
 
@@ -398,10 +408,27 @@ export async function executarPrototipo({
       r.codigo = CODIGOS.edgeAusente;
       return r;
     }
+    if (motivo === 'servidor-saiu') {
+      r.codigo = CODIGOS.servidor;
+      log(`O servidor caiu (código ${servidor.filho.exitCode ?? 'desconhecido'}).`);
+      // Sem janela preta, fechar a janela em silencio nao explica nada: abre o aviso no mesmo Edge e espera a pessoa fechar.
+      if (avisoDeQueda && r.sinalDoPerfilVisto && r.perfilEmUso) {
+        try {
+          const pagina = path.join(r.base, 'aplicativo-parou.html');
+          await writeFile(pagina, avisoDeQueda);
+          const argumentos = argumentosDoEdge({ url: servidor.url, perfil: r.perfil });
+          argumentos[0] = `--app=${pathToFileURL(pagina).href}`;
+          abrirEdge(executavel, argumentos).on?.('error', () => {});
+          log('Aviso aberto na tela. Feche as janelas do aplicativo para encerrar.');
+          motivo = await Promise.race([janela, interrompido]);
+        } catch {
+          log('Não foi possível abrir o aviso na tela.');
+        }
+      }
+    }
     if (motivo === 'interrompido' || motivo === 'servidor-saiu') {
       // Interrupcao (Ctrl+C, console fechado) ou queda do servidor: encerra SOMENTE o processo do Edge que nos abrimos.
       r.interrompido = motivo === 'interrompido';
-      if (motivo === 'servidor-saiu') { r.codigo = CODIGOS.servidor; log('O servidor caiu: fechando a janela.'); }
       estado.limite = Date.now() + graciaMs;
       edge.kill?.();
       motivo = await janela;
@@ -469,11 +496,11 @@ export async function executarPrototipo({
       if (r.base && r.perfilEmUso) {
         // Nao se apaga um perfil que ainda esta em uso.
         r.temporariosRemovidos = false;
-        log(`A pasta temporária não foi apagada porque o perfil do Edge ainda está em uso: ${r.base}`);
+        log(`A pasta temporária não foi apagada porque o perfil do Edge ainda está em uso: ${naBase()}`);
       } else if (r.base && r.servidorEncerrado === false) {
         // Tambem nao se apaga a pasta enquanto o servidor pode estar rodando e usando-a.
         r.temporariosRemovidos = false;
-        log(`A pasta temporária não foi apagada porque o servidor não confirmou o encerramento: ${r.base}`);
+        log(`A pasta temporária não foi apagada porque o servidor não confirmou o encerramento: ${naBase()}`);
       } else if (r.base) {
         try {
           await rm(r.base, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
@@ -482,7 +509,7 @@ export async function executarPrototipo({
         } catch {
           r.temporariosRemovidos = false;
           if (r.codigo === CODIGOS.ok) r.codigo = CODIGOS.limpeza;
-          log(`Não foi possível apagar a pasta temporária: ${r.base}`);
+          log(`Não foi possível apagar a pasta temporária: ${naBase()}`);
         }
       }
     } finally {

@@ -134,8 +134,9 @@ export async function buscarTransferenciasCorrentes(codigoIbge, { ano = ANO_DE_R
   let corpo;
   try {
     corpo = await resposta.json();
-  } catch {
-    return indisponivel('a resposta da API do IBGE não está em JSON.', comUrl);
+  } catch (erro) {
+    if (erro?.name === 'SyntaxError') return indisponivel('a resposta da API do IBGE não está em JSON.', comUrl);
+    return indisponivel(`não foi possível falar com a API do IBGE (${erro?.name === 'TimeoutError' ? 'tempo esgotado' : 'falha de rede'}). Não houve substituição por outro ano.`, comUrl);
   }
   if (!Array.isArray(corpo)) return indisponivel('a resposta da API do IBGE veio em formato inesperado.', comUrl);
 

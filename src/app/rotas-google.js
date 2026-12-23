@@ -33,6 +33,7 @@
  */
 
 import { ErroDeContador } from './rotas-contador.js';
+import { pontoValido } from '../connectors/google-rotas/index.js';
 import { capitalDaUf, distanciaEmLinhaRetaEmMetros, FONTE as FONTE_DOS_PONTOS, DATUM } from '../connectors/localidades-ibge/index.js';
 import { descreverProblemas, lerConfiguracaoDasRotas, PISO_DO_INTERVALO_EM_MS } from './rotas-configuracao.js';
 
@@ -195,12 +196,12 @@ export function criarServicoRotasGoogle({
         try {
           localidades = await obterLocalidades();
         } catch {
-          return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'As coordenadas do IBGE (sede e capital) não estão disponíveis agora. Nenhuma consulta ao Google foi feita.', contabilizada: false });
+          return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'A tabela de coordenadas do IBGE incluída no programa não pôde ser lida. Nenhuma consulta ao Google foi feita.', contabilizada: false });
         }
         const sede = localidades.sedes?.[m.codigoIbge];
         const pontoDaCapital = localidades.capitais?.[m.uf];
-        if (!sede || !pontoDaCapital || sede.uf !== m.uf || pontoDaCapital.codigoIbge !== capital.codigoIbge) {
-          return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'O IBGE não tem um ponto seguro para a sede ou para a capital (pelo código). Nenhuma consulta ao Google foi feita.', contabilizada: false });
+        if (!pontoValido(sede) || !pontoValido(pontoDaCapital) || sede.uf !== m.uf || pontoDaCapital.codigoIbge !== capital.codigoIbge) {
+          return base(m, { status: 'indisponivel', capital: { ...capital, uf: m.uf }, codigo: 'SEM_COORDENADAS', motivo: 'Este município não tem coordenada na tabela do IBGE (Censo 2022) incluída no programa. Nenhuma consulta ao Google foi feita.', contabilizada: false });
         }
 
         // Ritmo: intervalo minimo desde o inicio da ultima chamada (7,5 s; 8 por minuto neste computador). Isto roda dentro

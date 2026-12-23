@@ -36,7 +36,11 @@ async function buscarUltimoPeriodoDisponivel() {
 
   const periodos = await resposta.json();
 
-  if (!Array.isArray(periodos) || periodos.length === 0) {
+  if (!Array.isArray(periodos)) {
+    throw new Error(`A API de periodos do agregado ${AGREGADO} respondeu em formato inesperado.`);
+  }
+
+  if (periodos.length === 0) {
     throw new Error(`A API de periodos do agregado ${AGREGADO} nao retornou nenhum periodo.`);
   }
 
@@ -79,6 +83,10 @@ export async function buscarPopulacaoEstimada(codigoIbge) {
   }
 
   const dados = await resposta.json();
+  // Lista vazia = sem dado; lista com outra estrutura dentro = formato inesperado.
+  if (!Array.isArray(dados) || (dados.length > 0 && !Array.isArray(dados[0]?.resultados?.[0]?.series))) {
+    throw new Error(`A API do IBGE respondeu a populacao do municipio ${codigoIbge} em formato inesperado. URL: ${url}`);
+  }
   const serie = dados?.[0]?.resultados?.[0]?.series?.[0]?.serie;
 
   if (!serie || serie[ano] === undefined) {

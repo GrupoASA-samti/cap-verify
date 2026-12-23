@@ -1,5 +1,5 @@
 // Visualizacao simplificada x detalhada da interface web.
-// Roda os scripts REAIS da pagina (index.html + manual.js + rotas.js + app.js) num DOM de mentira (suporte-dom.js), com
+// Roda os scripts REAIS da pagina (index.html + rotas.js + app.js) num DOM de mentira (suporte-dom.js), com
 // DADOS SIMULADOS: nenhuma rede, nenhum servidor, nenhum dado real, nenhuma chamada ao Google.
 //   - a pagina SEMPRE abre (e reabre ao recarregar) no modo simplificado, sem ler nem gravar preferencia;
 //   - o botao alterna nos dois sentidos, com os rotulos pedidos;
@@ -178,9 +178,7 @@ test('resultado do município: simplificado mostra nome, UF, indicadores, refer�
     'Classificação CAPAG', 'Referência: arquivo de 01/09/2026; ano-base 2025',
     'Itens do extrato do CAUC', '28 itens', 'Referência: data da pesquisa 06/11/2026',
     'Os dois índices de DCL/RCL são distintos', 'CAPAG é a capacidade de pagamento', 'Esta tela não conclui "regular" ou "irregular"',
-    'Aviso do arquivo nacional: Não foi possível revalidar o arquivo no CKAN', // aviso do cache sai dos detalhes e fica visivel
-    'Transferegov (conferência manual)', 'Sem conferência registrada', 'Abrir conferência',
-    'Irregularidades / inadimplências (Transferegov)', 'Nenhuma API ou arquivo aberto do Transferegov publica isso por município',
+    'Não foi possível conferir se há um arquivo mais novo', // aviso do cache fica visivel, em linguagem simples
     'Distância e duração até a capital', 'Ver os 2 itens',
   ]) assert.ok(simples.includes(esperado), `simplificado deveria mostrar: ${esperado}`);
   for (const proibido of TECNICOS) assert.doesNotMatch(simples, proibido, `simplificado não deveria mostrar ${proibido}`);
@@ -196,23 +194,28 @@ test('resultado do município: simplificado mostra nome, UF, indicadores, refer�
     'Detalhes', 'Fonte do cadastro', 'Código SIAFI', 'Atualização exposta pelo CKAN', 'Arquivo nacional', 'Arquivo coletado em',
     'Dados brutos do conector (JSON)', 'Aviso do cache', 'Referência: 2025; calculado a partir dos componentes oficiais do IBGE',
   ]) assert.ok(completo.includes(esperado), `detalhado deveria mostrar: ${esperado}`);
-  assert.ok(!completo.includes('Aviso do arquivo nacional'), 'no detalhado o aviso do cache fica só em "Detalhes", como antes (sem duplicar)');
+  assert.ok(!completo.includes('Não foi possível conferir se há um arquivo mais novo'), 'no detalhado o aviso do cache fica só em "Detalhes", como antes (sem duplicar)');
   assert.ok(completo.length > normalizar(textoVisivel(secao, SIMPLIFICADA)).length, 'o detalhado mostra mais');
 
   alternar(pagina);
   assert.equal(normalizar(textoVisivel(secao, modoDe(pagina))), simples, 'voltar ao simplificado esconde exatamente o mesmo');
 });
 
-test('indicadores indisponíveis: o estado, o motivo e a referência continuam visíveis no simplificado', async () => {
+test('indicadores indisponíveis: o estado, a explicação simples e a referência continuam visíveis no simplificado', async () => {
   const pagina = await abrirPagina();
   pagina.contexto.__r = await consultarTaua({ indisponivel: true });
   pagina.executar('renderResultado(__r, $("resultado"))');
   const simples = normalizar(textoVisivel(pagina.elemento('resultado'), SIMPLIFICADA));
   assert.ok((simples.match(/indisponível/g) ?? []).length >= 4, 'cada indicador sem valor mostra "indisponível"');
   for (const esperado of [
-    'sem dado de 2025 para calcular', 'Não houve substituição por outro ano', 'Referência: 2025; calculado a partir dos componentes oficiais',
-    'Linha do RGF ausente neste período.', 'Município fora da planilha do CAPAG.', 'Referência: 2026, 2º quadrimestre',
+    'O IBGE não tem os dados de 2025 necessários para o percentual de transferências correntes.', 'Referência: 2025; calculado a partir dos componentes oficiais',
+    'por que o Siconfi não respondeu.', 'por que o Tesouro (CAPAG) não respondeu.', 'Referência: 2026, 2º quadrimestre',
   ]) assert.ok(simples.includes(esperado), `deveria mostrar: ${esperado}`);
+  const tecnicos = ['Não houve substituição por outro ano', 'Linha do RGF ausente neste período.', 'Município fora da planilha do CAPAG.'];
+  for (const tecnico of tecnicos) {
+    assert.ok(!simples.includes(tecnico), `simplificado não deveria mostrar: ${tecnico}`);
+    assert.ok(textoVisivel(pagina.elemento('resultado'), DETALHADA).includes(tecnico), `detalhado deveria mostrar: ${tecnico}`);
+  }
   assert.doesNotMatch(simples, /Fonte:|Coletado em|abrir origem|https?:\/\//);
   assert.ok(!/—\s*R\$|numerador/.test(simples), 'os componentes de apoio (R$) seguem ocultos mesmo quando indisponíveis');
 });
@@ -240,7 +243,7 @@ test('busca e selecionados: o chip do código IBGE some no simplificado; nome, U
   const sBusca = normalizar(textoVisivel(busca, SIMPLIFICADA));
   const sSel = normalizar(textoVisivel(sel, SIMPLIFICADA));
   for (const esperado of ['Tauá', 'CE', 'Adicionar', 'Brasília', 'DF', 'Sem prefeitura', 'Unidade sem prefeitura.']) assert.ok(sBusca.includes(esperado), esperado);
-  for (const esperado of ['Sobral', 'CE', 'Conferência', 'Remover']) assert.ok(sSel.includes(esperado), esperado);
+  for (const esperado of ['Sobral', 'CE', 'Consultar', 'Remover']) assert.ok(sSel.includes(esperado), esperado);
   assert.doesNotMatch(`${sBusca} ${sSel}`, /2313302|5300108|2312908/, 'sem código IBGE no simplificado');
   alternar(pagina);
   const dBusca = normalizar(textoVisivel(busca, DETALHADA));
@@ -270,7 +273,7 @@ test('lote: a tabela mostra município, UF e o estado de cada fonte; o código, 
   assert.equal(pagina.elemento('lote-tabela').hidden, false, 'a tabela do lote aparece');
   const tabela = pagina.elemento('lote-corpo'); // as linhas ficam no <tbody>
   const simples = normalizar(textoVisivel(tabela, SIMPLIFICADA));
-  for (const esperado of ['Tauá', 'Sobral', 'CE', 'ok', 'indisponível', 'Ver detalhes']) assert.ok(simples.includes(esperado), esperado);
+  for (const esperado of ['Tauá', 'Sobral', 'CE', 'OK', 'indisponível', 'Ver detalhes']) assert.ok(simples.includes(esperado), esperado);
   assert.doesNotMatch(simples, /2313302|2312908/, 'sem código IBGE na tabela do lote');
   assert.equal(ver(pagina, 'lote-estado', SIMPLIFICADA), 'Lote concluído: 2 de 2 municípios; 1 com alguma fonte indisponível.', 'resultado do lote, sem o horário');
   assert.equal(ver(pagina, 'lote-arquivos', SIMPLIFICADA), '', 'arquivos nacionais em cache: só no detalhado');
@@ -300,70 +303,15 @@ test('detalhe aberto a partir do lote: o mesmo resultado, nos dois modos', async
   assert.match(normalizar(textoVisivel(alvo, DETALHADA)), /Código IBGE 2313302.*Dados brutos do conector/);
 });
 
-// ------------------------------------------------------------------------------------ conferencia manual
-const registroManual = () => ({
-  versao: 3,
-  atual: { situacao: 'conferido_sem_ocorrencia', responsavel: 'Fulana de Tal', dataConferencia: '2026-11-20', fonteConsultada: 'Portal Transferegov', urlDaFonte: 'https://exemplo.test/transferegov', observacoes: 'ok' },
-  resumo: { situacao: 'conferido_sem_ocorrencia', rotulo: 'conferido sem ocorrência', dataConferencia: '2026-11-20', responsavel: 'Fulana de Tal', registradoEm: '2026-11-20T15:00:00.000Z', conferenciaAntiga: true, diasDesdeConferencia: 12, versao: 3, quantidadeOcorrencias: null },
-  historico: [{ versao: 3, acao: 'registrar', dados: { situacao: 'conferido_sem_ocorrencia', dataConferencia: '2026-11-20', fonteConsultada: 'Portal Transferegov' }, registradoEm: '2026-11-20T15:00:00.000Z', responsavel: 'Fulana de Tal' }],
-  totalDeRevisoes: 3, revisoesOmitidas: 0,
-});
-
-test('conferência manual: o formulário, o estado e os avisos ficam; código, versão, horário de registro e histórico só no detalhado', async () => {
+test('avisos de quarentena antiga continuam; o aviso informativo "nenhum com mais de 90 dias" é técnico', async () => {
   const pagina = await abrirPagina();
-  pagina.contexto.__reg = registroManual();
-  pagina.executar(`
-    cacheManual.set('2313302', __reg.resumo);
-    manualEditor = { municipio: { codigoIbge: '2313302', nome: 'Tauá', uf: 'CE' }, registro: __reg, sujo: false };
-    $('manual-municipio').replaceChildren('— Tauá (CE)', el('span', { class: 'so-detalhado' }, ', código 2313302'));
-    $('manual-editor').hidden = false; // como manualAbrir faz
-    manualDesenharEditor();`);
-  const painelEditor = pagina.elemento('manual-editor');
-  const simples = normalizar(textoVisivel(painelEditor, SIMPLIFICADA));
-  for (const esperado of [
-    'Situação atual', 'conferido sem ocorrência', 'Conferido em 20/11/2026 por Fulana de Tal.', 'há 12 dias',
-    'Conferência antiga: feita há 12 dias', 'Situação da conferência *', 'Conferido sem ocorrência', 'Responsável pela conferência *', 'Data da conferência *',
-    'Fonte ou página consultada', 'Endereço (URL) da página, se quiser guardar', 'Observações', 'Salvar conferência', 'Retirar conferência…',
-    'Não registre dados pessoais de terceiros', // os avisos dos campos livres continuam
-  ]) assert.ok(simples.includes(esperado), `simplificado deveria mostrar: ${esperado}`);
-  for (const proibido of [/versão 3/, /registrado em/, /Histórico/, /Versão 3/]) assert.doesNotMatch(simples, proibido, String(proibido));
-  assert.equal(ver(pagina, 'manual-municipio', SIMPLIFICADA), '— Tauá (CE)', 'código oculto no título do painel');
-
-  alternar(pagina);
-  const completo = normalizar(textoVisivel(painelEditor, DETALHADA));
-  for (const esperado of ['· versão 3', '(registrado em', 'Histórico (3 revisão(ões))']) assert.ok(completo.includes(esperado), `detalhado deveria mostrar: ${esperado}`);
-  assert.equal(ver(pagina, 'manual-municipio', DETALHADA), '— Tauá (CE), código 2313302');
-});
-
-test('conferência manual: os campos de entrada são os mesmos nos dois modos (nada de formulário escondido)', async () => {
-  const pagina = await abrirPagina();
-  pagina.contexto.__reg = registroManual();
-  pagina.executar(`cacheManual.set('2313302', __reg.resumo); manualEditor = { municipio: { codigoIbge: '2313302', nome: 'Tauá', uf: 'CE' }, registro: __reg, sujo: false }; manualDesenharEditor();`);
-  const campos = pagina.elemento('manual-editor').querySelectorAll('input, textarea, select, button');
-  assert.ok(campos.length >= 8, 'o formulário tem campos e botões');
-  for (const c of campos) {
-    for (let no = c; no && no !== pagina.elemento('manual-editor'); no = no.pai) {
-      assert.ok(!no.className.split(/\s+/).includes('so-detalhado'), `campo ${c.id || c.localName} dentro de elemento oculto no simplificado`);
-    }
-  }
-});
-
-test('conferência manual: avisos de quarentena antiga continuam; o aviso informativo "nenhum com mais de 90 dias" é técnico', async () => {
-  const pagina = await abrirPagina();
-  const src = await lerPublico('manual.js');
+  const src = await lerPublico('app.js');
   assert.match(src, /el\('p', \{ class: 'dica so-detalhado' \}, `\$\{corpo\.total\} arquivo\(s\) em quarentena na pasta dados\/; nenhum com mais de/);
   assert.match(src, /el\('div', \{ class: 'aviso-guarda', role: 'note' \},\s*el\('strong', \{\}, `\$\{antigos\.length\} arquivo\(s\) em quarentena com mais de/, 'o aviso de arquivos antigos não é ocultado');
   const app = await lerPublico('app.js');
   assert.match(app, /el\('p', \{ class: 'dica so-detalhado' \}, `\$\{lista\.total\} exportação\(ões\) do Excel neste computador; nenhuma com mais de/);
   assert.match(app, /alvo\.replaceChildren\(el\('div', \{ class: 'aviso-guarda', role: 'note' \},/, 'o aviso de exportações antigas não é ocultado');
   assert.ok(pagina);
-});
-
-test('bloco manual no resultado e painel: o texto explicativo e o aviso de armazenamento são visíveis nos dois modos', async () => {
-  const html = await lerPublico('index.html');
-  const painel = html.slice(html.indexOf('id="manual-painel"'), html.indexOf('<form id="form"'));
-  assert.doesNotMatch(painel, /so-detalhado/, 'nada do painel manual (avisos de armazenamento e explicações) é ocultado');
-  assert.match(painel, /id="manual-aviso-geral" class="aviso-guarda"/);
 });
 
 // ----------------------------------------------------------------------------------------------- rotas
@@ -378,7 +326,7 @@ test('rotas: distância, capital, situação, motivos, avisos e atribuição "Go
   assert.equal(pagina.elemento('rotas-tabela').hidden, false, 'a tabela de rotas aparece');
   const tabela = pagina.elemento('rotas-corpo'); // as linhas ficam no <tbody>
   const simples = normalizar(textoVisivel(tabela, SIMPLIFICADA));
-  for (const esperado of ['Tauá', 'Sobral', 'CE', 'Fortaleza (CE)', '343,5 km', 'ok', 'indisponível', 'O Google respondeu com erro temporário.']) assert.ok(simples.includes(esperado), esperado);
+  for (const esperado of ['Tauá', 'Sobral', 'CE', 'Fortaleza (CE)', '343,5 km', 'OK', 'indisponível', 'O Google respondeu com erro temporário.']) assert.ok(simples.includes(esperado), esperado);
   assert.doesNotMatch(simples, /2313302|2312908|Consultado em/, 'sem código nem horário da consulta');
   assert.equal(ver(pagina, 'rotas-uso', SIMPLIFICADA), 'Uso neste mês: 1 de 300 · restam 299. A cota diária do projeto pode bloquear consultas mesmo com saldo mensal neste computador.');
   alternar(pagina);
@@ -391,7 +339,7 @@ test('rotas: distância, capital, situação, motivos, avisos e atribuição "Go
 
 test('rotas: a atribuição "Google Maps", os avisos e os links dos termos nunca são ocultados', async () => {
   const html = await lerPublico('index.html');
-  const painel = html.slice(html.indexOf('id="rotas-painel"'), html.indexOf('id="manual-painel"'));
+  const painel = html.slice(html.indexOf('id="rotas-painel"'), html.indexOf('<p id="estado"'));
   assert.doesNotMatch(painel, /so-detalhado/, 'nenhum elemento do painel de rotas no HTML é ocultado');
   assert.ok((painel.match(/GMP-attribution/g) ?? []).length >= 3, 'atribuição presente');
   assert.match(painel, /Termos Adicionais do Google Maps\/Google Earth/);
@@ -423,7 +371,7 @@ test('guarda: só os elementos previstos são ocultados no simplificado, e nunca
   const html = await lerPublico('index.html');
   const noHtml = [...html.matchAll(/<[^>]*so-detalhado[^>]*>/g)].map((m) => m[0]);
   assert.deepEqual(noHtml.map((t) => /id="([^"]+)"|class="([^"]+)"/.exec(t)?.slice(1).find(Boolean)), ['so-detalhado', 'busca-meta', 'lote-arquivos'], 'HTML: só a data de coleta do subtítulo, o texto da lista do IBGE e os arquivos em cache');
-  for (const arquivo of ['app.js', 'manual.js', 'rotas.js']) {
+  for (const arquivo of ['app.js', 'rotas.js']) {
     const linhas = (await lerPublico(arquivo)).split('\n').filter((l) => l.includes('so-detalhado') && !l.trim().startsWith('//') && !l.trim().startsWith('*'));
     for (const l of linhas) {
       assert.doesNotMatch(l, /aviso-guarda|erros-manual|role: 'alert'|class: 'motivo|class: 'aviso[ '`]|conflito|\bbadge\(|campo-valor|GMP-attribution|<input|'input'|'textarea'|'select'|'button'/, `${arquivo}: ${l.trim()}`);

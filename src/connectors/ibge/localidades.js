@@ -85,6 +85,9 @@ export async function listarMunicipios(uf) {
   }
 
   const dados = await resposta.json();
+  if (!Array.isArray(dados) || !dados.every(Boolean)) {
+    throw new Error(`Resposta da API de Localidades do IBGE em formato inesperado (sem a lista de municipios). URL: ${url}`);
+  }
   const dataColeta = new Date().toISOString();
 
   return dados.map((municipio) => {

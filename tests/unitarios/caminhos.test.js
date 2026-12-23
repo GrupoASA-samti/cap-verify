@@ -14,9 +14,8 @@ import {
   raizDosDadosDoApp, pastaDosDados, pastaDasExportacoes, pastaDoCache, pastaDasPreferencias, arquivoDeAmbiente, caminhosEfetivos,
 } from '../../src/app/caminhos.js';
 import { carregarEnv } from '../../src/app/env.js';
-import { pastaDosDadosManuais, PASTA_PADRAO_DOS_DADOS } from '../../src/app/manual-servico.js';
 import { pastaDasExportacoes as pastaDasExportacoesDoModulo, PASTA_PADRAO_DAS_EXPORTACOES } from '../../src/app/exportacoes.js';
-import { obterMunicipios, limparCacheEmMemoria, NOME_DO_ARQUIVO_DE_CACHE } from '../../src/app/municipios.js';
+import { obterMunicipios, limparCacheEmMemoria } from '../../src/app/municipios.js';
 
 const raizReal = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const temporarias = [];
@@ -63,7 +62,7 @@ test('sem APP_DADOS: os caminhos atuais (dados/, exportacoes/, cache/ e .env do 
   }
   assert.deepEqual({ ...PADROES_SEM_APP_DADOS }, esperado);
   // As constantes antigas continuam existindo, com o mesmo valor de sempre.
-  assert.equal(PASTA_PADRAO_DOS_DADOS, esperado.dados);
+  assert.equal(PADROES_SEM_APP_DADOS.dados, esperado.dados);
   assert.equal(PASTA_PADRAO_DAS_EXPORTACOES, esperado.exportacoes);
   mostrar(t, 'CENÁRIO 1 — sem APP_DADOS (env vazio)', caminhosEfetivos({}));
 });
@@ -153,15 +152,15 @@ async function comAmbiente(valores, corpo) {
 test('os módulos reais (dados, exportações) usam a pasta derivada de APP_DADOS, e a explícita vence', async (t) => {
   const { app, explicitos } = await criarBase();
   await comAmbiente({ APP_DADOS: app }, () => {
-    assert.equal(pastaDosDadosManuais(), path.join(app, 'dados'));
+    assert.equal(pastaDosDados(), path.join(app, 'dados'));
     assert.equal(pastaDasExportacoesDoModulo(), path.join(app, 'exportacoes'));
   });
   await comAmbiente({ APP_DADOS: app, DADOS_DIR: explicitos.DADOS_DIR, EXPORT_DIR: explicitos.EXPORT_DIR }, () => {
-    assert.equal(pastaDosDadosManuais(), explicitos.DADOS_DIR);
+    assert.equal(pastaDosDados(), explicitos.DADOS_DIR);
     assert.equal(pastaDasExportacoesDoModulo(), explicitos.EXPORT_DIR);
   });
   await comAmbiente({}, () => {
-    assert.equal(pastaDosDadosManuais(), PASTA_PADRAO_DOS_DADOS);
+    assert.equal(pastaDosDados(), PADROES_SEM_APP_DADOS.dados);
     assert.equal(pastaDasExportacoesDoModulo(), PASTA_PADRAO_DAS_EXPORTACOES);
   });
   t.diagnostic(`módulos reais com APP_DADOS: dados=${path.join(app, 'dados')} · exportações=${path.join(app, 'exportacoes')}`);
@@ -214,56 +213,21 @@ async function comIbgeSimulado(corpo) {
   }
 }
 
-test('o cache da lista de municípios usa a pasta configurada: <APP_DADOS>/cache, CACHE_DIR vence, e o arquivo é relido de lá', async (t) => {
+test('a lista de municípios fica só em memória: nada é gravado, nem com APP_DADOS ou CACHE_DIR', async () => {
   const { app, explicitos } = await criarBase();
-  const cacheDaInstalacao = path.join(app, 'cache');
-  const arquivoDaInstalacao = path.join(cacheDaInstalacao, NOME_DO_ARQUIVO_DE_CACHE);
-  assert.equal(NOME_DO_ARQUIVO_DE_CACHE, 'municipios.json');
-
   await comIbgeSimulado(async (chamadas) => {
-    // (a) APP_DADOS: o cache e gravado em <APP_DADOS>/cache/municipios.json
-    await comAmbiente({ APP_DADOS: app }, async () => {
-      assert.equal(pastaDoCache(), cacheDaInstalacao);
-      assert.ok(dentroDe(app, cacheDaInstalacao) && !dentroDe(raizReal, cacheDaInstalacao), 'pré-condição: só grava na pasta temporária');
-      limparCacheEmMemoria();
-      const r = await obterMunicipios();
-      assert.equal(r.meta.origem, 'api');
-      assert.equal(r.itens.length, 5100);
-    });
-    assert.equal(chamadas.length, 1, 'baixou uma vez (simulado)');
-    assert.equal(existsSync(arquivoDaInstalacao), true, 'gravou em <APP_DADOS>/cache/municipios.json');
-    assert.equal(JSON.parse(await readFile(arquivoDaInstalacao, 'utf8')).itens.length, 5100);
-    assert.deepEqual((await readdir(cacheDaInstalacao)).sort(), [NOME_DO_ARQUIVO_DE_CACHE], 'só o arquivo do cache (sem .tmp sobrando)');
-
-    // (b) sem memoria, o arquivo e RELIDO da mesma pasta, sem nova chamada ao IBGE
-    await comAmbiente({ APP_DADOS: app }, async () => {
-      limparCacheEmMemoria();
-      const r = await obterMunicipios();
-      assert.equal(r.meta.origem, 'arquivo');
-    });
-    assert.equal(chamadas.length, 1, 'nenhuma nova chamada: leu o arquivo da pasta configurada');
-
-    // (c) CACHE_DIR explicito vence APP_DADOS: grava na pasta explicita e nao toca no cache da instalacao
-    const antes = await readFile(arquivoDaInstalacao, 'utf8');
     await comAmbiente({ APP_DADOS: app, CACHE_DIR: explicitos.CACHE_DIR }, async () => {
-      assert.equal(pastaDoCache(), explicitos.CACHE_DIR);
-      assert.ok(dentroDe(path.dirname(explicitos.CACHE_DIR), explicitos.CACHE_DIR) && !dentroDe(raizReal, explicitos.CACHE_DIR), 'pré-condição: só grava na pasta temporária');
       limparCacheEmMemoria();
-      const r = await obterMunicipios();
-      assert.equal(r.meta.origem, 'api', 'a pasta explícita não tinha cache: baixou de novo');
+      assert.equal((await obterMunicipios()).meta.origem, 'api');
+      assert.equal((await obterMunicipios()).meta.origem, 'memoria');
+      limparCacheEmMemoria();
+      assert.equal((await obterMunicipios()).meta.origem, 'api', 'sem memória, consulta o IBGE de novo');
     });
     assert.equal(chamadas.length, 2);
-    assert.equal(existsSync(path.join(explicitos.CACHE_DIR, NOME_DO_ARQUIVO_DE_CACHE)), true, 'gravou na pasta explícita');
-    assert.equal(await readFile(arquivoDaInstalacao, 'utf8'), antes, 'o cache de <APP_DADOS>/cache não foi alterado');
   });
+  assert.equal(existsSync(path.join(app, 'cache')), false);
+  assert.equal(existsSync(explicitos.CACHE_DIR), false);
   limparCacheEmMemoria();
-  t.diagnostic(`cache de municípios: com APP_DADOS=${arquivoDaInstalacao} · com CACHE_DIR=${path.join(explicitos.CACHE_DIR, NOME_DO_ARQUIVO_DE_CACHE)}`);
-});
-
-test('sem APP_DADOS nem CACHE_DIR, o cache de municípios usa cache/ do projeto (só o caminho é conferido: nada é gravado)', async () => {
-  await comAmbiente({}, () => {
-    assert.equal(pastaDoCache(), path.join(raizReal, 'cache'));
-  });
 });
 
 // ------------------------------------------------------------------------------- 6. o servidor e a centralizacao
@@ -277,11 +241,8 @@ async function arquivosJs(pasta) {
   return saida;
 }
 
-test('o servidor usa a pasta de cache central para a lista de localidades; nenhum outro módulo decide caminhos sozinho', async () => {
+test('nenhum outro módulo decide caminhos sozinho', async () => {
   const servidor = semComentarios(await readFile(new URL('../../src/app/server.js', import.meta.url), 'utf8'));
-  assert.match(servidor, /const pastaDoCacheDeLocalidades = pastaDoCache\(\);/);
-  assert.match(servidor, /obterLocalidades\(\{ pastaDoCache: pastaDoCacheDeLocalidades \}\)/);
-  assert.match(servidor, /import \{ pastaDoCache, pastaDasPreferencias \} from '\.\/caminhos\.js';/);
   assert.doesNotMatch(servidor, /CACHE_DIR|process\.env\.(DADOS_DIR|EXPORT_DIR|ENV_FILE|APP_DADOS)/);
 
   const raizSrc = fileURLToPath(new URL('../../src', import.meta.url));
@@ -292,14 +253,11 @@ test('o servidor usa a pasta de cache central para a lista de localidades; nenhu
     const codigo = semComentarios(await readFile(arquivo, 'utf8'));
     const nome = path.relative(raizReal, arquivo);
     assert.doesNotMatch(codigo, /\b(DADOS_DIR|EXPORT_DIR|CACHE_DIR|PREFERENCIAS_DIR|ENV_FILE|APP_DADOS)\b/, `${nome}: só caminhos.js lê as variáveis de caminho`);
-    if (arquivo === path.join(raizSrc, 'connectors', 'localidades-ibge', 'index.js')) continue; // conector isolado: tem o proprio padrao e recebe a pasta do servidor
     assert.doesNotMatch(codigo, /path\.join\(\s*RAIZ[\w_]*\s*,\s*['"](dados|exportacoes|cache|preferencias|\.env)['"]/, `${nome}: o padrão das pastas fica em caminhos.js`);
   }
 });
 
-test('o conector de localidades continua isolado (não importa o módulo de caminhos) e usa a pasta que o servidor passa', async () => {
+test('o conector de localidades continua isolado e não grava em disco', async () => {
   const conector = semComentarios(await readFile(new URL('../../src/connectors/localidades-ibge/index.js', import.meta.url), 'utf8'));
-  assert.doesNotMatch(conector, /caminhos\.js|from '\.\.\/\.\.\/app/);
-  assert.match(conector, /pastaDoCache = PASTA_PADRAO_DO_CACHE,/, 'sem pasta informada, o padrão do próprio conector');
-  assert.match(conector, /path\.join\(pastaDoCache, NOME_DO_CACHE\)/, 'com pasta informada, grava nela');
+  assert.doesNotMatch(conector, /caminhos\.js|from '\.\.\/\.\.\/app|node:fs/);
 });

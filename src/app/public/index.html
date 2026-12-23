@@ -36,7 +36,7 @@
       <p id="busca-estado" class="estado" role="status" aria-live="polite"></p>
       <ul id="resultados" class="lista" aria-label="Resultados da busca"></ul>
       <p id="busca-aviso" class="aviso-guarda" role="status" hidden></p>
-      <p id="busca-meta" class="dica so-detalhado"></p>
+      <div id="busca-meta" class="dica so-detalhado"></div>
     </section>
 
     <section class="painel" aria-labelledby="t-sel">
@@ -48,11 +48,6 @@
       <p id="sel-aviso" class="aviso-guarda" role="status" aria-live="polite" hidden></p>
       <button type="button" id="sel-tentar" class="secundario" hidden>Tentar de novo</button>
       <p id="sel-vazio" class="dica">Nenhum município selecionado. Busque acima e use “Adicionar”.</p>
-      <div id="sel-conferencia" hidden>
-        <p id="sel-conferencia-resumo" class="dica"></p>
-        <label class="opcao" for="sel-filtro"><input type="checkbox" id="sel-filtro"> <span>Mostrar só os que precisam de conferência (não conferidos, sem confirmação ou conferidos há mais de 30 dias)</span></label>
-        <p id="sel-filtro-aviso" class="dica" role="status" aria-live="polite" hidden></p>
-      </div>
       <ul id="selecionados" class="lista" aria-label="Municípios selecionados"></ul>
       <p class="dica">A seleção fica guardada neste computador e não consulta nada sozinha: use o painel "Consulta em lote" abaixo, só quando quiser. Para um único município, use o botão “Consultar” ao lado dele.</p>
     </section>
@@ -63,32 +58,25 @@
         <div class="acoes">
           <button type="button" id="lote-iniciar" disabled>Consultar selecionados (0)</button>
           <button type="button" id="lote-cancelar" class="secundario" hidden>Cancelar lote</button>
-          <button type="button" id="lote-exportar" class="secundario" hidden disabled>Exportar para Excel</button>
         </div>
       </div>
-      <p id="lote-aviso" class="dica">Consulta IBGE, Siconfi, CAPAG e CAUC só dos municípios selecionados, só quando você clicar. Poucos municípios por vez, para não sobrecarregar as fontes; os arquivos nacionais de CAPAG e CAUC são baixados uma vez e reaproveitados.</p>
+      <p id="lote-aviso" class="dica">Consulta IBGE, Siconfi, CAPAG e CAUC só dos municípios selecionados, só quando você clicar. Junto, consulta o registro de irregularidades do Transferegov, um município por vez (cerca de 20 s cada), sem segurar as outras fontes, e a rota de cada município até a capital pelo Google Maps (no máximo 1 consulta por município, contada no limite mensal; para parar só as rotas, use “Cancelar” no painel abaixo). Os resultados ficam só na tela e na memória: não são gravados nem exportados. Poucos municípios por vez, para não sobrecarregar as fontes; os arquivos nacionais de CAPAG e CAUC são baixados uma vez e reaproveitados.</p>
       <div id="lote-grupo-area" class="grupo" hidden>
         <label for="lote-grupo">Quais consultar agora</label>
         <select id="lote-grupo"></select>
         <p id="lote-grupo-dica" class="dica"></p>
       </div>
       <p id="lote-estado" class="estado" role="status" aria-live="polite"></p>
-      <p id="lote-exportacao" class="estado" role="status" aria-live="polite"></p>
       <div id="exportacoes-antigas" role="status" aria-live="polite"></div>
-      <details id="exportacoes-anteriores" class="exportacoes-anteriores" hidden>
-        <summary id="exportacoes-anteriores-titulo">Exportações anteriores</summary>
-        <p class="aviso-guarda" role="note">“Baixar” cria outra cópia da planilha, possivelmente fora da pasta acompanhada pelo aviso de 90 dias. Uma cópia fora dela não entra nesse aviso, e o aplicativo não a apaga. A planilha pode conter informação comercial e nomes de responsáveis.</p>
-        <ul id="exportacoes-anteriores-lista" class="lista-simples"></ul>
-        <p id="exportacoes-anteriores-resto" class="dica"></p>
-        <button type="button" id="exportacoes-anteriores-todas" class="secundario" hidden>Mostrar todas</button>
-      </details>
+      <div id="quarentena-antiga" role="status" aria-live="polite"></div>
       <progress id="lote-progresso" hidden max="1" value="0" aria-label="Progresso do lote"></progress>
       <div class="rolagem">
         <table id="lote-tabela" hidden>
-          <thead><tr><th>Município</th><th>IBGE</th><th>Siconfi</th><th>CAPAG</th><th>CAUC</th><th>Transferegov (manual)</th><th><span class="so-leitor">Detalhes</span></th></tr></thead>
+          <thead><tr><th>Município</th><th>IBGE</th><th>Siconfi</th><th>CAPAG</th><th>CAUC</th><th>Transferegov (consulta)</th><th><span class="so-leitor">Detalhes</span></th></tr></thead>
           <tbody id="lote-corpo"></tbody>
         </table>
       </div>
+      <p class="dica">Transferegov (consulta): “SICONV OK” <strong>não comprova que o município esteja regular</strong>: diz só que a consulta não encontrou registros na tela “Registro de Irregularidade”. As datas são as de registro dos eventos.</p>
       <p id="lote-arquivos" class="dica so-detalhado"></p>
       <div id="lote-detalhe"></div>
     </section>
@@ -98,7 +86,7 @@
         <h2 id="t-rotas" tabindex="-1">Rotas até a capital</h2>
         <span class="GMP-attribution" translate="no">Google Maps</span>
       </div>
-      <p class="dica">Distância pela rota de carro entre a sede do município e a capital do estado, calculada pelo <span class="GMP-attribution" translate="no">Google Maps</span> sob demanda. <strong>Só aparece aqui:</strong> por restrição dos termos do Google, o valor não é salvo nem exportado para o Excel e some ao recarregar a página.</p>
+      <p class="dica">Distância pela rota de carro entre a sede do município e a capital do estado, calculada pelo <span class="GMP-attribution" translate="no">Google Maps</span> junto com cada consulta que você iniciar (o botão abaixo refaz as dos selecionados). <strong>Só aparece aqui:</strong> por restrição dos termos do Google, o valor não é salvo e some ao recarregar a página.</p>
       <p id="rotas-aviso" class="aviso-guarda" role="status" hidden></p>
       <p id="rotas-uso" class="estado" role="status" aria-live="polite"></p>
       <div id="rotas-parametros"></div>
@@ -108,6 +96,7 @@
         <button type="button" id="rotas-limpar" class="secundario" hidden>Limpar resultados da tela</button>
       </div>
       <p id="rotas-estado" class="estado" role="status" aria-live="polite"></p>
+      <p id="rotas-perda" class="aviso-guarda" role="status" hidden></p>
       <div class="rolagem">
         <table id="rotas-tabela" hidden>
           <thead><tr><th>Município</th><th>Capital</th><th>Distância de carro <span class="GMP-attribution" translate="no">Google Maps</span></th><th>Situação</th></tr></thead>
@@ -122,29 +111,6 @@
       </ul>
     </section>
 
-    <section class="painel" id="manual-painel" aria-labelledby="t-manual">
-      <div class="painel-topo">
-        <h2 id="t-manual" tabindex="-1">Transferegov — conferência manual <span id="manual-municipio"></span></h2>
-        <button type="button" id="manual-fechar" class="secundario" hidden>Fechar</button>
-      </div>
-      <p class="dica">O aplicativo <strong>não consulta o Transferegov</strong>. Aqui você registra o que conferiu à mão no portal. Sem registro, o município fica como <strong>“não conferido”</strong> (isso não significa que não há irregularidade). Os requisitos do CAUC são outra fonte e não preenchem esta conferência.</p>
-      <p id="manual-aviso-geral" class="aviso-guarda">Os registros ficam só neste computador, na pasta <code>dados/</code>, fora do Git, e podem conter informação comercial. As cópias de recuperação também ficam neste computador, no mesmo disco: elas ajudam se o arquivo for corrompido, mas <strong>não protegem contra falha, roubo ou perda do equipamento</strong>. Não há cópia em outro local; se o computador falhar ou for perdido, os dados desta instalação podem ser perdidos.</p>
-      <p id="manual-armazenamento" class="estado" role="status" aria-live="polite"></p>
-      <div id="quarentena-antiga" role="status" aria-live="polite"></div>
-      <p id="manual-vazio" class="dica">Escolha um município selecionado (botão “Conferência”) para registrar ou ver a conferência.</p>
-      <div id="manual-editor" hidden></div>
-    </section>
-
-    <form id="form" class="busca" autocomplete="off">
-      <label for="codigo">Consulta por código IBGE (7 dígitos) — um município</label>
-      <div class="linha">
-        <input id="codigo" name="codigo" inputmode="numeric" pattern="[0-9]{7}" maxlength="7" value="2313302" required>
-        <button type="submit" id="consultar">Consultar</button>
-        <button type="button" id="taua" class="secundario">Tauá-CE (2313302)</button>
-      </div>
-      <p class="dica">Consulta um município por vez, sem depender da seleção acima.</p>
-    </form>
-
     <p id="estado" class="estado" role="status" aria-live="polite"></p>
     <section id="resultado" aria-live="polite"></section>
   </main>
@@ -154,7 +120,6 @@
     <!--versao-do-app-->
   </footer>
 
-  <script src="/manual.js" defer></script>
   <script src="/rotas.js" defer></script>
   <script src="/app.js" defer></script>
 </body>

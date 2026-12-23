@@ -69,7 +69,6 @@ export function instalarEAbrirCmd(subpasta = '') {
     '',
     ':abrir',
     'echo.',
-    'echo Abrindo o aplicativo. Esta janela preta fica aberta enquanto ele roda.',
     'call "%ATUAL%\\iniciar.cmd"',
     'exit /b %ERRORLEVEL%',
     '',

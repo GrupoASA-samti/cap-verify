@@ -48,14 +48,6 @@ h1 { font-size: 1.6rem; margin: 0 0 4px; }
 h2 { font-size: 1.1rem; margin: 0; }
 .sub { color: var(--texto-suave); margin: 0; }
 
-.busca {
-  background: var(--superficie);
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-  padding: 16px;
-  margin: 20px 0 12px;
-}
-.busca label { display: block; font-weight: 600; margin-bottom: 6px; }
 .linha { display: flex; flex-wrap: wrap; gap: 8px; }
 input, select {
   font: inherit;
@@ -131,6 +123,40 @@ button:disabled { opacity: 0.6; cursor: progress; }
 }
 .bloco-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 
+/* Ajuda do CAUC: botao discreto e balao animado (popover nativo, fechado ate o clique). */
+.bloco-topo .ajuda-botao { display: inline-flex; white-space: nowrap; align-items: center; gap: 6px; margin-right: auto; padding: 3px 11px 3px 4px; font-size: .8rem; font-weight: 600; border: 1px solid var(--acento); border-radius: 999px; background: transparent; color: var(--acento); cursor: pointer; transition: transform .2s; }
+.bloco-topo .ajuda-botao:hover { transform: scale(1.07); }
+.ajuda-icone { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--acento); color: var(--acento-texto); animation: ajuda-chama 1.6s ease .6s 3; }
+.balao { position: absolute; inset: auto; margin: 0; overflow: visible; width: min(440px, calc(100vw - 16px)); padding: 0; border: 2px solid var(--acento); border-radius: 18px; background: var(--superficie); color: var(--texto); font-size: .86rem; box-shadow: 0 14px 40px rgb(0 0 0 / .35); line-height: 1.4; }
+.balao::before { content: ''; position: absolute; width: 14px; height: 14px; background: var(--superficie); border: solid var(--acento); border-width: 0; transform: rotate(45deg); }
+.balao[data-lado="direita"] { transform-origin: left top; }
+.balao[data-lado="direita"]::before { left: -9px; top: var(--seta, 20px); border-width: 0 0 2px 2px; }
+.balao[data-lado="esquerda"] { transform-origin: right top; }
+.balao[data-lado="esquerda"]::before { right: -9px; top: var(--seta, 20px); border-width: 2px 2px 0 0; }
+.balao[data-lado="abaixo"] { transform-origin: left top; }
+.balao[data-lado="abaixo"]::before { left: var(--seta, 40px); top: -9px; border-width: 2px 0 0 2px; }
+.balao:popover-open { animation: balao-pula .5s cubic-bezier(.2, 1.3, .4, 1) both; }
+.balao-corpo { max-height: calc(100vh - 24px); overflow: auto; padding: 14px 16px; border-radius: 16px; }
+.balao h3 { margin: 0 0 6px; font-size: 1.05rem; color: var(--acento); }
+.balao p { margin: 0 0 10px; }
+.balao ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 9px; }
+.balao li { display: flex; gap: 10px; animation: balao-linha .4s ease both; }
+.balao li:nth-child(1) { animation-delay: .10s; } .balao li:nth-child(2) { animation-delay: .17s; }
+.balao li:nth-child(3) { animation-delay: .24s; } .balao li:nth-child(4) { animation-delay: .31s; }
+.balao li:nth-child(5) { animation-delay: .38s; } .balao li:nth-child(6) { animation-delay: .45s; }
+.balao li:nth-child(7) { animation-delay: .52s; } .balao li:nth-child(8) { animation-delay: .59s; }
+.balao li:nth-child(9) { animation-delay: .66s; }
+.balao-icone { flex: 0 0 26px; font-size: 1.15rem; text-align: center; animation: balao-icone 2.2s ease-in-out .9s 2; }
+.balao li:hover .balao-icone { transform: scale(1.35); transition: transform .2s; }
+.balao .balao-exemplo { padding: 9px 11px; border-radius: 12px; background: var(--parcial-fundo); color: var(--parcial-texto); animation: balao-linha .4s ease .08s both; }
+@keyframes ajuda-chama { 0%, 60%, 100% { transform: rotate(0) scale(1); } 68% { transform: rotate(-18deg) scale(1.2); } 80% { transform: rotate(14deg) scale(1.2); } 90% { transform: rotate(-6deg); } }
+@keyframes balao-pula { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes balao-linha { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes balao-icone { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-5px) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .ajuda-icone, .balao:popover-open, .balao li, .balao-icone, .balao .balao-exemplo { animation: none; } .bloco-topo .ajuda-botao { transition: none; } }
+
+.detalhe-tecnico p { overflow-wrap: anywhere; }
+
 .badge {
   display: inline-block;
   font-size: 0.78rem;
@@ -140,8 +166,18 @@ button:disabled { opacity: 0.6; cursor: progress; }
   white-space: nowrap;
 }
 .badge-ok { background: var(--ok-fundo); color: var(--ok-texto); }
+/* Acabou de ficar pronto: um check aparece, gira e da lugar ao OK. */
+.badge-ok.novo { position: relative; animation: ok-texto .9s ease both; }
+.badge-ok.novo::before { content: '✓' / ''; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1rem; color: var(--ok-texto); animation: ok-check .9s ease both; }
+@keyframes ok-texto { 0%, 55% { color: transparent; } 100% { color: var(--ok-texto); } }
+@keyframes ok-check { 0% { opacity: 0; transform: scale(.3) rotate(-45deg); } 30%, 55% { opacity: 1; transform: scale(1.35); } 85%, 100% { opacity: 0; transform: scale(.4) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .badge-ok.novo, .badge-ok.novo::before { animation: none; } .badge-ok.novo::before { content: none; } }
 .badge-parcial { background: var(--parcial-fundo); color: var(--parcial-texto); }
 .badge-indisponivel { background: var(--indisp-fundo); color: var(--indisp-texto); }
+.badge-nao-consultado { background: var(--pend-fundo); color: var(--pend-texto); }
+.irreg-celula { min-width: 14rem; }
+.fonte-com-aviso { min-width: 9rem; }
+.irreg-resumo:empty { display: none; }
 .badge-pendente { background: var(--pend-fundo); color: var(--pend-texto); }
 
 .campo { border-top: 1px solid var(--borda); padding: 10px 0; }
@@ -166,50 +202,15 @@ pre { font-size: 0.78rem; overflow: auto; max-height: 280px; background: var(--f
 table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
 th, td { border-bottom: 1px solid var(--borda); padding: 4px 8px; text-align: left; vertical-align: top; }
 
-/* ---- Etapa 5: conferencia manual do Transferegov ---- */
 [hidden] { display: none !important; }
 code { font-size: 0.9em; }
 .aviso-guarda { font-size: 0.85rem; margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: var(--parcial-fundo); color: var(--parcial-texto); }
-/* Aviso junto aos campos de texto livre: so orienta, nao bloqueia o preenchimento. */
-.aviso-dados { font-size: 0.82rem; margin: 4px 0 0; padding: 4px 8px; border-left: 3px solid var(--parcial-texto); background: var(--parcial-fundo); color: var(--parcial-texto); }
-/* Alerta quando o texto parece ter CPF, e-mail ou telefone: so avisa. Fica sempre na pagina (leitor de tela) e,
-   vazio, nao ocupa espaco. */
-.alerta-dados { font-size: 0.85rem; font-weight: 600; margin: 4px 0 0; padding: 4px 8px; border: 2px solid var(--parcial-texto); border-radius: 6px; color: var(--parcial-texto); }
-.alerta-dados:empty { margin: 0; padding: 0; border: 0; }
-.selo { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; background: var(--pend-fundo); color: var(--pend-texto); }
-.selo-conferido_sem_ocorrencia { background: var(--ok-fundo); color: var(--ok-texto); }
-.selo-conferido_com_ocorrencia { background: var(--indisp-fundo); color: var(--indisp-texto); }
-.selo-nao_foi_possivel_confirmar { background: var(--parcial-fundo); color: var(--parcial-texto); }
-.selo-nao_conferido { background: var(--pend-fundo); color: var(--pend-texto); }
-.selo-antigo { background: var(--parcial-fundo); color: var(--parcial-texto); margin-left: 4px; }
-.manual-bloco { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borda); }
-.manual-bloco h3 { font-size: 1rem; margin: 0 0 6px; }
-.manual-campos { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); margin-top: 8px; }
-.manual-campos .largo { grid-column: 1 / -1; }
-.manual-campos label, .manual-bloco legend { display: block; font-weight: 600; margin-bottom: 4px; }
-.manual-campos input, .manual-campos select, .manual-campos textarea { width: 100%; }
-textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo); color: var(--texto); resize: vertical; }
-fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; padding: 8px 12px; }
-.opcao { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; font-weight: 400; }
-.opcao input { width: auto; margin-top: 5px; }
-.ocorrencia { border: 1px dashed var(--borda); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
-.erros-manual { margin: 8px 0; padding: 8px 12px; border-radius: 6px; background: var(--indisp-fundo); color: var(--indisp-texto); }
-.erros-manual ul { margin: 4px 0 0; padding-left: 18px; }
-.campo-com-erro { border-color: var(--indisp-texto) !important; }
-.erro-do-campo { color: var(--indisp-texto); font-size: 0.85rem; margin: 2px 0 0; }
-.conflito { margin: 8px 0; padding: 8px 12px; border-radius: 6px; background: var(--parcial-fundo); color: var(--parcial-texto); }
-.historico-item { border-top: 1px solid var(--borda); padding: 6px 0; font-size: 0.85rem; }
-#manual-municipio { color: var(--texto-suave); font-weight: 400; }
-/* Resumo e filtro da conferencia na lista de selecionados; e folga para a barra fixa quando a tela rola ate um destino. */
-#sel-conferencia .dica { margin: 4px 0; }
-#sel-conferencia .opcao { font-size: 0.9rem; }
 .lista li { flex-wrap: wrap; }
-#estado, #manual-painel { scroll-margin-top: 64px; }
+#estado { scroll-margin-top: 64px; }
 /* Escolha da parte da selecao a consultar (mais de 30 selecionados): os nomes podem ser longos, inclusive no celular. */
 #lote-grupo-area { margin-top: 10px; }
 #lote-grupo { max-width: 100%; }
 #lote-grupo-area .dica { margin-top: 4px; }
-#exportacoes-anteriores-todas { margin-top: 8px; }
 
 /* ---- Etapa 6: rotas pelo Google Maps (so na tela) ---- */
 /* Atribuicao "Google Maps" (texto): Roboto (carregar e opcional; a CSP nao deixa carregar fontes externas) com
@@ -219,8 +220,6 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; margin: 8px 0; pa
 .painel-google .painel-topo { border-bottom: 1px solid var(--borda); padding-bottom: 8px; margin-bottom: 8px; }
 .google-celula { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lista-simples { margin: 8px 0 0; padding-left: 18px; }
-/* Lista de exportacoes anteriores: o nome do arquivo (so no detalhado) pode ser longo e precisa quebrar no celular. */
-.exportacoes-anteriores li { margin-top: 6px; overflow-wrap: anywhere; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .GMP-attribution { color: #ffffff; }
 }

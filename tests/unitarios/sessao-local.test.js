@@ -366,7 +366,7 @@ test('no servidor, a verificação vem depois da do Host e antes de qualquer rot
   const inicio = servidor.indexOf('http.createServer(async (req, res) => {');
   const host = servidor.indexOf('hostPermitido(req.headers.host)', inicio);
   const sessao = servidor.indexOf('if (sessao.tratar(req, res, url)) return;', inicio);
-  const primeiraRota = servidor.indexOf('await tratarRotaManual(req, res, url)', inicio);
+  const primeiraRota = servidor.indexOf('await tratarRotaDaSelecao(req, res, url)', inicio);
   assert.ok(inicio > 0 && host > inicio && sessao > host && primeiraRota > sessao);
   assert.match(servidor, /criarSessaoLocal\(\{ codigo: lerCodigoDeEntrada\(\), porta: PORTA, cabecalhos: CABECALHOS_DE_SEGURANCA \}\)/);
 });

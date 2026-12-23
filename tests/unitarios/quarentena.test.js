@@ -6,9 +6,7 @@ import { mkdtemp, mkdir, rm, writeFile, readFile, readdir, stat } from 'node:fs/
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { listarQuarentena, dataDaQuarentenaPeloNome, PRAZO_DE_AVISO_DA_QUARENTENA_EM_DIAS } from '../../src/app/quarentena.js';
-import { criarArmazenamento } from '../../src/app/manual-armazenamento.js';
 import { criarContador } from '../../src/app/rotas-contador.js';
-import { validarEntrada } from '../../src/app/manual-modelo.js';
 import { abrirPagina, textoVisivel, normalizar } from './suporte-dom.js';
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -18,7 +16,7 @@ const pastas = [];
 after(async () => { for (const p of pastas) await rm(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 const novaPasta = async () => { const p = await mkdtemp(path.join(tmpdir(), 'quarentena-teste-')); pastas.push(p); return p; };
 
-/** Nome igual ao que manual-armazenamento.js gera (UTC, com milissegundos). */
+/** Nome igual ao que o aplicativo gerava (UTC, com milissegundos). */
 const nomeDasConferencias = (data) => {
   const d = new Date(data);
   const dois = (n) => String(n).padStart(2, '0');
@@ -111,14 +109,8 @@ test('pasta inexistente: lista vazia, sem erro e sem criar a pasta', async () =>
   assert.deepEqual(await readdir(base), []);
 });
 
-test('reconhece a quarentena criada de verdade pelo aplicativo (conferências e contador), numa pasta temporária', async () => {
+test('reconhece a quarentena criada de verdade pelo aplicativo (contador), numa pasta temporária', async () => {
   const pasta = await novaPasta();
-  // Conferencias: grava, estraga o arquivo principal e reabre: o armazenamento poe o ruim em quarentena e restaura a copia.
-  const valor = validarEntrada({ situacao: 'conferido_sem_ocorrencia', fonteConsultada: 'Transferegov > Consulta', dataConferencia: '2026-11-06', responsavel: 'Pessoa Ficticia' }, { hojeIso: '2026-11-07' });
-  assert.ok(valor.ok);
-  await criarArmazenamento({ pasta, esperar: async () => {} }).salvar('2313302', valor.valor, 0);
-  await writeFile(path.join(pasta, 'transferegov-manual.json'), '{ estragado');
-  await criarArmazenamento({ pasta, esperar: async () => {} }).iniciar();
   // Contador do Google: inicializa, conta, estraga o principal e conta de novo: o ruim vai para a quarentena.
   const contador = criarContador({ pasta, esperar: async () => {} });
   await contador.inicializar();
@@ -127,7 +119,7 @@ test('reconhece a quarentena criada de verdade pelo aplicativo (conferências e 
   await contador.reservar();
 
   const r = await listarQuarentena(pasta);
-  assert.deepEqual(r.arquivos.map((a) => a.origem).sort(), ['conferencias', 'contador']);
+  assert.deepEqual(r.arquivos.map((a) => a.origem).sort(), ['contador']);
   assert.equal(r.antigos, 0, 'recém-criados: dentro do prazo');
   for (const a of r.arquivos) assert.ok(Math.abs(Date.now() - Date.parse(a.quarentenaEm)) < 60_000, `data da quarentena lida do nome: ${a.nome}`);
 });
@@ -138,16 +130,16 @@ test('o código não abre, não move, não restaura nem apaga arquivos, e não h
   assert.doesNotMatch(fonte.replace(/\/\*[\s\S]*?\*\//g, ''), /readFile|open\(|stat\(|rename|unlink|\brm\(|copyFile|writeFile/);
 
   const servidor = await readFile(new URL('../../src/app/server.js', import.meta.url), 'utf8');
-  assert.match(servidor, /if \(url\.pathname === '\/api\/quarentena'\) \{\s*return responderJson\(res, 200, await listarQuarentena\(pastaDosDadosManuais\(\)\)\);/);
+  assert.match(servidor, /if \(url\.pathname === '\/api\/quarentena'\) \{\s*return responderJson\(res, 200, await listarQuarentena\(pastaDosDados\(\)\)\);/);
   assert.doesNotMatch(servidor, /DELETE/);
 
-  const manual = await readFile(new URL('../../src/app/public/manual.js', import.meta.url), 'utf8');
-  const aviso = /async function manualVerificarQuarentena\(\) \{[\s\S]*?\n\}/.exec(manual)?.[0] ?? '';
+  const app = await readFile(new URL('../../src/app/public/app.js', import.meta.url), 'utf8');
+  const aviso = /async function verificarQuarentena\(\) \{[\s\S]*?\n\}/.exec(app.replace(/\r/g, ''))?.[0] ?? '';
   assert.ok(aviso, 'aviso na tela');
-  assert.match(aviso, /manualFetch\('\/api\/quarentena'\)/, 'só lê a lista (GET)');
+  assert.match(aviso, /fetch\('\/api\/quarentena'\)/, 'só lê a lista (GET)');
   assert.doesNotMatch(aviso, /'button'|method:|DELETE|restaurar\(|apagar\(|excluir\(/, 'sem botão nem ação');
   assert.match(aviso, /não abre, não restaura e não apaga esses arquivos, e ainda não oferece exclusão/);
-  assert.match(manual, /mostrarEstadoDoArmazenamento\(ok \? corpo : null\);\s*manualVerificarQuarentena\(\);/, 'verifica ao abrir');
+  assert.match(app, /^verificarQuarentena\(\);/m, 'verifica ao abrir');
   const html = await readFile(new URL('../../src/app/public/index.html', import.meta.url), 'utf8');
   assert.match(html, /<div id="quarentena-antiga" role="status" aria-live="polite"><\/div>/);
 });
@@ -162,7 +154,7 @@ test('na tela, o nome do arquivo em quarentena só aparece na visualização det
   const pagina = await abrirPagina({
     responder: (url) => (url === '/api/quarentena' ? { corpo: { prazoEmDias: 90, total: 2, antigos: 2, arquivos: antigos } } : undefined),
   });
-  await pagina.executar('manualVerificarQuarentena()');
+  await pagina.executar('verificarQuarentena()');
 
   const alvo = pagina.elemento('quarentena-antiga');
   const ver = (no, modo) => normalizar(textoVisivel(no, modo));

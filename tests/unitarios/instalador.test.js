@@ -11,8 +11,8 @@ import { BASE_TEMPORARIA_PADRAO, adquirirTrava } from '../../desktop/ciclo.js';
 import { CODIGOS_DA_INSTALACAO as C, instalar } from '../../desktop/portatil/instalacao.js';
 import { instalarEAbrirCmd } from '../../desktop/portatil/instalar-e-abrir.js';
 import { bytesDoAtalho, criarAtalhos, locaisDoAtalho, NOME_DO_ATALHO } from '../../desktop/portatil/atalho.js';
-import { CHAVE, exportarComReg, localizarAreaDeTrabalho, resolverCaminho, valorDesktop } from '../../desktop/portatil/area-de-trabalho.js';
-import { regFalso } from './apoio-atalho.js';
+import { CHAVE, CHAVE_DA_PAGINA_DE_CODIGO, lerValor, localizarAreaDeTrabalho, resolverCaminho, textoDoReg } from '../../desktop/portatil/area-de-trabalho.js';
+import { regFalso, respostaDoReg } from './apoio-atalho.js';
 
 const SO_WINDOWS = { skip: process.platform !== 'win32' && 'instalação só para Windows' };
 const RAIZ = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
@@ -307,7 +307,11 @@ async function pacoteQueRoda(pasta, versao) {
       "import { appendFileSync, renameSync } from 'node:fs';",
       "appendFileSync(process.env.REGISTRO, (process.argv.includes('--verificar') ? 'verificar' : 'sem --verificar') + '\\r\\n');",
       // Simula o antivirus tirando o executavel do lugar depois da conferencia: o passo seguinte nem consegue iniciar.
-      "if (process.env.TIRAR_O_NODE) renameSync(process.execPath, process.execPath + '.fora');",
+      // Outro processo (ex.: antivirus) pode segurar o node.exe por um instante (EBUSY): insiste por ate 10 s antes de desistir.
+      "for (let i = 0; process.env.TIRAR_O_NODE; i += 1) {",
+      "  try { renameSync(process.execPath, process.execPath + '.fora'); break; }",
+      "  catch (e) { if (!['EBUSY', 'EPERM'].includes(e.code) || i >= 100) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); }",
+      "}",
       'process.exitCode = Number(process.env.CODIGO_DA_VERIFICACAO);',
     ].join('\n'),
     'app/desktop/portatil/atalho.js': '// os scripts deste pacote falso usam o atalho.js do projeto',
@@ -755,52 +759,66 @@ test('atalho: o Windows abre o .lnk gerado, inclusive com espaço, "&" e acento 
 });
 
 // ------------------------------------------------------------------------------------------ onde fica a Area de trabalho
-test('área de trabalho: lê o valor configurado, padrão ou redirecionado, do formato do reg export', () => {
-  const env = { USERPROFILE: 'C:\\Users\\joao', OneDriveCommercial: 'D:\\OneDrive - Órgão' };
-  const resolver = (valor) => resolverCaminho(valorDesktop(regFalso(valor)), env);
-  assert.equal(resolver('%USERPROFILE%\\Desktop'), 'C:\\Users\\joao\\Desktop');
-  assert.equal(resolver('%userprofile%\\OneDrive - Empresa\\Área de Trabalho'), 'C:\\Users\\joao\\OneDrive - Empresa\\Área de Trabalho');
-  assert.equal(resolver('%OneDriveCommercial%\\Desktop'), 'D:\\OneDrive - Órgão\\Desktop');
-  assert.equal(resolver('\\\\servidor\\usuarios\\joao\\Desktop'), '\\\\servidor\\usuarios\\joao\\Desktop');
+const ENV_DO_REG = Object.freeze({ SystemRoot: 'C:\\Windows', USERPROFILE: 'C:\\Users\\joao', OneDriveCommercial: 'D:\\OneDrive - Órgão' });
+const REG_EXE = 'C:\\Windows\\System32\\reg.exe';
+const achar = (valor, opcoes) => localizarAreaDeTrabalho({ env: ENV_DO_REG, executar: regFalso(valor, opcoes) });
 
-  const reg = (...linhas) => Buffer.from(['\uFEFFWindows Registry Editor Version 5.00', '', ...linhas, ''].join('\r\n'), 'utf16le');
-  const secao = '[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders]';
-  assert.equal(valorDesktop(reg(secao, '"Desktop"="E:\\\\Mesa"')), 'E:\\Mesa');
-  assert.equal(valorDesktop(reg(secao, '"Desktop"=hex(2):45,00,3a,00,\\', '  5c,00,4d,00,00,00')), 'E:\\M');
+test('área de trabalho: lê o caminho padrão e os redirecionados (OneDrive, variável, rede), com acento', async () => {
+  assert.equal(await achar('%USERPROFILE%\\Desktop'), 'C:\\Users\\joao\\Desktop');
+  assert.equal(await achar('%userprofile%\\OneDrive - Empresa\\Área de Trabalho'), 'C:\\Users\\joao\\OneDrive - Empresa\\Área de Trabalho');
+  assert.equal(await achar('C:\\Users\\joão\\OneDrive - Fundação\\Área de Trabalho'), 'C:\\Users\\joão\\OneDrive - Fundação\\Área de Trabalho');
+  assert.equal(await achar('%OneDriveCommercial%\\Desktop'), 'D:\\OneDrive - Órgão\\Desktop');
+  assert.equal(await achar('\\\\servidor\\usuarios\\joao\\Desktop'), '\\\\servidor\\usuarios\\joao\\Desktop');
 });
 
-test('área de trabalho: resposta ausente ou que não dá para entender é erro, nunca um caminho presumido', () => {
-  const reg = (...linhas) => Buffer.from(['\uFEFFWindows Registry Editor Version 5.00', '', ...linhas, ''].join('\r\n'), 'utf16le');
-  const secao = '[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders]';
-  assert.throws(() => valorDesktop(Buffer.alloc(0)), /formato esperado/);
-  assert.throws(() => valorDesktop(reg('[HKEY_CURRENT_USER\\Outra]', '"Desktop"="C:\\\\x"')), /não traz a chave/);
-  assert.throws(() => valorDesktop(reg(secao, '"Personal"="C:\\\\x"')), /não informa uma Área de trabalho/);
-  assert.throws(() => valorDesktop(reg(secao, '', `${secao.slice(0, -1)}\\Sub]`, '"Desktop"="C:\\\\x"')), /não informa uma Área de trabalho/);
-  assert.throws(() => valorDesktop(reg(secao, '"Desktop"=dword:00000001')), /não é um texto/);
-  const env = { USERPROFILE: 'C:\\Users\\joao' };
-  assert.throws(() => resolverCaminho('%NaoExiste%\\Desktop', env), /variável %NaoExiste%/);
+test('área de trabalho: os bytes com acento são lidos pela página de código que o Windows informa', async () => {
+  // Bytes escritos à mão (não dependem da tabela do módulo): "Área ção Ó" nas páginas 850 e 437, e em UTF-8.
+  const pagina = (numero) => regFalso('', { pagina: numero });
+  const em850 = Buffer.from([0xb5, 0x72, 0x65, 0x61, 0x20, 0x87, 0xc6, 0x6f, 0x20, 0xe0]);
+  assert.equal(await textoDoReg(ENV_DO_REG, em850, pagina('850')), 'Área ção Ó');
+  assert.equal(await textoDoReg(ENV_DO_REG, Buffer.from([0x82, 0xa0, 0xa1]), pagina('437')), 'éáí');
+  assert.equal(await textoDoReg(ENV_DO_REG, Buffer.from('Área ção Ó', 'utf8'), pagina('65001')), 'Área ção Ó');
+  await assert.rejects(textoDoReg(ENV_DO_REG, em850, pagina('65001')), /formato esperado/);
+  await assert.rejects(textoDoReg(ENV_DO_REG, em850, pagina('932')), /página de código do Windows \(932\) não é reconhecida/);
+});
+
+test('área de trabalho: resposta inválida é erro, nunca um caminho presumido', async () => {
+  const cabecalho = 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders';
+  const linha = '    Desktop    REG_SZ    E:\\Mesa';
+  assert.equal(lerValor(`\r\n${cabecalho}\r\n${linha}\r\n\r\n`, CHAVE, 'Desktop'), 'E:\\Mesa');
+  for (const resposta of [
+    '', 'ERRO: o sistema não encontrou a chave', `${cabecalho}\r\n`, linha,
+    `HKEY_CURRENT_USER\\Outra\r\n${linha}`, `${cabecalho}\\Sub\r\n${linha}`,
+    `${cabecalho}\r\n    Personal    REG_SZ    E:\\Mesa`, `${cabecalho}\r\n${linha}\r\n${linha}`, `${cabecalho}\r\n${linha}\r\nsobra`,
+  ]) assert.throws(() => lerValor(resposta, CHAVE, 'Desktop'), /formato esperado/, JSON.stringify(resposta));
+  assert.throws(() => lerValor(`${cabecalho}\r\n    Desktop    REG_DWORD    0x1`, CHAVE, 'Desktop'), /não é um texto/);
+  // Caractere que a página 850 não tem chega como "?": para, em vez de procurar outra pasta.
+  await assert.rejects(achar('C:\\Users\\joao\\Ω\\Desktop'), /não é válido/);
+  assert.throws(() => resolverCaminho('%NaoExiste%\\Desktop', ENV_DO_REG), /variável %NaoExiste%/);
   for (const valor of ['', 'Desktop', '..\\Desktop', 'C:Desktop', '\\\\?\\C:\\Desktop', 'C:\\Desk"top']) {
-    assert.throws(() => resolverCaminho(valor, env), /não é válido/, valor);
+    await assert.rejects(achar(valor), /não é válido/, valor);
   }
 });
 
-test('área de trabalho: a única consulta ao Windows é um reg export da chave; se for recusada, é erro', async () => {
-  const chamadas = [];
-  const responde = (executavel, argumentos, opcoes, fim) => {
-    chamadas.push([executavel, argumentos]);
-    writeFile(argumentos[2], regFalso('%USERPROFILE%\\Desktop')).then(() => fim(null));
-  };
-  const env = { SystemRoot: 'C:\\Windows', USERPROFILE: 'C:\\Users\\joao' };
-  const area = await localizarAreaDeTrabalho({ env, exportar: (e) => exportarComReg(e, responde) });
-  assert.equal(area, 'C:\\Users\\joao\\Desktop');
-  assert.equal(chamadas.length, 1);
-  const [executavel, argumentos] = chamadas[0];
-  assert.equal(executavel, 'C:\\Windows\\System32\\reg.exe');
-  assert.deepEqual([argumentos[0], argumentos[1], argumentos[3]], ['export', CHAVE, '/y']);
-  await assert.rejects(stat(path.dirname(argumentos[2])), { code: 'ENOENT' }, 'o arquivo temporário é apagado');
+test('área de trabalho: só reg query do valor Desktop (e da página de código, se houver acento), sem arquivo', async () => {
+  const semAcento = [];
+  await achar('%USERPROFILE%\\Desktop', { chamadas: semAcento });
+  assert.deepEqual(semAcento, [[REG_EXE, ['query', CHAVE, '/v', 'Desktop']]]);
+  const comAcento = [];
+  await achar('%USERPROFILE%\\Área de Trabalho', { chamadas: comAcento });
+  assert.deepEqual(comAcento, [[REG_EXE, ['query', CHAVE, '/v', 'Desktop']], [REG_EXE, ['query', CHAVE_DA_PAGINA_DE_CODIGO, '/v', 'OEMCP']]]);
+
+  const opcoesUsadas = [];
+  await localizarAreaDeTrabalho({ env: ENV_DO_REG, executar: (exe, args, opcoes, fim) => { opcoesUsadas.push(opcoes); fim(null, respostaDoReg(CHAVE, 'Desktop', 'C:\\Mesa')); } });
+  assert.deepEqual(opcoesUsadas, [{ windowsHide: true, timeout: 15_000, encoding: 'buffer' }]);
+
+  // Sem arquivo temporário: o módulo nem importa acesso a disco.
+  const fonte = await readFile(path.join(RAIZ, 'desktop', 'portatil', 'area-de-trabalho.js'), 'utf8');
+  assert.deepEqual([...fonte.matchAll(/^import .* from '([^']+)';/gm)].map((m) => m[1]), ['node:child_process', 'node:path']);
 
   let tentativas = 0;
-  const bloqueado = (executavel_, argumentos_, opcoes, fim) => { tentativas += 1; fim(Object.assign(new Error('bloqueado'), { code: 1 })); };
-  await assert.rejects(exportarComReg(env, bloqueado), /o Windows não deixou consultar/);
+  const bloqueado = (exe, args, opcoes, fim) => { tentativas += 1; fim(Object.assign(new Error('bloqueado'), { code: 1 })); };
+  await assert.rejects(localizarAreaDeTrabalho({ env: ENV_DO_REG, executar: bloqueado }), /o Windows não deixou consultar/);
   assert.equal(tentativas, 1, 'sem segunda tentativa nem outro meio');
+  await assert.rejects(localizarAreaDeTrabalho({ env: {}, executar: bloqueado }), /pasta do Windows/);
 });

@@ -1,5 +1,5 @@
 // Suporte de teste (nao e um teste): um DOM de mentira, minimo, para rodar os scripts REAIS da pagina
-// (src/app/public/manual.js, rotas.js e app.js) sem navegador e sem instalar nada. So implementa o que esses scripts usam.
+// (src/app/public/rotas.js e app.js) sem navegador e sem instalar nada. So implementa o que esses scripts usam.
 // Nada de rede: `fetch` fica "pendurado" para sempre (nenhuma resposta), entao a pagina fica so com o que o teste desenha.
 // Um teste pode passar `responder` para simular o servidor local (por exemplo, /api/selecao).
 import vm from 'node:vm';
@@ -124,7 +124,7 @@ export function criarDocumento(html) {
 export const lerPublico = (arquivo) => readFile(new URL(`../../src/app/public/${arquivo}`, import.meta.url), 'utf8');
 
 /**
- * Abre a pagina "de verdade" (index.html + manual.js + rotas.js + app.js) num contexto isolado, como o navegador faz ao
+ * Abre a pagina "de verdade" (index.html + rotas.js + app.js) num contexto isolado, como o navegador faz ao
  * abrir ou recarregar. Cada chamada e uma pagina NOVA (como um recarregamento).
  * @param {object} [opcoes]
  * @param {(url: string, opcoes: object) => ({status?: number, corpo: any}|undefined|Promise<any>)} [opcoes.responder]
@@ -157,7 +157,7 @@ export async function abrirPagina({ responder = null, armazenado = {} } = {}) {
     fetch: buscar, // nenhuma rede: so o `responder` do teste
     setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams, AbortController, console,
   });
-  for (const arquivo of ['manual.js', 'rotas.js', 'app.js']) {
+  for (const arquivo of ['rotas.js', 'app.js']) {
     vm.runInContext(await lerPublico(arquivo), contexto, { filename: arquivo });
   }
   return {

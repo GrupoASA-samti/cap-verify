@@ -13,7 +13,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { criarArmazenamento, NOME_DA_PASTA_DE_COPIAS, NOME_DO_ARQUIVO } from '../../src/app/manual-armazenamento.js';
+import { NOME_DA_PASTA_DE_COPIAS, NOME_DO_ARQUIVO } from '../../src/app/manual-leitura.js';
+import { criarArmazenamento } from './suporte-conferencias.js';
 import { validarEntrada } from '../../src/app/manual-modelo.js';
 import {
   AVISOS_DO_RELATORIO, CATEGORIAS, LIMITES_DO_TERMO, gravarRelatorio, lerConferencias, listarNaoPesquisados, montarRelatorio, normalizarParaBusca,
@@ -558,7 +559,7 @@ test('a busca só lê: não importa rede, processos, servidor nem .env, e só cr
   assert.doesNotMatch(terminal, /\brm\(|node:fs/);
   // Importacoes do miolo: so modulos do aplicativo que ja so leem ou listam.
   assert.deepEqual([...nucleo.matchAll(/from '([^']+)'/g)].map((m) => m[1]).sort(), [
-    './exportacoes.js', './manual-armazenamento.js', './quarentena.js', 'node:crypto', 'node:fs/promises', 'node:path',
+    './exportacoes.js', './manual-leitura.js', './quarentena.js', 'node:crypto', 'node:fs/promises', 'node:path',
   ]);
 });
 
@@ -600,7 +601,7 @@ test('o termo vem só do terminal: nenhum script de entrada o lê de argumento, 
 test('não existe rota HTTP, tela nem chamada de navegador para a busca: o servidor e a página não a conhecem', async () => {
   const servidor = await lerFonte('src/app/server.js');
   assert.doesNotMatch(servidor, /busca-dados-pessoais|buscarDadosPessoais|dados-pessoais/);
-  for (const arquivo of ['app.js', 'manual.js', 'rotas.js', 'index.html']) {
+  for (const arquivo of ['app.js', 'rotas.js', 'index.html']) {
     assert.doesNotMatch(await lerFonte(`src/app/public/${arquivo}`), /dados-pessoais\/|api\/busca|buscar-dados-pessoais/, arquivo);
   }
 });

@@ -61,6 +61,12 @@ test('mais registros que a primeira página: parcial, com o total', async () => 
   assert.match(r.motivo, /40 registros/);
 });
 
+test('registros anunciados com a lista vazia é falha, nunca "nenhum registro encontrado"', async () => {
+  const { r } = await consultar({ registros: [], total: 40 });
+  assert.equal(r.status, 'indisponivel');
+  assert.equal(r.registros, null);
+});
+
 test('limite de tempo: mantém os registros e diz que faltam datas', async () => {
   let relogio = 0;
   const falso = transferegovFalso();
